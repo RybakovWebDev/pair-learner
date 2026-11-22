@@ -119,13 +119,14 @@ test("endless mode replaces all matched pairs together once half the board is ma
   await expectBoardReady(page);
   await page.getByRole("button", { name: "Start" }).click();
 
-  // Three of five rows: the third match triggers the replacement about a second later.
+  // Three of five rows: the third match makes half the board matched and leaves two open pairs, so all three are
+  // replaced right after its flash and a short fade (0.8s). It may already be gone by the time the poll looks.
   const gone: string[] = [];
   for (let i = 0; i < 3; i++) {
     const [word] = await openLeftWords(page);
     gone.push(word);
     await matchWords(page, word, partnerOf(word));
-    await expect.poll(() => isMatched(page, word)).toBe(true);
+    await expect.poll(async () => (await cell(page, word).count()) === 0 || (await isMatched(page, word))).toBe(true);
   }
   await expect
     .poll(async () => (await boardWords(page)).left.some((w) => gone.includes(w)), { timeout: 2000 })

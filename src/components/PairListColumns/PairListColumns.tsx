@@ -50,10 +50,16 @@ function BoardSlot({ slot, fastAnimations, children }: BoardSlotProps) {
 
   // Fades to transparent by `leavesAt`, from wherever the fade is now. If a batch replacement moves `leavesAt` closer,
   // the fade speeds up. Web Animations, because framer-motion won't restart an animation whose target (0) is unchanged.
+  // If the pair drops out of a batch (`leavesAt` back to null: the batch moved earlier than it can leave), the fade
+  // pauses where it is and carries on from there when the pair gets its next batch.
   const { leavesAt } = slot;
   useEffect(() => {
     const el = fadeRef.current;
-    if (leavesAt === null || !el?.animate) return; // jsdom (component tests) has no Web Animations
+    if (!el?.animate) return; // jsdom (component tests) has no Web Animations
+    if (leavesAt === null) {
+      el.getAnimations().forEach((a) => a.pause());
+      return;
+    }
     const from = getComputedStyle(el).opacity;
     el.getAnimations().forEach((a) => a.cancel());
     el.animate([{ opacity: from }, { opacity: 0 }], {

@@ -31,6 +31,9 @@ export interface Cell {
   pairId: string;
   word: string;
   matched: boolean;
+  /** Endless mode, set once matched: when the match was made, and the soonest it may leave (its flash plus a short fade). */
+  matchedAt?: number;
+  canLeaveAt?: number;
 }
 
 export interface BoardConfig {
@@ -67,12 +70,17 @@ export const TIMINGS = {
   correct: { normal: 500, fast: 250 },
   wrong: { normal: 700, fast: 400 },
   nextRound: 500,
-  /** Endless mode: matched pairs are replaced this long after the match that makes half the board matched. This is
-   * also the soonest they can be replaced after any match, so every pair gets at least this fade-out. */
+  /** Endless mode: matched pairs are replaced this long after the match that makes half the board matched. */
   refill: { normal: 1000, fast: 600 },
   /** Endless mode: otherwise matched pairs are replaced this long after the first one's flash ends. */
   refillIdle: 5000,
+  /** Endless mode: the shortest fade-out a matched pair gets after its flash. A pair that can't have it by the time of a
+   * batch waits for the next one, instead of holding the batch up. */
+  minFade: 300,
 } as const;
+
+/** Endless mode: once this few open pairs are left, the matched ones are replaced as soon as they can leave. */
+const fewOpenPairs = (rows: number) => (rows >= 5 ? 2 : 1);
 
 const speed = (config: BoardConfig) => (config.fastAnimations ? "fast" : "normal");
 
@@ -164,9 +172,13 @@ export function isFlashing(state: BoardState, key: string): boolean {
 /** A cell the player can pick: not matched, and not flashing. */
 const isOpen = (state: BoardState, c: Cell) => !c.matched && !isFlashing(state, c.key);
 
-/** Endless mode: when a matched cell leaves the board (it fades out until then), or null if it isn't leaving. */
+/** Endless mode: whether a matched cell goes in a batch at time `at` (it has had its flash and its short fade). */
+const canLeaveBy = (c: Cell, at: number) => c.matched && (c.canLeaveAt ?? -Infinity) <= at;
+
+/** Endless mode: when a matched cell leaves the board (it fades out until then), or null if it isn't leaving yet. */
 export function leavesAt(state: BoardState, cell: Cell): number | null {
-  return state.config.endless && cell.matched ? state.replaceAt : null;
+  if (!state.config.endless || state.replaceAt === null) return null;
+  return canLeaveBy(cell, state.replaceAt) ? state.replaceAt : null;
 }
 
 /** The pairs currently on the board (including matched ones). */
@@ -192,20 +204,31 @@ export function select(state: BoardState, side: Side, key: string, now: number):
   const right = findCell(state, "right", selected.right)!;
   const correct = isCorrectPair(state, left.word, right.word);
   const duration = TIMINGS[correct ? "correct" : "wrong"][speed(state.config)];
-  // A pair matched just as the others finish fading joins them, so they're replaced together.
-  const replaceAt =
-    correct && state.replaceAt !== null ? Math.max(state.replaceAt, now + TIMINGS.refill[speed(state.config)]) : state.replaceAt;
   // Relabel right away (not when the flash ends), so picks made during the flash see consistent pairs.
   const base = correct ? relabel(state, left, right) : state;
-  return {
+  const next: BoardState = {
     ...base,
-    replaceAt,
     selected: { left: null, right: null },
     resolutions: [
       ...state.resolutions,
       { leftKey: left.key, rightKey: right.key, correct, startedAt: now, endsAt: now + duration },
     ],
   };
+  return correct && state.config.endless ? replaceSoonIfFewLeft(next) : next;
+}
+
+/**
+ * Endless mode: when only a few open pairs are left, brings the batch forward to the moment every pair matched so far
+ * (including ones still flashing) has had its flash and short fade, so new pairs arrive before the board runs out.
+ */
+function replaceSoonIfFewLeft(state: BoardState): BoardState {
+  const open = state.left.filter((c) => isOpen(state, c)).length;
+  if (open > fewOpenPairs(state.config.rows)) return state;
+  const ready = Math.max(
+    ...state.left.filter((c) => c.matched).map((c) => c.canLeaveAt ?? 0),
+    ...state.resolutions.filter((r) => r.correct).map((r) => r.endsAt + TIMINGS.minFade),
+  );
+  return { ...state, replaceAt: Math.min(state.replaceAt ?? Infinity, ready) };
 }
 
 /** The next time something is scheduled to happen, or null if the board is idle. */
@@ -235,13 +258,22 @@ function finishResolution(state: BoardState, res: Resolution): BoardState {
   const resolutions = state.resolutions.filter((r) => r !== res);
   if (!res.correct) return unstick({ ...state, resolutions }, res.endsAt);
 
-  const markMatched = (c: Cell) => (c.key === res.leftKey || c.key === res.rightKey ? { ...c, matched: true } : c);
+  const endless = state.config.endless;
+  const markMatched = (c: Cell): Cell =>
+    c.key !== res.leftKey && c.key !== res.rightKey
+      ? c
+      : endless
+        ? { ...c, matched: true, matchedAt: res.startedAt, canLeaveAt: res.endsAt + TIMINGS.minFade }
+        : { ...c, matched: true };
   const next = { ...state, resolutions, left: state.left.map(markMatched), right: state.right.map(markMatched) };
 
-  if (state.config.endless) {
-    const soonest = res.startedAt + TIMINGS.refill[speed(state.config)];
+  if (endless) {
+    // The match that makes half the board matched brings the batch forward; otherwise a batch already coming stays as
+    // it is (if this pair can't make it, it waits for the next one), and a first match waits a while.
+    const halfAt = res.startedAt + TIMINGS.refill[speed(state.config)];
     const halfMatched = next.left.filter((c) => c.matched).length >= Math.ceil(state.config.rows / 2);
-    next.replaceAt = halfMatched ? soonest : Math.max(state.replaceAt ?? res.endsAt + TIMINGS.refillIdle, soonest);
+    if (state.replaceAt === null) next.replaceAt = halfMatched ? halfAt : res.endsAt + TIMINGS.refillIdle;
+    else if (halfMatched) next.replaceAt = Math.min(state.replaceAt, halfAt);
     return unstick(next, res.startedAt);
   }
 
@@ -249,7 +281,6 @@ function finishResolution(state: BoardState, res: Resolution): BoardState {
   return allMatched ? { ...next, nextRoundAt: res.endsAt + TIMINGS.nextRound } : unstick(next, res.endsAt);
 }
 
-/** Whether the player has any correct pick among the open words (not matched, not flashing). */
 /** Whether any pair on the board has been matched, counting a correct pick that is still flashing. */
 export function hasMatches(state: BoardState): boolean {
   return [...state.left, ...state.right].some((c) => c.matched) || state.resolutions.some((r) => r.correct);
@@ -261,6 +292,7 @@ export function clearSelection(state: BoardState): BoardState {
   return { ...state, selected: { left: null, right: null } };
 }
 
+/** Whether the player has any correct pick among the open words (not matched, not flashing). */
 export function hasCorrectPick(state: BoardState): boolean {
   const openRight = state.right.filter((c) => isOpen(state, c));
   return state.left.some((l) => isOpen(state, l) && openRight.some((r) => isCorrectPair(state, l.word, r.word)));
@@ -309,35 +341,39 @@ function unstick(state: BoardState, now: number): BoardState {
   if (state.resolutions.length || hasCorrectPick(state) || cellsOf(state).every((c) => c.matched)) return state;
   if (state.nextRoundAt !== null) return state;
   if (!state.config.endless) return { ...state, nextRoundAt: now + TIMINGS.nextRound };
-  const leave = (c: Cell) => (c.matched ? c : { ...c, matched: true });
+  const leave = (c: Cell): Cell => (c.matched ? c : { ...c, matched: true, matchedAt: now, canLeaveAt: now + TIMINGS.minFade });
   return {
     ...state,
     selected: { left: null, right: null },
     left: state.left.map(leave),
     right: state.right.map(leave),
-    replaceAt: Math.max(state.replaceAt ?? 0, now + TIMINGS.refill[speed(state.config)]),
+    replaceAt: state.replaceAt ?? now + TIMINGS.refill[speed(state.config)],
   };
 }
 
-/** Endless mode: replaces every matched pair with a new pair, in random slots among the freed ones. */
+/**
+ * Endless mode: replaces every matched pair that can leave by now with a new pair, in random slots among the freed
+ * ones. Matched pairs that can't leave yet (their flash ended too recently) get the next batch.
+ */
 function replaceMatched(state: BoardState, now: number, rng: Rng): BoardState {
-  const leftSlots = shuffle(state.left.flatMap((c, i) => (c.matched ? [i] : [])), rng);
-  const rightSlots = shuffle(state.right.flatMap((c, i) => (c.matched ? [i] : [])), rng);
-  const leavingIds = new Set(state.left.filter((c) => c.matched).map((c) => c.pairId));
+  const leaving = (c: Cell) => canLeaveBy(c, now);
+  const leftSlots = shuffle(state.left.flatMap((c, i) => (leaving(c) ? [i] : [])), rng);
+  const rightSlots = shuffle(state.right.flatMap((c, i) => (leaving(c) ? [i] : [])), rng);
+  const leavingIds = new Set(state.left.filter(leaving).map((c) => c.pairId));
 
-  const staying = cellsOf(state).filter((c) => !c.matched);
+  const staying = cellsOf(state).filter((c) => !leaving(c));
   const stayingIds = new Set(staying.map((c) => c.pairId));
   // Never a pair that stays on screen; prefer pairs with no word on screen, then pairs that aren't the ones leaving.
   const pool = state.config.pairs.filter((p) => !stayingIds.has(p.id));
   const candidates = pickPairs(pool, leftSlots.length, new Set(staying.map((c) => c.word)), leavingIds, rng);
 
-  const next: BoardState = { ...state, replaceAt: null, left: [...state.left], right: [...state.right] };
+  const next: BoardState = { ...state, replaceAt: nextBatchFor(state, staying), left: [...state.left], right: [...state.right] };
   // Left and right slots are shuffled separately, so a pair's two words don't land in matching rows.
   leftSlots.forEach((slot, i) => {
     const pair = candidates[i];
     if (!pair) {
       // Only with fewer pairs than rows, which the Learn screen doesn't allow: keep the leftovers a while longer.
-      next.replaceAt = now + TIMINGS.refillIdle;
+      next.replaceAt = Math.min(next.replaceAt ?? Infinity, now + TIMINGS.refillIdle);
       return;
     }
     const [l, r] = orient(pair, state.config, rng);
@@ -345,6 +381,17 @@ function replaceMatched(state: BoardState, now: number, rng: Rng): BoardState {
     next.right[rightSlots[i]] = newCell(next, pair.id, r);
   });
   return unstick(next, now);
+}
+
+/** Endless mode: the batch for matched pairs left over after a replacement, by the same rules as fresh matches. */
+function nextBatchFor(state: BoardState, staying: Cell[]): number | null {
+  const left = staying.filter((c) => c.matched && state.left.includes(c));
+  if (!left.length) return null;
+  // Never before they can leave: these pairs couldn't leave in the batch that just happened, and the animation speed may
+  // have changed since they were matched.
+  if (left.length >= Math.ceil(state.config.rows / 2))
+    return Math.max(...left.map((c) => Math.max((c.matchedAt ?? 0) + TIMINGS.refill[speed(state.config)], c.canLeaveAt ?? 0)));
+  return Math.min(...left.map((c) => (c.canLeaveAt ?? 0) - TIMINGS.minFade)) + TIMINGS.refillIdle;
 }
 
 /** Changes animation speed without re-dealing. Already-running timers keep their times. */

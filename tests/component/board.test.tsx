@@ -394,7 +394,9 @@ describe("endless mode (Duolingo Match Madness style)", () => {
     expect(matchedCount()).toBe(0);
   });
 
-  it("replaces all matched pairs together 1s (0.6s fast) after half the board is matched", async () => {
+  // Changed 2026-11-22: on 5 rows the match that makes half the board matched also leaves only 2 open pairs, so the
+  // batch comes as soon as its flash and a 0.3s fade are over (it used to be 1s, 0.6s fast, after the match).
+  it("replaces all matched pairs together once half the board is matched and only 2 open pairs are left", async () => {
     for (const fast of [false, true]) {
       await renderBoard({ endlessMode: true, fastAnimations: fast });
       const flash = fast ? 250 : 500;
@@ -405,7 +407,7 @@ describe("endless mode (Duolingo Match Madness style)", () => {
         clickPair(w, partnerOf(w));
         if (i < 2) await advance(flash);
       }
-      await advance((fast ? 600 : 1000) - 1);
+      await advance(flash + 300 - 1);
       expect(matchedCount()).toBe(6);
       await advance(1);
       expect(matchedCount()).toBe(0);

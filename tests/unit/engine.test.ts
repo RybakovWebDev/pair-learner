@@ -210,28 +210,32 @@ describe("endless mode", () => {
     expectValid(s);
   });
 
-  it("gives a pair matched just before the replacement at least the short fade, and replaces both together", () => {
+  // Changed 2026-11-22: a late match used to push the whole batch back to at least 1s after its click.
+  it("leaves a pair matched just before a batch for the next one, without holding the batch up", () => {
     for (const fast of [false, true]) {
       let s = deal(config({ endless: true, rows: 8, pairs: makePairs(12), fastAnimations: fast }), 1, seeded(5));
       const firstEnd = TIMINGS.correct[fast ? "fast" : "normal"];
       s = advance(pickCorrect(s, 0), firstEnd, seeded(5));
       const due = firstEnd + TIMINGS.refillIdle;
-      // Matched 100ms before the first pair would have gone.
+      // Matched 100ms before the first pair goes: its flash isn't over 0.3s before the batch.
       s = pickCorrect(s, due - 100);
-      const replaceAt = due - 100 + TIMINGS.refill[fast ? "fast" : "normal"];
-      expect(nextDueAt(advance(s, due, seeded(5)))).not.toBe(due);
-      s = advance(s, replaceAt - 1, seeded(5));
-      expect(matchedCount(s)).toBe(2);
-      for (const c of s.left.filter((c) => c.matched)) expect(leavesAt(s, c)).toBe(replaceAt);
-      s = advance(s, replaceAt, seeded(5));
-      expect(matchedCount(s)).toBe(0);
+      expect(nextDueAt(s)).toBe(due); // the batch stays on time
+      s = advance(s, due, seeded(5));
+      expect(matchedCount(s)).toBe(0); // the first pair is replaced; the late one is still flashing
+      expect(s.resolutions).toHaveLength(1);
+      const lateEnd = due - 100 + firstEnd;
+      s = advance(s, lateEnd, seeded(5));
+      expect(matchedCount(s)).toBe(1);
+      // A lone matched pair waits like any first match: 5s after its flash.
+      expect(s.replaceAt).toBe(lateEnd + TIMINGS.refillIdle);
       expectValid(s);
     }
   });
 
   it("replaces all matched pairs together 1s (0.6s fast) after the match that makes half the board matched", () => {
     for (const fast of [false, true]) {
-      for (const rows of [3, 4, 5, 8]) {
+      // 4 and 8 rows: at half, more open pairs are left than the "few left" rule needs (1 for 3-4 rows, 2 for 5+).
+      for (const rows of [4, 8]) {
         const half = Math.ceil(rows / 2);
         const cfg = config({ endless: true, fastAnimations: fast, rows, pairs: makePairs(rows + 4) });
         // One match short of half: they wait for 5s after the first flash.
@@ -252,14 +256,54 @@ describe("endless mode", () => {
     }
   });
 
-  it("includes pairs matched while a batch is coming", () => {
-    // Fast mode: the 250ms flash ends before the 600ms batch, so a fourth match can land in between.
+  // Added 2026-11-22: the board should never run empty while the player is still matching.
+  it("replaces the matched pairs as soon as only a few open pairs are left (1 for 3-4 rows, 2 for 5+)", () => {
+    for (const fast of [false, true]) {
+      // 3 and 5 rows: one match at a time, the match that leaves few open pairs is also the one that makes half the board
+      // matched. (With 4, 6 or 8 rows the half-board batch comes first; see the fast-player test for overlapping picks.)
+      for (const rows of [3, 5]) {
+        const fewLeft = rows >= 5 ? 2 : 1;
+        const cfg = config({ endless: true, fastAnimations: fast, rows, pairs: makePairs(rows + 4) });
+        let { s, lastMatchAt } = clearPairs(deal(cfg, 1, seeded(rows)), rows - fewLeft, 0, seeded(rows));
+        expect(matchedCount(s)).toBe(rows - fewLeft);
+        // As soon as the last match's flash and a 0.3s fade are over (or the half-board time, if that's sooner).
+        const batchAt = Math.min(
+          lastMatchAt + flash(s) + TIMINGS.minFade,
+          rows - fewLeft >= Math.ceil(rows / 2) ? lastMatchAt + TIMINGS.refill[fast ? "fast" : "normal"] : Infinity,
+        );
+        expect(s.replaceAt).toBe(batchAt);
+        for (const c of s.left.filter((c) => c.matched)) expect(leavesAt(s, c)).toBe(batchAt);
+        s = advance(s, batchAt, seeded(1));
+        expect(matchedCount(s)).toBe(0);
+        expectValid(s);
+      }
+    }
+  });
+
+  // Added 2026-11-22 (owner's report): matching quickly used to push the batch back until the whole board was matched.
+  it("has the other pairs replaced by the time a fast player matches the last one", () => {
+    // Five rows, a match every 300ms. The third match leaves two open pairs, so pairs 1-3 go as soon as their flashes
+    // and fades are over (1100 + 300 = 1400). The fourth (flash until 1400) and fifth wait for the next batch.
+    let s = deal(config({ endless: true, pairs: makePairs(12) }), 1, seeded(8));
+    for (const at of [0, 300, 600, 900, 1200]) s = pickCorrect(advance(s, at, seeded(8)), at);
+    expect(s.replaceAt).toBe(1400);
+    s = advance(s, 1400, seeded(8));
+    const open = s.left.filter((c) => !c.matched && !isFlashing(s, c.key));
+    expect(open).toHaveLength(3);
+    expect(s.replaceAt).not.toBeNull();
+    expectValid(s);
+  });
+
+  it("lets a pair matched while a batch is coming join it only if its flash is over 0.3s before the batch", () => {
+    // Fast mode, five rows: three matches leave two open pairs, so the batch is the third flash + fade (250 + 300ms).
     let { s, lastMatchAt } = clearPairs(deal(config({ endless: true, fastAnimations: true }), 1, seeded(4)), 3, 0, seeded(4));
-    ({ s, lastMatchAt } = clearPairs(s, 1, lastMatchAt + 250, seeded(4)));
-    expect(matchedCount(s)).toBe(4);
-    expect(s.replaceAt).toBe(lastMatchAt + TIMINGS.refill.fast);
-    s = advance(s, s.replaceAt!, seeded(4));
-    expect(matchedCount(s)).toBe(0);
+    const batchAt = lastMatchAt + 250 + TIMINGS.minFade;
+    expect(s.replaceAt).toBe(batchAt);
+    // A fourth match right away: its flash ends at +500, after the batch, so it isn't included.
+    ({ s } = clearPairs(s, 1, lastMatchAt + 250, seeded(4)));
+    expect(s.replaceAt).toBe(batchAt);
+    s = advance(s, batchAt, seeded(4));
+    expect(matchedCount(s)).toBe(1);
     expectValid(s);
   });
 
@@ -535,8 +579,9 @@ describe("shared words (bug 1, fixed 2026-11-09)", () => {
     s = advance(pickWords(s, "y", "p", 0), 500, seeded(7));
     s = advance(pickWords(s, "y", "p", 500), 1000, seeded(7));
     s = advance(pickWords(s, "z", "q", 1000), 1500, seeded(7));
-    // Nothing correct is left, so the stranded x and q leave too, and everything is replaced together.
-    expect(s.left.every((c) => c.matched)).toBe(true);
+    // Nothing correct is left, so the stranded x and q leave with the earlier matches at 1500. z-q, whose flash only
+    // just ended, follows in the next batch.
+    expect(s.left.filter((c) => c.matched).map((c) => c.word)).toEqual(["z"]);
     expect(s.replaceAt).not.toBeNull();
     s = advance(s, s.replaceAt!, seeded(7));
     expect(s.left.some((c) => c.matched)).toBe(false);
@@ -615,20 +660,22 @@ describe("overlapping picks (added 2026-11-09)", () => {
     expectValid(s);
   });
 
-  it("includes pairs picked during other flashes in an endless batch", () => {
-    // Five rows (half is 3): picks at 0, 100 and 200 overlap; the third makes half the board matched at 700, so all
-    // are replaced at 1200. A fourth pick at 650 ends at 1150 and joins them.
+  it("replaces overlapping picks together once all their fades are done, and leaves a later one for the next batch", () => {
+    // Five rows: picks at 0, 100 and 200 overlap. The third leaves two open pairs, so all three go once every flash and
+    // fade is over (700 + 300 = 1000). A fourth pick at 650 ends at 1150, after that, so it stays for the next batch.
     let s = deal(config({ endless: true, pairs: makePairs(12) }), 1, seeded(5));
     s = pickCorrect(s, 0);
     s = pickCorrect(s, 100);
     s = pickCorrect(s, 200);
+    expect(s.replaceAt).toBe(1000);
     s = advance(s, 650, seeded(5));
     s = pickCorrect(s, 650);
-    s = advance(s, 1150, seeded(5));
-    expect(s.left.filter((c) => c.matched)).toHaveLength(4);
-    expect(s.replaceAt).toBe(1650); // the fourth pick keeps the replacement at least 1s after its click
-    s = advance(s, 1650, seeded(5));
+    s = advance(s, 1000, seeded(5));
     expect(s.left.filter((c) => c.matched)).toHaveLength(0);
+    expect(s.resolutions).toHaveLength(1); // the fourth pick, still flashing
+    s = advance(s, 1150, seeded(5));
+    expect(s.left.filter((c) => c.matched)).toHaveLength(1);
+    expect(s.replaceAt).toBe(1150 + TIMINGS.refillIdle);
     expectValid(s);
   });
 
