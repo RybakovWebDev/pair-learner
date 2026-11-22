@@ -32,7 +32,7 @@
   right: 0;
   bottom: 0;
   background-color: var(--color-background-secondary);
-  transition: 0.4s;
+  transition: background-color 200ms ease-out;
 }
 
 .slider:before {
@@ -43,7 +43,7 @@
   left: 5px;
   bottom: 5px;
   background-color: white;
-  transition: 0.4s;
+  transition: transform 200ms ease-out;
 }
 
 .toggleInput:checked + .slider {
@@ -52,6 +52,11 @@
 
 .toggleInput:focus + .slider {
   box-shadow: 0 0 1px var(--color-background-highlight);
+}
+
+.toggleInput:focus-visible + .slider {
+  outline: 3px solid var(--color-text);
+  outline-offset: 2px;
 }
 
 .toggleInput:checked + .slider:before {

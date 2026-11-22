@@ -52,6 +52,23 @@ test("stopping hides the stats and shows Start again", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
 });
 
+// Changed 2026-11-22: Stop re-deals only when a pair was matched on the board.
+test("Start then Stop without a match keeps the same words; after a match it deals new ones", async ({ page }) => {
+  const before = await boardWords(page);
+  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Stop" }).click();
+  await page.waitForTimeout(1500);
+  expect(await boardWords(page)).toEqual(before);
+
+  await page.getByRole("button", { name: "Start" }).click();
+  await matchWords(page, before.left[0], partnerOf(before.left[0]));
+  await page.waitForTimeout(700);
+  await page.getByRole("button", { name: "Stop" }).click();
+  await waitForBoardToSettle(page);
+  await expect(page.locator('main button[aria-label*="matched"]')).toHaveCount(0);
+  expect(await boardWords(page)).not.toEqual(before);
+});
+
 test("shows the mistake count when enabled", async ({ page }) => {
   await turnOn(page, "Show mistake count");
   await page.getByRole("button", { name: "Start" }).click();

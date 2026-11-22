@@ -20,6 +20,7 @@ type Action =
   | { type: "deal"; config: engine.BoardConfig }
   | { type: "select"; side: Side; key: string; now: number }
   | { type: "advance"; now: number }
+  | { type: "clearSelection" }
   | { type: "setFastAnimations"; fast: boolean };
 
 // Randomness comes from Math.random, as it always has. The engine takes it as a parameter so tests can control it.
@@ -31,6 +32,8 @@ function reducer(state: BoardState | null, action: Action): BoardState | null {
       return engine.select(state, action.side, action.key, action.now);
     case "advance":
       return engine.advance(state, action.now, Math.random);
+    case "clearSelection":
+      return engine.clearSelection(state);
     case "setFastAnimations":
       return engine.setFastAnimations(state, action.fast);
   }
@@ -61,14 +64,23 @@ export function useGameBoard({
     });
   }, [pairs, numPairs, mixColumns, endlessMode, refreshTrigger]);
 
-  // Stopping the game deals a fresh board for the next one.
+  // Stopping the game deals a fresh board for the next one, but only if a pair was matched on this one; otherwise the
+  // board stays as it is and only a half-made pick is dropped.
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
   const wasRunning = useRef(isGameRunning);
   useEffect(() => {
     if (wasRunning.current && !isGameRunning) {
-      dispatch({
-        type: "deal",
-        config: { pairs, rows: numPairs, mixColumns, endless: endlessMode, fastAnimations: fastRef.current },
-      });
+      if (stateRef.current && engine.hasMatches(stateRef.current)) {
+        dispatch({
+          type: "deal",
+          config: { pairs, rows: numPairs, mixColumns, endless: endlessMode, fastAnimations: fastRef.current },
+        });
+      } else {
+        dispatch({ type: "clearSelection" });
+      }
     }
     wasRunning.current = isGameRunning;
   }, [isGameRunning, pairs, numPairs, mixColumns, endlessMode]);

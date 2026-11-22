@@ -315,13 +315,36 @@ describe("stopping", () => {
   });
 
   // Changed 2026-10-06: Stop used to leave matched cells matched (and unclickable) until Refresh.
-  it("deals a fresh board", async () => {
+  it("deals a fresh board when a pair was matched", async () => {
     const board = await renderBoard();
     const [w] = columns().left;
     clickPair(w, partnerOf(w));
     await advance(500);
     await board.update({ isGameRunning: false });
     expect(matchedCount()).toBe(0);
+  });
+
+  it("deals a fresh board when a correct pick is still flashing", async () => {
+    const board = await renderBoard();
+    const before = columns();
+    const [w] = before.left;
+    clickPair(w, partnerOf(w));
+    await board.update({ isGameRunning: false });
+    expect(matchedCount()).toBe(0);
+    expect(columns()).not.toEqual(before);
+  });
+
+  // Changed 2026-11-22 (owner's request): Stop used to re-deal even when nothing had been matched.
+  it("keeps the same board when nothing was matched, even after a wrong pick", async () => {
+    const board = await renderBoard();
+    const before = columns();
+    const [w, other] = before.left;
+    clickPair(w, before.right.find((r) => r !== partnerOf(w))!);
+    await advance(800);
+    click(other);
+    await board.update({ isGameRunning: false });
+    expect(columns()).toEqual(before);
+    expect(cells().filter((c) => c.getAttribute("aria-pressed") === "true")).toHaveLength(0);
   });
 });
 

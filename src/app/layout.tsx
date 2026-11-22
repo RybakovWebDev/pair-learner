@@ -10,6 +10,7 @@ import "./globals.css";
 import { RefsProvider } from "@/contexts/RefsContext";
 
 import Header from "@/components/Header";
+import MotionPreferences from "@/components/MotionPreferences";
 
 import { LIGHT_COLORS, DARK_COLORS } from "@/constants";
 import { UserProvider } from "@/contexts/UserContext";
@@ -52,7 +53,6 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
-  userScalable: false,
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#e0f3f5" },
     { media: "(prefers-color-scheme: dark)", color: "#072427" },
@@ -74,8 +74,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body className={inter.className}>
         <UserProvider initialUser={user}>
           <RefsProvider>
-            <Header initialTheme={theme} />
-            {children}
+            <MotionPreferences>
+              <Header initialTheme={theme} />
+              {children}
+            </MotionPreferences>
             <Analytics />
           </RefsProvider>
         </UserProvider>

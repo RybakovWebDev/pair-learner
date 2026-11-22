@@ -308,7 +308,11 @@ function Game() {
   const areControlsDisabled = state.isGameRunning || filteredPairs.length < 5;
 
   if (userLoading || state.isLoading) {
-    return <Spinner margin='5vh 0 0 0' borderWidth='3px' />;
+    return (
+      <div className={styles.loadingScreen}>
+        <Spinner margin='5vh 0 0 0' borderWidth='3px' />
+      </div>
+    );
   }
 
   return (

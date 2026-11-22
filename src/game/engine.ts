@@ -250,6 +250,17 @@ function finishResolution(state: BoardState, res: Resolution): BoardState {
 }
 
 /** Whether the player has any correct pick among the open words (not matched, not flashing). */
+/** Whether any pair on the board has been matched, counting a correct pick that is still flashing. */
+export function hasMatches(state: BoardState): boolean {
+  return [...state.left, ...state.right].some((c) => c.matched) || state.resolutions.some((r) => r.correct);
+}
+
+/** Drops a half-made pick (one selected word), leaving everything else as it is. */
+export function clearSelection(state: BoardState): BoardState {
+  if (!state.selected.left && !state.selected.right) return state;
+  return { ...state, selected: { left: null, right: null } };
+}
+
 export function hasCorrectPick(state: BoardState): boolean {
   const openRight = state.right.filter((c) => isOpen(state, c));
   return state.left.some((l) => isOpen(state, l) && openRight.some((r) => isCorrectPair(state, l.word, r.word)));

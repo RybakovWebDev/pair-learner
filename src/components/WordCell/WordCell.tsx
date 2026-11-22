@@ -6,6 +6,10 @@ import styles from "./WordCell.module.css";
 import Sparkles from "../Sparkles";
 import { LeavingContext } from "../FadeOutSwap";
 
+// Words before the game starts are dimmed, but stay readable: at this opacity they pass 4.5:1 contrast in both themes.
+// (Matched words keep 0.5: they're finished and no longer need reading.)
+const IDLE_OPACITY = 0.6;
+
 interface WordCellProps {
   isSelected?: boolean;
   matchResult: "correct" | "incorrect" | null;
@@ -107,7 +111,7 @@ function WordCell({
       ? "var(--color-border-failure)"
       : "var(--color-text)";
 
-  const opacity = isMatched ? 0.5 : isGameRunning ? 1 : 0.5;
+  const opacity = isMatched ? 0.5 : isGameRunning ? 1 : IDLE_OPACITY;
 
   return (
     <Sparkles isActive={showSparkles}>
@@ -122,7 +126,7 @@ function WordCell({
         initial={{
           backgroundColor: "var(--color-background)",
           borderColor: "var(--color-text)",
-          opacity: isGameRunning ? 1 : 0.5,
+          opacity: isGameRunning ? 1 : IDLE_OPACITY,
         }}
         transition={{
           duration: isAnimating ? 0.3 : 0.1,

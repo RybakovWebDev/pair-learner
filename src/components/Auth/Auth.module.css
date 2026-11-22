@@ -130,6 +130,13 @@
   cursor: pointer;
 }
 
+/* The eye icon is 20×20; this invisible layer makes the tap area 44×44 without moving anything. */
+.passwordVisibilityWrapper::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
+}
+
 .messageWrapper {
   margin: 1rem 0;
   padding: 0 1rem;

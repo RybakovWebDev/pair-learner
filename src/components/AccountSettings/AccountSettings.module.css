@@ -77,6 +77,13 @@
   cursor: pointer;
 }
 
+/* The eye icon is 20×20; this invisible layer makes the tap area 44×44 without moving anything. */
+.passwordVisibilityWrapper::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
+}
+
 .messageWrapper {
   margin: 1rem 0 2rem 0;
   padding: 0 1rem;
@@ -283,5 +290,16 @@
   .modal {
     top: 25vh;
     width: 95%;
+  }
+}
+/* While loading, take up a full screen (below the fixed 3.5rem header) so the footer starts below the fold instead of
+   showing mid-screen and jumping down when the content arrives. */
+.loadingScreen {
+  min-height: calc(100dvh - 3.5rem);
+}
+
+@media (max-width: 1000px) {
+  .loadingScreen {
+    min-height: 100dvh;
   }
 }

@@ -1,5 +1,5 @@
 .controlButton {
-  height: 2.5rem;
+  height: 2.875rem; /* 44px tap area inside the 1px border */
   width: 4rem;
   display: flex;
   justify-content: center;

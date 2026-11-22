@@ -170,7 +170,11 @@ function AccountSettings() {
   };
 
   if (loading || !user) {
-    return <Spinner />;
+    return (
+      <div className={styles.loadingScreen}>
+        <Spinner />
+      </div>
+    );
   }
 
   return (

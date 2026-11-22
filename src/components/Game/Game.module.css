@@ -33,10 +33,12 @@
 }
 
 .timerWrapper {
+  font-variant-numeric: tabular-nums;
   font-size: 30px;
 }
 
 .statisticsWrapper {
+  font-variant-numeric: tabular-nums;
   display: flex;
   /* align-items: center; */
   gap: 2rem;
@@ -117,4 +119,16 @@
 
 .spinnerWrapper {
   height: 26rem;
+}
+
+/* While loading, take up a full screen (below the fixed 3.5rem header) so the footer starts below the fold instead of
+   showing mid-screen and jumping down when the content arrives. */
+.loadingScreen {
+  min-height: calc(100dvh - 3.5rem);
+}
+
+@media (max-width: 1000px) {
+  .loadingScreen {
+    min-height: 100dvh;
+  }
 }

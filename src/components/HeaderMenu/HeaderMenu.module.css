@@ -3,12 +3,20 @@
 }
 
 .menuButton {
+  position: relative;
   display: flex;
   background: none;
   border: none;
   color: var(--color-text);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* The icon is 30×30; this invisible layer makes the tap area 44×44 without moving anything. */
+.menuButton::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
 }
 
 .menuButton:focus-visible {
