@@ -64,6 +64,6 @@ describe("game screen reducer (Game.tsx)", () => {
 
   it("ignores unknown actions", () => {
     const s = screenState();
-    expect(gameScreenReducer(s, { type: "SET_NOT_ENOUGH_PAIRS", payload: true })).toBe(s);
+    expect(gameScreenReducer(s, { type: "SOME_UNKNOWN_ACTION", payload: true })).toBe(s);
   });
 });

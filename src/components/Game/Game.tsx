@@ -177,10 +177,6 @@ function Game() {
   }, [userLoading, user, state.pairs.length, fetchData]);
 
   useEffect(() => {
-    dispatch({ type: "SET_NOT_ENOUGH_PAIRS", payload: filteredPairs.length < 5 });
-  }, [filteredPairs]);
-
-  useEffect(() => {
     if (state.isGameRunning && state.roundLength !== 210) {
       timerRef.current = setInterval(() => {
         dispatch({

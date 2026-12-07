@@ -15,9 +15,6 @@ interface WordCellProps {
   matchResult: "correct" | "incorrect" | null;
   isMatched: boolean;
   isAnimating: boolean;
-  /** Unused by the game board (only the old PairsDemo passes these); kept so that file still compiles. */
-  isAnyIncorrectAnimating?: boolean;
-  isAnyCorrectAnimating?: boolean;
   isGameRunning: boolean;
   callback?: () => void;
   isEmoji?: boolean;
@@ -32,8 +29,6 @@ function WordCell({
   matchResult,
   isMatched,
   isAnimating,
-  isAnyIncorrectAnimating = false,
-  isAnyCorrectAnimating = false,
   isGameRunning,
   callback,
   isEmoji,
@@ -132,7 +127,7 @@ function WordCell({
           duration: isAnimating ? 0.3 : 0.1,
         }}
         whileTap={
-          isGameRunning && !isMatched && !isAnimating && !isAnyIncorrectAnimating && !isAnyCorrectAnimating
+          isGameRunning && !isMatched && !isAnimating
             ? {
                 borderBottomWidth: "2px",
                 y: 2,
