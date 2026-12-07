@@ -1,6 +1,8 @@
 // Every query on the `word-pairs` table. Each function returns the Supabase query itself, so callers await it and get
 // `{ data, error }` as before. Row-level security limits every query to the signed-in user's rows; the `user_id`
 // filters are there anyway so each query says what it reads.
+import type { PostgrestError } from "@supabase/supabase-js";
+
 import type { Pair } from "@/constants";
 import { supabase } from "@/utils/supabase/client";
 
@@ -40,32 +42,41 @@ export const fetchPairsAfter = (userId: string, after: PageCursor, limit: number
     .order("id", { ascending: false })
     .limit(limit);
 
-// The API returns at most 2,000 rows per request, so load the user's pairs in batches. A stable order (id breaks
-// created_at ties) keeps the batches from overlapping. A batch shorter than PAIRS_BATCH_SIZE is the last one.
+// The API returns at most 2,000 rows per request, so lists that can be longer load in batches. The query must have a
+// stable order (id breaks created_at ties) so batches don't overlap. A batch shorter than PAIRS_BATCH_SIZE is the last.
 const PAIRS_BATCH_SIZE = 1000;
 
-/** All of the user's pairs, however many there are. */
-export async function fetchAllPairs(userId: string) {
+type PairsBatch = PromiseLike<{ data: Pair[] | null; error: PostgrestError | null }>;
+
+async function fetchInBatches(batch: (from: number, to: number) => PairsBatch) {
   const all: Pair[] = [];
   for (let from = 0; ; from += PAIRS_BATCH_SIZE) {
-    const { data, error } = await fetchPairsPage(userId, from, from + PAIRS_BATCH_SIZE - 1);
+    const { data, error } = await batch(from, from + PAIRS_BATCH_SIZE - 1);
     if (error) return { data: null, error };
-    all.push(...data);
-    if (data.length < PAIRS_BATCH_SIZE) return { data: all, error: null };
+    const rows = data ?? [];
+    all.push(...rows);
+    if (rows.length < PAIRS_BATCH_SIZE) return { data: all, error: null };
   }
 }
 
-/** The user's pairs with `query` in either word, or with any of `tagIds`, newest first. */
+/** All of the user's pairs, however many there are. */
+export const fetchAllPairs = (userId: string) => fetchInBatches((from, to) => fetchPairsPage(userId, from, to));
+
+/** All of the user's pairs with `query` in either word, or with any of `tagIds`, newest first. */
 export const searchPairs = (userId: string, query: string, tagIds: string[]) =>
-  pairs()
-    .select("*")
-    .eq("user_id", userId)
-    .or(
-      `word1.ilike.${quoteFilterValue(`%${query}%`)},word2.ilike.${quoteFilterValue(`%${query}%`)}${
-        tagIds.length > 0 ? `,tag_ids.ov.{${tagIds.join(",")}}` : ""
-      }`,
-    )
-    .order("created_at", { ascending: false });
+  fetchInBatches((from, to) =>
+    pairs()
+      .select("*")
+      .eq("user_id", userId)
+      .or(
+        `word1.ilike.${quoteFilterValue(`%${query}%`)},word2.ilike.${quoteFilterValue(`%${query}%`)}${
+          tagIds.length > 0 ? `,tag_ids.ov.{${tagIds.join(",")}}` : ""
+        }`,
+      )
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, to),
+  );
 
 /** Adds a pair and returns the inserted row (as a one-item array). */
 export const insertPair = (pair: Omit<Pair, "id">) => pairs().insert(pair).select();

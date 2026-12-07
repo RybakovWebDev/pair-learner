@@ -331,11 +331,13 @@ test.describe("tags", () => {
     await editingTagInput(page).press("Enter");
     await expect.poll(() => tagsNamed(name)).toHaveLength(1);
 
+    // The new name with its spaces stays within the 15-character limit, so nothing is cut off before saving.
+    const renamed = `${E2E_PREFIX}${run}r`;
     await tagRow(page, existing.name).getByRole("button", { name: "Edit", exact: true }).click();
-    await editingTagInput(page).fill(`  ${existing.name.trim()}x  `);
+    await editingTagInput(page).fill(` ${renamed} `);
     await editingTagInput(page).press("Enter");
     await expect.poll(async () => (await supabase.from("tags").select("name").eq("id", existing.id).single()).data?.name).toBe(
-      `${existing.name.trim()}x`,
+      renamed,
     );
   });
 
@@ -651,6 +653,15 @@ test.describe("search", () => {
     await expect(editedRow.locator('input[id^="word2-"]')).toHaveValue("dos");
     await expect(deletedRow).toHaveCount(0);
     await expect(page.locator(`main input[id^="word1-temp-"][value="${added}"]`)).toHaveCount(1);
+  });
+
+  // Changed 2026-12-07: search results stopped at the API's 2,000-row limit.
+  test("finds every match, even past the API's 2,000-row limit", async ({ page }) => {
+    test.setTimeout(180_000);
+    await seedPairs(Array.from({ length: 2005 }, (_, i) => ({ word1: `${E2E_PREFIX}${run}bulk${i}` })));
+    await openEditor(page);
+    await search(page, `${run}bulk`);
+    await expect(word1Inputs(page)).toHaveCount(2005, { timeout: 60_000 });
   });
 
   test("no results shows a message, and clearing the search brings the first page back", async ({ page }) => {
