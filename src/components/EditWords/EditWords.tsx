@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, LazyMotion, m, Variants } from "framer-motion";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/utils/supabase/client";
+import { countPairs, deletePair, deletePairs, fetchPairsPage, insertPair, updatePair } from "@/data/pairs";
+import { fetchTagsNewestFirst } from "@/data/tags";
 
 import styles from "./EditWords.module.css";
 
@@ -92,10 +93,7 @@ function EditWords() {
   const fetchAndUpdateData = useCallback(async () => {
     if (!user) return;
     try {
-      const { count: totalCount, error: countError } = await supabase
-        .from("word-pairs")
-        .select("*", { count: "exact", head: true })
-        .eq("user_id", user.id);
+      const { count: totalCount, error: countError } = await countPairs(user.id);
 
       if (countError) {
         console.error("Error fetching count:", countError);
@@ -104,13 +102,7 @@ function EditWords() {
       }
 
       setTotalCount(totalCount || 0);
-      const { data: pairsData, error: pairsError } = await supabase
-        .from("word-pairs")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false }) // tie-breaker: pairs from one import share a created_at
-        .range(0, LIMIT - 1);
+      const { data: pairsData, error: pairsError } = await fetchPairsPage(user.id, 0, LIMIT - 1);
 
       if (pairsError) {
         console.error("Error fetching word pairs:", pairsError);
@@ -127,11 +119,7 @@ function EditWords() {
       setHasMore(pairsData.length === LIMIT);
       setOffset(LIMIT);
 
-      const { data: tagsData, error: tagsError } = await supabase
-        .from("tags")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false });
+      const { data: tagsData, error: tagsError } = await fetchTagsNewestFirst(user.id);
 
       if (tagsError) {
         console.error("Error fetching user tags:", tagsError);
@@ -231,7 +219,7 @@ function EditWords() {
     if (dbPairs.length > 0) {
       const dbIds = dbPairs.map((pair) => (pair.tempId && !pair.tempId.startsWith("temp-") ? pair.tempId : pair.id));
 
-      const { error } = await supabase.from("word-pairs").delete().in("id", dbIds);
+      const { error } = await deletePairs(dbIds);
 
       if (error) {
         console.error("Error deleting pairs:", error);
@@ -309,7 +297,7 @@ function EditWords() {
       };
 
       if (id.startsWith("temp-") && tempId?.startsWith("temp-")) {
-        const { data, error } = await supabase.from("word-pairs").insert(updatedPair).select();
+        const { data, error } = await insertPair(updatedPair);
 
         if (error) {
           console.error("Error adding new pair:", error);
@@ -323,10 +311,7 @@ function EditWords() {
           scrollToSearch();
         }
       } else {
-        const { error } = await supabase
-          .from("word-pairs")
-          .update(updatedPair)
-          .eq("id", tempId || id);
+        const { error } = await updatePair(tempId || id, updatedPair);
 
         if (error) {
           console.error("Error updating pair:", error);
@@ -439,7 +424,7 @@ function EditWords() {
       const dbId =
         pairToDelete.tempId && !pairToDelete.tempId.startsWith("temp-") ? pairToDelete.tempId : pairToDelete.id;
 
-      const { error } = await supabase.from("word-pairs").delete().eq("id", dbId);
+      const { error } = await deletePair(dbId);
 
       if (error) {
         console.error("Error deleting pair:", error);
@@ -524,13 +509,7 @@ function EditWords() {
     if (!user || isSearching) return;
 
     try {
-      const { data: pairsData, error: pairsError } = await supabase
-        .from("word-pairs")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false }) // must match the first page's order, or pages overlap
-        .range(offset, offset + LIMIT - 1);
+      const { data: pairsData, error: pairsError } = await fetchPairsPage(user.id, offset, offset + LIMIT - 1);
 
       if (pairsError) {
         console.error("Error fetching more pairs:", pairsError);

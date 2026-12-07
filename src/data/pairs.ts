@@ -1,0 +1,79 @@
+// Every query on the `word-pairs` table. Each function returns the Supabase query itself, so callers await it and get
+// `{ data, error }` as before. Row-level security limits every query to the signed-in user's rows; the `user_id`
+// filters are there anyway so each query says what it reads.
+import type { Pair } from "@/constants";
+import { supabase } from "@/utils/supabase/client";
+
+const pairs = () => supabase.from("word-pairs");
+
+/** How many pairs the user has. */
+export const countPairs = (userId: string) => pairs().select("*", { count: "exact", head: true }).eq("user_id", userId);
+
+/** One page of the user's pairs, newest first. `id` breaks ties: pairs from one import share a `created_at`, and
+ * without a tie-breaker Postgres orders them differently per page, so pages overlap and skip pairs. */
+export const fetchPairsPage = (userId: string, from: number, to: number) =>
+  pairs()
+    .select("*")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(from, to);
+
+// The API returns at most 2,000 rows per request, so load the user's pairs in batches. A stable order (id breaks
+// created_at ties) keeps the batches from overlapping. A batch shorter than PAIRS_BATCH_SIZE is the last one.
+const PAIRS_BATCH_SIZE = 1000;
+
+/** All of the user's pairs, however many there are. */
+export async function fetchAllPairs(userId: string) {
+  const all: Pair[] = [];
+  for (let from = 0; ; from += PAIRS_BATCH_SIZE) {
+    const { data, error } = await fetchPairsPage(userId, from, from + PAIRS_BATCH_SIZE - 1);
+    if (error) return { data: null, error };
+    all.push(...data);
+    if (data.length < PAIRS_BATCH_SIZE) return { data: all, error: null };
+  }
+}
+
+// Values inside a PostgREST `or(...)` filter must be double-quoted when they contain , ( or ), with " and \ escaped by a
+// backslash. Unquoted, a comma in the search text split the filter and the request failed.
+const quoteFilterValue = (value: string) => `"${value.replace(/["\\]/g, "\\$&")}"`;
+
+/** The user's pairs with `query` in either word, or with any of `tagIds`, newest first. */
+export const searchPairs = (userId: string, query: string, tagIds: string[]) =>
+  pairs()
+    .select("*")
+    .eq("user_id", userId)
+    .or(
+      `word1.ilike.${quoteFilterValue(`%${query}%`)},word2.ilike.${quoteFilterValue(`%${query}%`)}${
+        tagIds.length > 0 ? `,tag_ids.ov.{${tagIds.join(",")}}` : ""
+      }`,
+    )
+    .order("created_at", { ascending: false });
+
+/** Adds a pair and returns the inserted row (as a one-item array). */
+export const insertPair = (pair: Omit<Pair, "id">) => pairs().insert(pair).select();
+
+/** Saves changed columns of a pair. */
+export const updatePair = (id: string, fields: Partial<Omit<Pair, "id">>) => pairs().update(fields).eq("id", id);
+
+export const deletePair = (id: string) => pairs().delete().eq("id", id);
+
+export const deletePairs = (ids: string[]) => pairs().delete().in("id", ids);
+
+/** Strips a deleted tag's id from every pair that still has it, including pairs not loaded on the page. Each pair gets
+ * its own update of just `tag_ids` (an upsert would re-create a pair deleted meanwhile), a few at a time. */
+export async function removeTagFromAllPairs(userId: string, tagId: string) {
+  const { data, error } = await pairs().select("id, tag_ids").eq("user_id", userId).contains("tag_ids", [tagId]);
+  if (error) throw error;
+
+  const BATCH_SIZE = 10;
+  for (let i = 0; i < data.length; i += BATCH_SIZE) {
+    const results = await Promise.all(
+      data
+        .slice(i, i + BATCH_SIZE)
+        .map((pair) => updatePair(pair.id, { tag_ids: (pair.tag_ids as string[]).filter((id) => id !== tagId) })),
+    );
+    const failed = results.find((result) => result.error);
+    if (failed) throw failed.error;
+  }
+}

@@ -9,32 +9,8 @@ import EditWordsPairControls from "../EditWordsPairControls";
 import Spinner from "../Spinner";
 
 import { Tag, Pair } from "@/constants";
-import { supabase } from "@/utils/supabase/client";
-
-// Strips a deleted tag's id from every pair that still has it, including pairs not loaded on the page. Each pair gets
-// its own update of just `tag_ids` (an upsert would re-create a pair deleted meanwhile), a few at a time.
-async function removeTagFromAllPairs(userId: string, tagId: string) {
-  const { data, error } = await supabase
-    .from("word-pairs")
-    .select("id, tag_ids")
-    .eq("user_id", userId)
-    .contains("tag_ids", [tagId]);
-  if (error) throw error;
-
-  const BATCH_SIZE = 10;
-  for (let i = 0; i < data.length; i += BATCH_SIZE) {
-    const results = await Promise.all(
-      data.slice(i, i + BATCH_SIZE).map((pair) =>
-        supabase
-          .from("word-pairs")
-          .update({ tag_ids: (pair.tag_ids as string[]).filter((id) => id !== tagId) })
-          .eq("id", pair.id),
-      ),
-    );
-    const failed = results.find((result) => result.error);
-    if (failed) throw failed.error;
-  }
-}
+import { removeTagFromAllPairs } from "@/data/pairs";
+import { deleteTag, insertTag, renameTag } from "@/data/tags";
 
 interface EditWordsTagsSectionProps {
   user: any;
@@ -133,13 +109,7 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
     }
 
     if (editedTag.id.startsWith("temp-") && editedTag.tempId?.startsWith("temp-")) {
-      const { data, error } = await supabase
-        .from("tags")
-        .insert({
-          name: editedTag.name,
-          user_id: user.id,
-        })
-        .select();
+      const { data, error } = await insertTag(user.id, editedTag.name);
 
       if (error) {
         console.error("Error adding new tag:", error);
@@ -151,7 +121,7 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
         clearAllErrors();
       }
     } else {
-      const { error } = await supabase.from("tags").update({ name: editedTag.name }).eq("id", editedTag.tempId);
+      const { error } = await renameTag(editedTag.tempId!, editedTag.name);
 
       if (error) {
         console.error("Error updating tag:", error);
@@ -194,7 +164,7 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
       setTimeout(async () => {
         const realId = tagToDelete.tempId || tagToDelete.id;
 
-        const { error } = await supabase.from("tags").delete().eq("id", realId);
+        const { error } = await deleteTag(realId);
 
         if (error) {
           console.error("Error deleting tag:", error);

@@ -7,11 +7,8 @@ import { Search } from "react-feather";
 
 import { Pair } from "@/constants";
 import { User } from "@supabase/supabase-js";
-import { supabase } from "@/utils/supabase/client";
-
-// Values inside a PostgREST `or(...)` filter must be double-quoted when they contain , ( or ), with " and \ escaped by a
-// backslash. Unquoted, a comma in the search text split the filter and the request failed.
-const quoteFilterValue = (value: string) => `"${value.replace(/["\\]/g, "\\$&")}"`;
+import { searchPairs } from "@/data/pairs";
+import { findTagIdsByName } from "@/data/tags";
 
 interface EditWordsSearchProps {
   user: User | null;
@@ -62,11 +59,7 @@ const EditWordsSearch = ({
 
         if (query) {
           try {
-            const { data: matchingTags, error: tagError } = await supabase
-              .from("tags")
-              .select("id")
-              .ilike("name", `%${query}%`)
-              .eq("user_id", user.id);
+            const { data: matchingTags, error: tagError } = await findTagIdsByName(user.id, query);
 
             if (tagError) {
               console.error("Error searching tags:", tagError);
@@ -76,16 +69,7 @@ const EditWordsSearch = ({
 
             const matchingTagIds = matchingTags.map((tag) => tag.id);
 
-            let { data, error } = await supabase
-              .from("word-pairs")
-              .select("*")
-              .eq("user_id", user.id)
-              .or(
-                `word1.ilike.${quoteFilterValue(`%${query}%`)},word2.ilike.${quoteFilterValue(`%${query}%`)}${
-                  matchingTagIds.length > 0 ? `,tag_ids.ov.{${matchingTagIds.join(",")}}` : ""
-                }`
-              )
-              .order("created_at", { ascending: false });
+            const { data, error } = await searchPairs(user.id, query, matchingTagIds);
 
             if (error) {
               console.error("Error searching pairs:", error);
