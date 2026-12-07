@@ -94,13 +94,15 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
   const handleEditTagConfirm = useCallback(async () => {
     if (!user || !editedTag) return;
 
-    if (editedTag.name.trim() === "") {
+    // Names are saved trimmed, and compared trimmed and ignoring case, so "Verbs " can't sit next to "Verbs".
+    const name = editedTag.name.trim();
+    if (name === "") {
       setErrors({ [editedTag.key]: { general: "Tag name cannot be empty." } });
       return;
     }
 
     const existingTag = tags.find(
-      (tag) => tag.name.toLowerCase() === editedTag.name.toLowerCase() && tag.key !== editedTag.key
+      (tag) => tag.name.trim().toLowerCase() === name.toLowerCase() && tag.key !== editedTag.key
     );
     if (existingTag) {
       setErrors({ [editedTag.key]: { general: "A tag with this name already exists." } });
@@ -108,7 +110,7 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
     }
 
     if (editedTag.id === null) {
-      const { data, error } = await insertTag(user.id, editedTag.name);
+      const { data, error } = await insertTag(user.id, name);
 
       if (error) {
         console.error("Error adding new tag:", error);
@@ -121,13 +123,13 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
         clearAllErrors();
       }
     } else {
-      const { error } = await renameTag(editedTag.id, editedTag.name);
+      const { error } = await renameTag(editedTag.id, name);
 
       if (error) {
         console.error("Error updating tag:", error);
         setErrors({ [editedTag.key]: { general: "Failed to update tag. Please try again." } });
       } else {
-        setTags((prevTags) => prevTags.map((tag) => (tag.key === editedTag.key ? editedTag : tag)));
+        setTags((prevTags) => prevTags.map((tag) => (tag.key === editedTag.key ? { ...editedTag, name } : tag)));
         clearAllErrors();
       }
     }

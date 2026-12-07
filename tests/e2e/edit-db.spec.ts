@@ -187,6 +187,31 @@ test.describe("pairs", () => {
     expect(await pairById(other.id)).toEqual(other);
   });
 
+  test("removing an unsaved new pair (delete, cancel, Escape, editing another) leaves the pair numbers right", async ({
+    page,
+  }) => {
+    const [first] = await seedPairs([{ word1: uid("num") }]);
+    await openEditor(page);
+    const numberOf = (id: string) => pairRow(page, id).locator('p[class*="pairCount"]').innerText();
+    const before = await numberOf(first.id);
+    const newRow = page.locator("main li").filter({ has: page.locator('input[id^="word1-temp-"]') });
+
+    const removals: [string, () => Promise<void>][] = [
+      ["delete", async () => { await newRow.getByRole("button", { name: "Delete", exact: true }).click(); }],
+      ["cancel", async () => { await newRow.getByRole("button", { name: "Cancel edit" }).click(); }],
+      ["escape", async () => { await page.locator('input[id^="word1-temp-"]').press("Escape"); }],
+      ["edit another", async () => { await pairRow(page, first.id).getByRole("button", { name: "Edit", exact: true }).click(); }],
+    ];
+    for (const [how, remove] of removals) {
+      await page.getByRole("button", { name: "Add word pair" }).click();
+      await expect(newRow).toHaveCount(1);
+      await remove();
+      await expect(newRow, how).toHaveCount(0);
+      expect(await numberOf(first.id), how).toBe(before);
+      if (how === "edit another") await pairRow(page, first.id).getByRole("button", { name: "Cancel edit" }).click();
+    }
+  });
+
   test("bulk delete removes exactly the selected rows, and cancelling the dialog removes none", async ({ page }) => {
     const [a, b, c] = await seedPairs([{ word1: uid("bulk") }, { word1: uid("bulk") }, { word1: uid("bulk") }]);
     await openEditor(page);
@@ -295,15 +320,36 @@ test.describe("tags", () => {
     await expect.poll(() => tagsNamed(name)).toHaveLength(1);
   });
 
-  test("names are saved untrimmed (current behaviour)", async ({ page }) => {
-    const name = `${uid("t")}  `;
+  // Changed 2026-12-07: names were saved untrimmed, so "Verbs" and "Verbs " could both exist.
+  test("names are saved trimmed, when created and when renamed", async ({ page }) => {
+    const name = uid("t");
+    const existing = await seedTag(`${uid("t")} `);
     await openEditor(page);
     await openTags(page);
     await page.getByRole("button", { name: "Add tag" }).click();
-    await editingTagInput(page).fill(name);
+    await editingTagInput(page).fill(`${name}  `);
+    await editingTagInput(page).press("Enter");
+    await expect.poll(() => tagsNamed(name)).toHaveLength(1);
+
+    await tagRow(page, existing.name).getByRole("button", { name: "Edit", exact: true }).click();
+    await editingTagInput(page).fill(`  ${existing.name.trim()}x  `);
+    await editingTagInput(page).press("Enter");
+    await expect.poll(async () => (await supabase.from("tags").select("name").eq("id", existing.id).single()).data?.name).toBe(
+      `${existing.name.trim()}x`,
+    );
+  });
+
+  test("a name that matches an existing tag except for spaces is a duplicate", async ({ page }) => {
+    const tag = await seedTag(uid("t"));
+    await openEditor(page);
+    await openTags(page);
+    await page.getByRole("button", { name: "Add tag" }).click();
+    await editingTagInput(page).fill(` ${tag.name} `);
     await editingTagInput(page).press("Enter");
 
-    await expect.poll(() => tagsNamed(name)).toHaveLength(1);
+    await expect(page.getByText("A tag with this name already exists.")).toBeVisible();
+    await settle(page);
+    expect(await tagsNamed(tag.name, { ignoreCase: true })).toEqual([tag]);
   });
 
   test("assigning and unassigning a tag updates the pair's tag_ids", async ({ page }) => {
