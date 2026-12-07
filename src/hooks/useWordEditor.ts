@@ -3,7 +3,16 @@ import { useCallback, useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 
 import { Pair, Tag } from "@/constants";
-import { countPairs, deletePair, deletePairs, fetchPairsPage, insertPair, updatePair } from "@/data/pairs";
+import {
+  countPairs,
+  deletePair,
+  deletePairs,
+  fetchPairsAfter,
+  fetchPairsPage,
+  insertPair,
+  updatePair,
+  type PageCursor,
+} from "@/data/pairs";
 import { fetchTagsNewestFirst } from "@/data/tags";
 
 /**
@@ -17,6 +26,7 @@ export type EditorPair = Omit<Pair, "id"> & { key: string; id: string | null };
 export type EditorTag = Omit<Tag, "id"> & { key: string; id: string | null };
 
 export const toEditorPair = (pair: Pair): EditorPair => ({ ...pair, key: pair.id });
+const pageCursor = (pair: Pair): PageCursor => ({ created_at: pair.created_at!, id: pair.id });
 export const toEditorTag = (tag: Tag): EditorTag => ({ ...tag, key: tag.id });
 
 /**
@@ -41,7 +51,9 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
   const [errors, setErrors] = useState<{ [key: string]: { word1?: string; word2?: string; general?: string } }>({});
   const [dataLoaded, setDataLoaded] = useState(false);
   const [hasMore, setHasMore] = useState(true);
-  const [offset, setOffset] = useState(0);
+  // Paging: the last pair loaded (the next page starts after it), and whether the last page was full (more to load).
+  const [cursor, setCursor] = useState<PageCursor | null>(null);
+  const [lastPageFull, setLastPageFull] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [multipleSelection, setMultipleSelection] = useState(false);
   const [selectedPairs, setSelectedPairs] = useState<string[]>([]);
@@ -77,7 +89,8 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
       setPairs(updatedPairsData);
       setLoadedPairs(updatedPairsData);
       setHasMore(pairsData.length === LIMIT);
-      setOffset(LIMIT);
+      setLastPageFull(pairsData.length === LIMIT);
+      setCursor(pairsData.length ? pageCursor(pairsData[pairsData.length - 1]) : null);
 
       const { data: tagsData, error: tagsError } = await fetchTagsNewestFirst(user.id);
 
@@ -420,10 +433,10 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
   };
 
   const handleLoadMore = useCallback(async () => {
-    if (!user || isSearching) return;
+    if (!user || isSearching || !cursor) return;
 
     try {
-      const { data: pairsData, error: pairsError } = await fetchPairsPage(user.id, offset, offset + LIMIT - 1);
+      const { data: pairsData, error: pairsError } = await fetchPairsAfter(user.id, cursor, LIMIT);
 
       if (pairsError) {
         console.error("Error fetching more pairs:", pairsError);
@@ -435,11 +448,12 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
       setPairs((prev) => [...prev, ...updatedPairsData]);
       setLoadedPairs((prev) => [...prev, ...updatedPairsData]);
       setHasMore(pairsData.length === LIMIT);
-      setOffset((prev) => prev + LIMIT);
+      setLastPageFull(pairsData.length === LIMIT);
+      if (pairsData.length) setCursor(pageCursor(pairsData[pairsData.length - 1]));
     } catch (error) {
       console.error("Error loading more pairs:", error);
     }
-  }, [user, offset, isSearching]);
+  }, [user, cursor, isSearching]);
 
   return {
     pairs,
@@ -463,7 +477,7 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
     errors,
     hasMore,
     setHasMore,
-    offset,
+    lastPageFull,
     isSearching,
     setIsSearching,
     multipleSelection,

@@ -85,7 +85,7 @@ function EditWords() {
     errors,
     hasMore,
     setHasMore,
-    offset,
+    lastPageFull,
     isSearching,
     setIsSearching,
     multipleSelection,
@@ -223,7 +223,7 @@ function EditWords() {
                       setPairs={setPairs}
                       loadedPairs={loadedPairs}
                       setHasMore={setHasMore}
-                      offset={offset}
+                      lastPageFull={lastPageFull}
                       searchInputRef={searchInputRef}
                     />
 

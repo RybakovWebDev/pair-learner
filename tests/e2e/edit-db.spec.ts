@@ -409,6 +409,73 @@ test.describe("paging", () => {
     expect(times, "newest first").toEqual([...times].sort((x, y) => y - x));
   }
 
+  // Clicks "Load more" until it's gone, waiting for each request (a page can add fewer than 30 rows).
+  async function loadEveryPage(page: Page) {
+    const loadMore = page.getByRole("button", { name: "Load more pairs" });
+    while (await loadMore.isVisible()) {
+      const response = page.waitForResponse((r) => r.url().includes("/rest/v1/word-pairs") && r.request().method() === "GET");
+      await loadMore.click();
+      await response;
+      await page.waitForTimeout(300);
+    }
+  }
+
+  // A pair added in this session shows under its `temp-` key, so it's counted by its saved row.
+  async function expectEveryPairOnce(page: Page) {
+    const shown = await shownPairIds(page);
+    expect(new Set(shown).size, "no pair shown twice").toBe(shown.length);
+    const added = shown.filter((key) => key.startsWith("temp-"));
+    const loaded = shown.filter((key) => !key.startsWith("temp-"));
+    const all = (await allPairsNewestFirst()).map((p) => p.id);
+    expect(loaded.every((id) => all.includes(id)), "every shown pair exists").toBe(true);
+    expect(loaded.length + added.length, "every pair shown").toBe(all.length);
+  }
+
+  // An hour in the past, so the server's clock can't make a pair added in the test look older than these.
+  const seedOlderPairs = (count: number) =>
+    seedPairs(
+      Array.from({ length: count }, (_, i) => ({
+        word1: uid("old"),
+        created_at: new Date(Date.now() - 3_600_000 - i * 1000).toISOString(),
+      })),
+    );
+
+  // Changed 2026-12-07: "Load more" asked for rows by position, so adding a pair repeated one, deleting skipped one,
+  // and an import of N pairs repeated N.
+  test("Load more after adding a pair shows every pair once", async ({ page }) => {
+    await seedOlderPairs(40);
+    const word = uid("added");
+    await openEditor(page);
+    await page.getByRole("button", { name: "Add word pair" }).click();
+    await page.locator('input[id^="word1-temp-"]').fill(word);
+    await page.locator('input[id^="word2-temp-"]').fill("uno");
+    await page.locator('input[id^="word2-temp-"]').press("Enter");
+    await expect.poll(async () => (await pairsWhere("word1", word)).length).toBe(1);
+    await loadEveryPage(page);
+    await expectEveryPairOnce(page);
+  });
+
+  test("Load more after deleting a pair shows every pair once", async ({ page }) => {
+    const [newest] = await seedOlderPairs(40);
+    await openEditor(page);
+    const row = pairRow(page, newest.id);
+    await row.getByRole("button", { name: "Delete", exact: true }).click();
+    await row.getByRole("button", { name: "Confirm delete" }).click();
+    await expect.poll(() => pairById(newest.id)).toBeNull();
+    await loadEveryPage(page);
+    await expectEveryPairOnce(page);
+  });
+
+  test("Load more after an import shows every pair once", async ({ page }) => {
+    await seedOlderPairs(40);
+    await openEditor(page);
+    const csv = [1, 2, 3].map((i) => `${E2E_PREFIX}${run}imp${i},uno`).join("\n");
+    await page.locator('input[type="file"]').setInputFiles({ name: "e2e.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    await expect(page.getByText("Success! Imported 3 pairs.")).toBeVisible();
+    await loadEveryPage(page);
+    await expectEveryPairOnce(page);
+  });
+
   test("shows 30 pairs, then 30 more per click, newest first, with no duplicates or gaps", async ({ page }) => {
     const now = Date.now();
     const seeded = await seedPairs(

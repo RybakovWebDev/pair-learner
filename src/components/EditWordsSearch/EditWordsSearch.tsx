@@ -21,7 +21,8 @@ interface EditWordsSearchProps {
   setPairs: React.Dispatch<React.SetStateAction<EditorPair[]>>;
   loadedPairs: EditorPair[];
   setHasMore: (hasMore: boolean) => void;
-  offset: number;
+  /** Whether the last page loaded before the search was full, i.e. there's more to load. */
+  lastPageFull: boolean;
   searchInputRef: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -35,7 +36,7 @@ const EditWordsSearch = ({
   setPairs,
   loadedPairs,
   setHasMore,
-  offset,
+  lastPageFull,
   searchInputRef,
 }: EditWordsSearchProps) => {
   const searchTimeoutRef = useRef<NodeJS.Timeout>(null);
@@ -88,13 +89,13 @@ const EditWordsSearch = ({
           }
         } else {
           setPairs(loadedPairs);
-          setHasMore(loadedPairs.length === offset);
+          setHasMore(lastPageFull);
         }
 
         setIsSearching(false);
       }, 500);
     },
-    [user, loadedPairs, offset, setPairs, setHasMore, setIsSearching, setSearchQuery]
+    [user, loadedPairs, lastPageFull, setPairs, setHasMore, setIsSearching, setSearchQuery]
   );
 
   useEffect(() => {

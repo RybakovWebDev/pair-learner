@@ -6,6 +6,10 @@ import { supabase } from "@/utils/supabase/client";
 
 const pairs = () => supabase.from("word-pairs");
 
+// Values inside a PostgREST `or(...)` filter must be double-quoted when they contain , ( or ), with " and \ escaped by a
+// backslash. Unquoted, a comma in the search text split the filter and the request failed.
+const quoteFilterValue = (value: string) => `"${value.replace(/["\\]/g, "\\$&")}"`;
+
 /** How many pairs the user has. */
 export const countPairs = (userId: string) => pairs().select("*", { count: "exact", head: true }).eq("user_id", userId);
 
@@ -18,6 +22,23 @@ export const fetchPairsPage = (userId: string, from: number, to: number) =>
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
     .range(from, to);
+
+/** The pair a page ends with: the next page starts after it. */
+export type PageCursor = { created_at: string; id: string };
+
+/** The next page of the user's pairs after `after` (the last pair already loaded), in the same order as
+ * `fetchPairsPage`. Asking for pairs older than the last one, instead of rows 30-59, keeps pages right when pairs are
+ * added, deleted or imported in between: they used to shift the rows, so a pair showed twice or never. */
+export const fetchPairsAfter = (userId: string, after: PageCursor, limit: number) =>
+  pairs()
+    .select("*")
+    .eq("user_id", userId)
+    .or(
+      `created_at.lt.${quoteFilterValue(after.created_at)},and(created_at.eq.${quoteFilterValue(after.created_at)},id.lt.${after.id})`,
+    )
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(limit);
 
 // The API returns at most 2,000 rows per request, so load the user's pairs in batches. A stable order (id breaks
 // created_at ties) keeps the batches from overlapping. A batch shorter than PAIRS_BATCH_SIZE is the last one.
@@ -33,10 +54,6 @@ export async function fetchAllPairs(userId: string) {
     if (data.length < PAIRS_BATCH_SIZE) return { data: all, error: null };
   }
 }
-
-// Values inside a PostgREST `or(...)` filter must be double-quoted when they contain , ( or ), with " and \ escaped by a
-// backslash. Unquoted, a comma in the search text split the filter and the request failed.
-const quoteFilterValue = (value: string) => `"${value.replace(/["\\]/g, "\\$&")}"`;
 
 /** The user's pairs with `query` in either word, or with any of `tagIds`, newest first. */
 export const searchPairs = (userId: string, query: string, tagIds: string[]) =>
