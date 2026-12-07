@@ -40,7 +40,7 @@
   text-align: right;
   background-color: var(--color-background);
   border: 1px solid var(--color-background-secondary);
-  z-index: 100;
+  z-index: var(--z-raised);
   touch-action: none;
   overflow-y: hidden;
 }

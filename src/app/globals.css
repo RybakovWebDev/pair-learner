@@ -10,6 +10,14 @@
   margin: 0;
 }
 
+/* Page-level stacking layers. Values inside a single component (1, 2, 5, 10) only order its own parts. */
+:root {
+  --z-raised: 100; /* game controls, header menu */
+  --z-header: 200;
+  --z-modal-backdrop: 900;
+  --z-modal: 1000;
+}
+
 html,
 body {
   max-width: 100vw;

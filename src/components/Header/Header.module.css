@@ -8,7 +8,7 @@
   align-items: center;
   justify-content: space-between;
   background-color: var(--color-background);
-  z-index: 200;
+  z-index: var(--z-header);
 }
 
 .leftWrapper {
