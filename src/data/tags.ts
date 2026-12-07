@@ -20,4 +20,7 @@ export const insertTag = (userId: string, name: string) => tags().insert({ name,
 
 export const renameTag = (id: string, name: string) => tags().update({ name }).eq("id", id);
 
+/** Deletes every tag the user has. */
+export const deleteAllTags = (userId: string) => tags().delete().eq("user_id", userId);
+
 export const deleteTag = (id: string) => tags().delete().eq("id", id);

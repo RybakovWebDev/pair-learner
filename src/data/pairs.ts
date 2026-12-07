@@ -75,6 +75,9 @@ export const updatePair = (id: string, fields: Partial<Omit<Pair, "id">>) => pai
 
 export const deletePair = (id: string) => pairs().delete().eq("id", id);
 
+/** Deletes every pair the user has. */
+export const deleteAllPairs = (userId: string) => pairs().delete().eq("user_id", userId);
+
 export const deletePairs = (ids: string[]) => pairs().delete().in("id", ids);
 
 /** Strips a deleted tag's id from every pair that still has it, including pairs not loaded on the page. Each pair gets
