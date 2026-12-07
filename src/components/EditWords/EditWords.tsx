@@ -66,6 +66,7 @@ function EditWords() {
   const {
     pairs,
     setPairs,
+    updatePairs,
     loadedPairs,
     totalCount,
     tags,
@@ -166,7 +167,7 @@ function EditWords() {
             searchQuery={searchQuery}
             isImporting={isImporting}
             setIsImporting={setIsImporting}
-            setPairs={setPairs}
+            updatePairs={updatePairs}
             scrollToSearch={scrollToSearch}
           />
         </div>
@@ -190,8 +191,7 @@ function EditWords() {
                 user={user}
                 tags={tags}
                 setTags={setTags}
-                pairs={pairs}
-                setPairs={setPairs}
+                updatePairs={updatePairs}
                 tagsLoading={tagsLoading}
               />
             </m.div>

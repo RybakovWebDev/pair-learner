@@ -574,6 +574,39 @@ test.describe("search", () => {
     await expect(page.getByRole("button", { name: "Add word pair" })).toBeVisible();
   });
 
+  // Changed 2026-12-07: clearing the search restored the list as first loaded, undoing on screen any pair added,
+  // edited or deleted since.
+  test("clearing the search keeps the pairs added, edited and deleted before it", async ({ page }) => {
+    const [edited, deleted] = await seedPairs([{ word1: uid("edited"), word2: "uno" }, { word1: uid("deleted") }]);
+    const added = uid("added");
+    await openEditor(page);
+
+    const editedRow = pairRow(page, edited.id);
+    await editedRow.getByRole("button", { name: "Edit", exact: true }).click();
+    await editedRow.locator('input[id^="word2-"]').fill("dos");
+    await editedRow.getByRole("button", { name: "Confirm edit" }).click();
+    await expect.poll(async () => (await pairById(edited.id))?.word2).toBe("dos");
+
+    const deletedRow = pairRow(page, deleted.id);
+    await deletedRow.getByRole("button", { name: "Delete", exact: true }).click();
+    await deletedRow.getByRole("button", { name: "Confirm delete" }).click();
+    await expect.poll(() => pairById(deleted.id)).toBeNull();
+
+    await page.getByRole("button", { name: "Add word pair" }).click();
+    await page.locator('input[id^="word1-temp-"]').fill(added);
+    await page.locator('input[id^="word2-temp-"]').fill("tres");
+    await page.locator('input[id^="word2-temp-"]').press("Enter");
+    await expect.poll(async () => (await pairsWhere("word1", added)).length).toBe(1);
+
+    await search(page, `${run}nomatch`);
+    await expect(page.getByText("No word pairs match your search.")).toBeVisible();
+    await page.locator("#search-input").fill("");
+
+    await expect(editedRow.locator('input[id^="word2-"]')).toHaveValue("dos");
+    await expect(deletedRow).toHaveCount(0);
+    await expect(page.locator(`main input[id^="word1-temp-"][value="${added}"]`)).toHaveCount(1);
+  });
+
   test("no results shows a message, and clearing the search brings the first page back", async ({ page }) => {
     await openEditor(page);
     const firstPage = await shownPairIds(page);

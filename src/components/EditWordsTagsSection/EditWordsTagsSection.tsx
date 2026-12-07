@@ -16,8 +16,8 @@ interface EditWordsTagsSectionProps {
   user: any;
   tags: EditorTag[];
   setTags: React.Dispatch<React.SetStateAction<EditorTag[]>>;
-  pairs: EditorPair[];
-  setPairs: React.Dispatch<React.SetStateAction<EditorPair[]>>;
+  /** Applies a change to the editor's pairs (on screen and in the browse list). */
+  updatePairs: (update: (prev: EditorPair[]) => EditorPair[]) => void;
   tagsLoading: boolean;
 }
 
@@ -25,8 +25,7 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
   user,
   tags,
   setTags,
-  pairs,
-  setPairs,
+  updatePairs,
   tagsLoading,
 }) => {
   const [newTag, setNewTag] = useState<EditorTag | null>(null);
@@ -173,11 +172,12 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
           setErrors({ [key]: { general: "Failed to delete tag. Please try again." } });
           setTags((prevTags) => [...prevTags, tagToDelete]);
         } else {
-          const updatedPairs = pairs.map((pair) => ({
-            ...pair,
-            tag_ids: Array.isArray(pair.tag_ids) ? pair.tag_ids.filter((tagId) => tagId !== realId) : [],
-          }));
-          setPairs(updatedPairs);
+          updatePairs((prevPairs) =>
+            prevPairs.map((pair) => ({
+              ...pair,
+              tag_ids: Array.isArray(pair.tag_ids) ? pair.tag_ids.filter((tagId) => tagId !== realId) : [],
+            })),
+          );
 
           removeTagFromAllPairs(user.id, realId).catch((updateError) => {
             console.error("Error updating pairs after tag deletion:", updateError);
@@ -187,7 +187,7 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
         }
       }, 300);
     },
-    [tags, setTags, pairs, setPairs, user]
+    [tags, setTags, updatePairs, user]
   );
 
   const handleCancelDeleteTag = useCallback(() => {

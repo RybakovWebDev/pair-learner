@@ -59,6 +59,14 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
   const [selectedPairs, setSelectedPairs] = useState<string[]>([]);
   const [fetchError, setFetchError] = useState(false);
 
+  // Every change to a pair goes to both lists: what's on screen (`pairs`, which may be search results) and the browse
+  // list (`loadedPairs`, restored when the search is cleared). Each update finds its pairs by key, so a change to a search
+  // result that isn't in the browse list leaves that list alone. (Clearing the search used to restore a stale list.)
+  const updatePairs = useCallback((update: (prev: EditorPair[]) => EditorPair[]) => {
+    setPairs(update);
+    setLoadedPairs(update);
+  }, []);
+
   const LIMIT = 30;
 
   const clearAllErrors = useCallback(() => {
@@ -141,7 +149,7 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
     const unsavedPairs = pairsToDelete.filter((pair) => pair.id === null);
     const dbPairs = pairsToDelete.filter((pair) => pair.id !== null);
 
-    setPairs((prevPairs) => prevPairs.filter((pair) => !selectedPairs.includes(pair.key)));
+    updatePairs((prevPairs) => prevPairs.filter((pair) => !selectedPairs.includes(pair.key)));
     setTotalCount(totalCount - pairsToDelete.length);
 
     if (unsavedPairs.length > 0 && unsavedPairs.some((p) => p.key === editedPair?.key)) {
@@ -155,14 +163,14 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
 
       if (error) {
         console.error("Error deleting pairs:", error);
-        setPairs((prevPairs) => [...prevPairs, ...dbPairs]);
+        updatePairs((prevPairs) => [...prevPairs, ...dbPairs]);
         setTotalCount(totalCount);
       }
     }
 
     setSelectedPairs([]);
     setMultipleSelection(false);
-  }, [selectedPairs, pairs, user, totalCount, editedPair]);
+  }, [selectedPairs, pairs, user, totalCount, editedPair, updatePairs]);
 
   const handleTogglePairSelection = useCallback((pairId: string) => {
     setSelectedPairs((prev) => {
@@ -194,7 +202,7 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
       user_id: user.id,
     };
 
-    setPairs((prevPairs) => [newPair, ...prevPairs]);
+    updatePairs((prevPairs) => [newPair, ...prevPairs]);
     clearAllErrors();
     setPairTagsOpened(key);
     setEditing(key);
@@ -236,7 +244,7 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
           setErrors({ [key]: { general: "Failed to add new pair. Please try again." } });
         } else if (data && data[0]) {
           // The saved row has its database id; the pair keeps its key.
-          setPairs((prevPairs) => prevPairs.map((pair) => (pair.key === key ? { ...data[0], key } : pair)));
+          updatePairs((prevPairs) => prevPairs.map((pair) => (pair.key === key ? { ...data[0], key } : pair)));
           clearAllErrors();
 
           scrollToSearch();
@@ -248,7 +256,7 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
           console.error("Error updating pair:", error);
           setErrors({ [key]: { general: "Failed to update pair. Please try again." } });
         } else {
-          setPairs((prevPairs) => prevPairs.map((pair) => (pair.key === key ? { ...updatedPair, key, id } : pair)));
+          updatePairs((prevPairs) => prevPairs.map((pair) => (pair.key === key ? { ...updatedPair, key, id } : pair)));
           clearAllErrors();
         }
       }
@@ -258,7 +266,7 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
       setEditedPair(null);
       setIsAddingNewPair(false);
     },
-    [user, clearAllErrors, scrollToSearch],
+    [user, clearAllErrors, scrollToSearch, updatePairs],
   );
 
   const handleEditConfirm = useCallback(() => {
@@ -271,7 +279,7 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
     (pair: EditorPair) => {
       if (editing && editedPair) {
         if (editedPair.id === null) {
-          setPairs((prevPairs) => prevPairs.filter((p) => p.key !== editedPair.key));
+          updatePairs((prevPairs) => prevPairs.filter((p) => p.key !== editedPair.key));
           setTotalCount(totalCount - 1);
           setIsAddingNewPair(false);
           setEditing(pair.key);
@@ -296,26 +304,26 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
         clearAllErrors();
       }
     },
-    [editing, editedPair, handleEditSave, clearAllErrors, totalCount],
+    [editing, editedPair, handleEditSave, clearAllErrors, totalCount, updatePairs],
   );
 
   const handleEditCancel = useCallback(() => {
     if (editedPair) {
       if (editedPair.id === null) {
-        setPairs((prevPairs) => prevPairs.filter((pair) => pair.key !== editedPair.key));
+        updatePairs((prevPairs) => prevPairs.filter((pair) => pair.key !== editedPair.key));
         setTotalCount(totalCount - 1);
       }
     }
     setEditing("");
     setEditedPair(null);
     setIsAddingNewPair(false);
-  }, [editedPair, totalCount]);
+  }, [editedPair, totalCount, updatePairs]);
 
   const handleDeleteStart = useCallback(
     (pair: EditorPair) => {
       if (editing && editedPair) {
         if (editedPair.id === null) {
-          setPairs((prevPairs) => prevPairs.filter((p) => p.key !== editedPair.key));
+          updatePairs((prevPairs) => prevPairs.filter((p) => p.key !== editedPair.key));
           setTotalCount(totalCount - 1);
           setIsAddingNewPair(false);
           setEditing("");
@@ -328,7 +336,7 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
       clearAllErrors();
       setConfirmDelete(pair.key);
     },
-    [editing, editedPair, handleEditSave, clearAllErrors, totalCount],
+    [editing, editedPair, handleEditSave, clearAllErrors, totalCount, updatePairs],
   );
 
   const handleConfirmDelete = useCallback(
@@ -340,7 +348,7 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
         return;
       }
 
-      setPairs((prevPairs) => prevPairs.filter((pair) => pair.key !== key));
+      updatePairs((prevPairs) => prevPairs.filter((pair) => pair.key !== key));
 
       setSelectedPairs((prev) => prev.filter((pairKey) => pairKey !== key));
 
@@ -355,14 +363,14 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
       if (error) {
         console.error("Error deleting pair:", error);
         setErrors({ [key]: { general: "Failed to delete pair. Please try again." } });
-        setPairs((prevPairs) => [...prevPairs, pairToDelete]);
+        updatePairs((prevPairs) => [...prevPairs, pairToDelete]);
       } else {
         setErrors({});
       }
       setTotalCount(totalCount - 1);
       setConfirmDelete("");
     },
-    [pairs, totalCount],
+    [pairs, totalCount, updatePairs],
   );
 
   const handleCancelDelete = () => {
@@ -458,6 +466,7 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
   return {
     pairs,
     setPairs,
+    updatePairs,
     loadedPairs,
     totalCount,
     tags,

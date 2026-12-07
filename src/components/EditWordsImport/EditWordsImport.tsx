@@ -18,7 +18,8 @@ interface EditWordsImportProps {
   searchQuery: string;
   isImporting: boolean;
   setIsImporting: (value: boolean) => void;
-  setPairs: React.Dispatch<React.SetStateAction<EditorPair[]>>;
+  /** Applies a change to the editor's pairs (on screen and in the browse list). */
+  updatePairs: (update: (prev: EditorPair[]) => EditorPair[]) => void;
   scrollToSearch: () => void;
 }
 
@@ -29,7 +30,7 @@ function EditWordsImport({
   searchQuery,
   isImporting,
   setIsImporting,
-  setPairs,
+  updatePairs,
   scrollToSearch,
 }: EditWordsImportProps) {
   const [importError, setImportError] = useState<string | null>(null);
@@ -63,7 +64,7 @@ function EditWordsImport({
       setImportSuccess("");
     } else {
       if (result.insertedPairs) {
-        setPairs((prevPairs) => [
+        updatePairs((prevPairs) => [
           ...result.insertedPairs.map(toEditorPair),
           ...prevPairs,
         ]);
