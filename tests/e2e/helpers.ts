@@ -42,7 +42,8 @@ export async function testAccountClient(): Promise<{ supabase: SupabaseClient; u
 // Deletes anything a test created (pairs/tags starting with "e2e-"; imports capitalize it to "E2e-").
 export async function cleanupE2EData(supabase: SupabaseClient) {
   await supabase.from("word-pairs").delete().ilike("word1", `${E2E_PREFIX}%`);
-  await supabase.from("tags").delete().ilike("name", `${E2E_PREFIX}%`);
+  // Anywhere in the name, so a tag saved with leading spaces is cleaned up too.
+  await supabase.from("tags").delete().ilike("name", `%${E2E_PREFIX}%`);
 }
 
 // Game board helpers. Word cells are the only buttons with aria-pressed; left column first, then right.
