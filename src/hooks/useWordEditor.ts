@@ -7,17 +7,28 @@ import { countPairs, deletePair, deletePairs, fetchPairsPage, insertPair, update
 import { fetchTagsNewestFirst } from "@/data/tags";
 
 /**
+ * A pair as the editor holds it. `key` is its identity on the page (React key, DOM ids, which pair is being edited or
+ * selected): the database id for loaded pairs, or `temp-<timestamp>` for a pair added here, kept after it's saved so
+ * the row doesn't remount. `id` is always the database id, or null until the pair is saved.
+ */
+export type EditorPair = Omit<Pair, "id"> & { key: string; id: string | null };
+
+/** A tag as the editor holds it, with the same `key` / `id` split as `EditorPair`. */
+export type EditorTag = Omit<Tag, "id"> & { key: string; id: string | null };
+
+export const toEditorPair = (pair: Pair): EditorPair => ({ ...pair, key: pair.id });
+export const toEditorTag = (tag: Tag): EditorTag => ({ ...tag, key: tag.id });
+
+/**
  * The Word Editor's data and editing state: the loaded pairs and tags, paging, the pair being edited or deleted,
- * multi-select, errors, and every handler that changes them. `EditWords` renders it.
- *
- * Temp ids: a new, unsaved pair has `id = "temp-<timestamp>"`. After it's saved, `id` keeps the temp id (a stable
- * React key) and `tempId` holds the real database id. For loaded pairs `tempId === id`.
+ * multi-select, errors, and every handler that changes them. `EditWords` renders it. Editing, selection, errors and
+ * the open tag list all refer to pairs by `key`; database calls use `id`.
  */
 export function useWordEditor(user: User | null, scrollToSearch: () => void) {
-  const [pairs, setPairs] = useState<(Pair & { tempId?: string })[]>([]);
-  const [loadedPairs, setLoadedPairs] = useState<(Pair & { tempId?: string })[]>([]);
+  const [pairs, setPairs] = useState<EditorPair[]>([]);
+  const [loadedPairs, setLoadedPairs] = useState<EditorPair[]>([]);
   const [totalCount, setTotalCount] = useState(0);
-  const [tags, setTags] = useState<(Tag & { tempId?: string })[]>([]);
+  const [tags, setTags] = useState<EditorTag[]>([]);
   const [tagsLoading, setTagsLoading] = useState(true);
   const [isImporting, setIsImporting] = useState(false);
   const [shakeEditButton, setShakeEditButton] = useState<string | null>(null);
@@ -26,7 +37,7 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
   const [pairTagsOpened, setPairTagsOpened] = useState("");
   const [confirmDelete, setConfirmDelete] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [editedPair, setEditedPair] = useState<(Pair & { tempId?: string }) | null>(null);
+  const [editedPair, setEditedPair] = useState<EditorPair | null>(null);
   const [errors, setErrors] = useState<{ [key: string]: { word1?: string; word2?: string; general?: string } }>({});
   const [dataLoaded, setDataLoaded] = useState(false);
   const [hasMore, setHasMore] = useState(true);
@@ -61,10 +72,7 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
         return;
       }
 
-      const updatedPairsData = pairsData.map((pair: Pair) => ({
-        ...pair,
-        tempId: pair.id,
-      }));
+      const updatedPairsData = pairsData.map(toEditorPair);
 
       setPairs(updatedPairsData);
       setLoadedPairs(updatedPairsData);
@@ -78,12 +86,7 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
         return;
       }
 
-      const updatedTagsData = tagsData.map((tag: Tag) => ({
-        ...tag,
-        tempId: tag.id,
-      }));
-
-      setTags(updatedTagsData as (Tag & { tempId?: string })[]);
+      setTags(tagsData.map(toEditorTag));
 
       setFetchError(false);
     } catch (error) {
@@ -120,28 +123,22 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
   const handleMultipleDelete = useCallback(async () => {
     if (selectedPairs.length === 0 || !user) return;
 
-    const pairsToDelete = pairs.filter((pair) => selectedPairs.includes(pair.id));
+    const pairsToDelete = pairs.filter((pair) => selectedPairs.includes(pair.key));
 
-    const tempPairs = pairsToDelete.filter(
-      (pair) => pair.id.startsWith("temp-") && (!pair.tempId || pair.tempId === pair.id),
-    );
-    const dbPairs = pairsToDelete.filter(
-      (pair) => !pair.id.startsWith("temp-") || (pair.tempId && !pair.tempId.startsWith("temp-")),
-    );
+    const unsavedPairs = pairsToDelete.filter((pair) => pair.id === null);
+    const dbPairs = pairsToDelete.filter((pair) => pair.id !== null);
 
-    setPairs((prevPairs) => prevPairs.filter((pair) => !selectedPairs.includes(pair.id)));
+    setPairs((prevPairs) => prevPairs.filter((pair) => !selectedPairs.includes(pair.key)));
     setTotalCount(totalCount - pairsToDelete.length);
 
-    if (tempPairs.length > 0 && tempPairs.some((p) => p.id === editedPair?.id)) {
+    if (unsavedPairs.length > 0 && unsavedPairs.some((p) => p.key === editedPair?.key)) {
       setIsAddingNewPair(false);
       setEditing("");
       setEditedPair(null);
     }
 
     if (dbPairs.length > 0) {
-      const dbIds = dbPairs.map((pair) => (pair.tempId && !pair.tempId.startsWith("temp-") ? pair.tempId : pair.id));
-
-      const { error } = await deletePairs(dbIds);
+      const { error } = await deletePairs(dbPairs.map((pair) => pair.id!));
 
       if (error) {
         console.error("Error deleting pairs:", error);
@@ -174,20 +171,20 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
     scrollToSearch();
 
     // eslint-disable-next-line react-hooks/purity -- runs in a click handler, not during render
-    const tempId = "temp-" + Date.now();
-    const newPair: Pair & { tempId: string } = {
-      id: tempId,
+    const key = "temp-" + Date.now();
+    const newPair: EditorPair = {
+      key,
+      id: null,
       word1: "",
       word2: "",
       tag_ids: [],
       user_id: user.id,
-      tempId: tempId,
     };
 
     setPairs((prevPairs) => [newPair, ...prevPairs]);
     clearAllErrors();
-    setPairTagsOpened(tempId);
-    setEditing(tempId);
+    setPairTagsOpened(key);
+    setEditing(key);
     setEditedPair(newPair);
     setConfirmDelete("");
     setTotalCount(totalCount + 1);
@@ -195,7 +192,7 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
   };
 
   const handleEditSave = useCallback(
-    async (pairToSave: Pair & { tempId?: string }) => {
+    async (pairToSave: EditorPair) => {
       if (!user) return;
 
       const trimmedWord1 = pairToSave.word1.trim();
@@ -203,7 +200,7 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
 
       if (trimmedWord1 === "" || trimmedWord2 === "") {
         setErrors({
-          [pairToSave.id]: {
+          [pairToSave.key]: {
             word1: trimmedWord1 === "" ? "Word 1 cannot be empty" : undefined,
             word2: trimmedWord2 === "" ? "Word 2 cannot be empty" : undefined,
           },
@@ -211,37 +208,34 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
         return;
       }
 
-      const { id, tempId, ...pairDataToSave } = pairToSave;
+      const { key, id, ...pairDataToSave } = pairToSave;
       const updatedPair = {
         ...pairDataToSave,
         word1: trimmedWord1,
         word2: trimmedWord2,
       };
 
-      if (id.startsWith("temp-") && tempId?.startsWith("temp-")) {
+      if (id === null) {
         const { data, error } = await insertPair(updatedPair);
 
         if (error) {
           console.error("Error adding new pair:", error);
-          setErrors({ [id]: { general: "Failed to add new pair. Please try again." } });
+          setErrors({ [key]: { general: "Failed to add new pair. Please try again." } });
         } else if (data && data[0]) {
-          setPairs((prevPairs) =>
-            prevPairs.map((pair) => (pair.id === id ? { ...data[0], id: id, tempId: data[0].id } : pair)),
-          );
+          // The saved row has its database id; the pair keeps its key.
+          setPairs((prevPairs) => prevPairs.map((pair) => (pair.key === key ? { ...data[0], key } : pair)));
           clearAllErrors();
 
           scrollToSearch();
         }
       } else {
-        const { error } = await updatePair(tempId || id, updatedPair);
+        const { error } = await updatePair(id, updatedPair);
 
         if (error) {
           console.error("Error updating pair:", error);
-          setErrors({ [id]: { general: "Failed to update pair. Please try again." } });
+          setErrors({ [key]: { general: "Failed to update pair. Please try again." } });
         } else {
-          setPairs((prevPairs) =>
-            prevPairs.map((pair) => (pair.id === id ? { ...updatedPair, id, tempId: tempId || id } : pair)),
-          );
+          setPairs((prevPairs) => prevPairs.map((pair) => (pair.key === key ? { ...updatedPair, key, id } : pair)));
           clearAllErrors();
         }
       }
@@ -261,30 +255,30 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
   }, [user, editedPair, handleEditSave]);
 
   const handleEditStart = useCallback(
-    (pair: Pair & { tempId?: string }) => {
+    (pair: EditorPair) => {
       if (editing && editedPair) {
-        if (editedPair.id.startsWith("temp-") && editedPair.tempId?.startsWith("temp-")) {
-          setPairs((prevPairs) => prevPairs.filter((p) => p.id !== editedPair.id));
+        if (editedPair.id === null) {
+          setPairs((prevPairs) => prevPairs.filter((p) => p.key !== editedPair.key));
           setTotalCount(totalCount - 1);
           setIsAddingNewPair(false);
-          setEditing(pair.id);
+          setEditing(pair.key);
           setEditedPair({ ...pair, tag_ids: [...pair.tag_ids] });
-          setPairTagsOpened((prev) => (prev !== pair.id ? pair.id : prev));
+          setPairTagsOpened((prev) => (prev !== pair.key ? pair.key : prev));
           setConfirmDelete("");
           clearAllErrors();
         } else {
           handleEditSave(editedPair).then(() => {
-            setEditing(pair.id);
+            setEditing(pair.key);
             setEditedPair({ ...pair, tag_ids: [...pair.tag_ids] });
-            setPairTagsOpened((prev) => (prev !== pair.id ? pair.id : prev));
+            setPairTagsOpened((prev) => (prev !== pair.key ? pair.key : prev));
             setConfirmDelete("");
             clearAllErrors();
           });
         }
       } else {
-        setEditing(pair.id);
+        setEditing(pair.key);
         setEditedPair({ ...pair, tag_ids: [...pair.tag_ids] });
-        setPairTagsOpened((prev) => (prev !== pair.id ? pair.id : prev));
+        setPairTagsOpened((prev) => (prev !== pair.key ? pair.key : prev));
         setConfirmDelete("");
         clearAllErrors();
       }
@@ -294,8 +288,8 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
 
   const handleEditCancel = useCallback(() => {
     if (editedPair) {
-      if (editedPair.id.startsWith("temp-") && editedPair.tempId?.startsWith("temp-")) {
-        setPairs((prevPairs) => prevPairs.filter((pair) => pair.id !== editedPair.id));
+      if (editedPair.id === null) {
+        setPairs((prevPairs) => prevPairs.filter((pair) => pair.key !== editedPair.key));
         setTotalCount(totalCount - 1);
       }
     }
@@ -305,10 +299,10 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
   }, [editedPair, totalCount]);
 
   const handleDeleteStart = useCallback(
-    (pair: Pair & { tempId?: string }) => {
+    (pair: EditorPair) => {
       if (editing && editedPair) {
-        if (editedPair.id.startsWith("temp-") && editedPair.tempId?.startsWith("temp-")) {
-          setPairs((prevPairs) => prevPairs.filter((p) => p.id !== editedPair.id));
+        if (editedPair.id === null) {
+          setPairs((prevPairs) => prevPairs.filter((p) => p.key !== editedPair.key));
           setTotalCount(totalCount - 1);
           setIsAddingNewPair(false);
           setEditing("");
@@ -319,38 +313,35 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
       }
       setEditing("");
       clearAllErrors();
-      setConfirmDelete(pair.id);
+      setConfirmDelete(pair.key);
     },
     [editing, editedPair, handleEditSave, clearAllErrors, totalCount],
   );
 
   const handleConfirmDelete = useCallback(
-    async (id: string) => {
-      const pairToDelete = pairs.find((pair) => pair.id === id);
+    async (key: string) => {
+      const pairToDelete = pairs.find((pair) => pair.key === key);
 
       if (!pairToDelete) {
         console.error("Pair not found for deletion");
         return;
       }
 
-      setPairs((prevPairs) => prevPairs.filter((pair) => pair.id !== id));
+      setPairs((prevPairs) => prevPairs.filter((pair) => pair.key !== key));
 
-      setSelectedPairs((prev) => prev.filter((pairId) => pairId !== id));
+      setSelectedPairs((prev) => prev.filter((pairKey) => pairKey !== key));
 
-      if (id.startsWith("temp-") && (!pairToDelete.tempId || pairToDelete.tempId === id)) {
+      if (pairToDelete.id === null) {
         setIsAddingNewPair(false);
         setConfirmDelete("");
         return;
       }
 
-      const dbId =
-        pairToDelete.tempId && !pairToDelete.tempId.startsWith("temp-") ? pairToDelete.tempId : pairToDelete.id;
-
-      const { error } = await deletePair(dbId);
+      const { error } = await deletePair(pairToDelete.id);
 
       if (error) {
         console.error("Error deleting pair:", error);
-        setErrors({ [id]: { general: "Failed to delete pair. Please try again." } });
+        setErrors({ [key]: { general: "Failed to delete pair. Please try again." } });
         setPairs((prevPairs) => [...prevPairs, pairToDelete]);
       } else {
         setErrors({});
@@ -365,12 +356,12 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
     setConfirmDelete("");
   };
 
-  const handleInputChange = (field: keyof Pair, value: string) => {
+  const handleInputChange = (field: keyof EditorPair, value: string) => {
     if (editedPair) {
       setEditedPair({ ...editedPair, [field]: value });
       setErrors((prev) => ({
         ...prev,
-        [editedPair.id]: { ...prev[editedPair.id], [field]: undefined },
+        [editedPair.key]: { ...prev[editedPair.key], [field]: undefined },
       }));
     }
   };
@@ -382,7 +373,7 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
           e.preventDefault();
 
           if (field === "word1") {
-            const nextInput = document.getElementById(`word2-${editedPair.id}`);
+            const nextInput = document.getElementById(`word2-${editedPair.key}`);
             nextInput?.focus();
           } else {
             handleEditSave(editedPair);
@@ -412,8 +403,9 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
   };
 
   const handleTagToggle = (pairId: string, tagId: string) => {
-    const tag = tags.find((t) => t.id === tagId || t.tempId === tagId);
-    const realTagId = tag?.tempId || tagId;
+    // `tagId` is the tag's database id, or its key while it's unsaved.
+    const tag = tags.find((t) => t.id === tagId || t.key === tagId);
+    const realTagId = tag?.id ?? tagId;
 
     if (editing === pairId && editedPair) {
       const updatedTagIds = editedPair.tag_ids.includes(realTagId)
@@ -438,10 +430,7 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
         return;
       }
 
-      const updatedPairsData = pairsData.map((pair: Pair) => ({
-        ...pair,
-        tempId: pair.id,
-      }));
+      const updatedPairsData = pairsData.map(toEditorPair);
 
       setPairs((prev) => [...prev, ...updatedPairsData]);
       setLoadedPairs((prev) => [...prev, ...updatedPairsData]);

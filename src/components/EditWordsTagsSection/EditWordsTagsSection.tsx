@@ -8,16 +8,16 @@ import { Plus } from "react-feather";
 import EditWordsPairControls from "../EditWordsPairControls";
 import Spinner from "../Spinner";
 
-import { Tag, Pair } from "@/constants";
+import type { EditorPair, EditorTag } from "@/hooks/useWordEditor";
 import { removeTagFromAllPairs } from "@/data/pairs";
 import { deleteTag, insertTag, renameTag } from "@/data/tags";
 
 interface EditWordsTagsSectionProps {
   user: any;
-  tags: (Tag & { tempId?: string })[];
-  setTags: React.Dispatch<React.SetStateAction<(Tag & { tempId?: string })[]>>;
-  pairs: Pair[];
-  setPairs: React.Dispatch<React.SetStateAction<Pair[]>>;
+  tags: EditorTag[];
+  setTags: React.Dispatch<React.SetStateAction<EditorTag[]>>;
+  pairs: EditorPair[];
+  setPairs: React.Dispatch<React.SetStateAction<EditorPair[]>>;
   tagsLoading: boolean;
 }
 
@@ -29,11 +29,11 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
   setPairs,
   tagsLoading,
 }) => {
-  const [newTag, setNewTag] = useState<Tag | null>(null);
+  const [newTag, setNewTag] = useState<EditorTag | null>(null);
   const [shakeEditButtonTag, setShakeEditButtonTag] = useState<string | null>(null);
   const [editingTag, setEditingTag] = useState<string | null>(null);
   const [confirmDeleteTag, setConfirmDeleteTag] = useState("");
-  const [editedTag, setEditedTag] = useState<Tag | null>(null);
+  const [editedTag, setEditedTag] = useState<EditorTag | null>(null);
   const [errors, setErrors] = useState<{ [key: string]: { general?: string } }>({});
   const [isAnimationReady, setIsAnimationReady] = useState(false);
 
@@ -55,22 +55,22 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
   const handleAddTag = useCallback(() => {
     if (!user || newTag) return;
 
-    const tempTag: Tag = {
-      id: "temp-" + Date.now(),
+    const tempTag: EditorTag = {
+      key: "temp-" + Date.now(),
+      id: null,
       name: "",
       user_id: user.id,
-      tempId: "temp-" + Date.now(),
     };
 
     setTags((prevTags) => [tempTag, ...prevTags]);
     setNewTag(tempTag);
-    setEditingTag(tempTag.id);
+    setEditingTag(tempTag.key);
     setEditedTag(tempTag);
   }, [user, newTag, setTags]);
 
   const handleEditTagCancel = useCallback(() => {
     if (newTag) {
-      setTags((prevTags) => prevTags.filter((tag) => tag.id !== newTag.id));
+      setTags((prevTags) => prevTags.filter((tag) => tag.key !== newTag.key));
     }
     setEditingTag(null);
     setEditedTag(null);
@@ -78,14 +78,14 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
   }, [newTag, setTags]);
 
   const handleEditTagStart = useCallback(
-    (tag: Tag) => {
-      if (newTag && tag.id !== newTag.id) {
+    (tag: EditorTag) => {
+      if (newTag && tag.key !== newTag.key) {
         handleEditTagCancel();
       }
       setConfirmDeleteTag("");
       clearAllErrors();
-      if (editingTag !== tag.id) {
-        setEditingTag(tag.id);
+      if (editingTag !== tag.key) {
+        setEditingTag(tag.key);
         setEditedTag({ ...tag });
       }
     },
@@ -96,38 +96,39 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
     if (!user || !editedTag) return;
 
     if (editedTag.name.trim() === "") {
-      setErrors({ [editedTag.id]: { general: "Tag name cannot be empty." } });
+      setErrors({ [editedTag.key]: { general: "Tag name cannot be empty." } });
       return;
     }
 
     const existingTag = tags.find(
-      (tag) => tag.name.toLowerCase() === editedTag.name.toLowerCase() && tag.id !== editedTag.id
+      (tag) => tag.name.toLowerCase() === editedTag.name.toLowerCase() && tag.key !== editedTag.key
     );
     if (existingTag) {
-      setErrors({ [editedTag.id]: { general: "A tag with this name already exists." } });
+      setErrors({ [editedTag.key]: { general: "A tag with this name already exists." } });
       return;
     }
 
-    if (editedTag.id.startsWith("temp-") && editedTag.tempId?.startsWith("temp-")) {
+    if (editedTag.id === null) {
       const { data, error } = await insertTag(user.id, editedTag.name);
 
       if (error) {
         console.error("Error adding new tag:", error);
-        setErrors({ [editedTag.id]: { general: "Failed to add new tag. Please try again." } });
+        setErrors({ [editedTag.key]: { general: "Failed to add new tag. Please try again." } });
       } else if (data) {
         setTags((prevTags) =>
-          prevTags.map((tag) => (tag.id === editedTag.id ? { ...data[0], id: editedTag.id, tempId: data[0].id } : tag))
+          // The saved row has its database id; the tag keeps its key.
+          prevTags.map((tag) => (tag.key === editedTag.key ? { ...data[0], key: editedTag.key } : tag))
         );
         clearAllErrors();
       }
     } else {
-      const { error } = await renameTag(editedTag.tempId!, editedTag.name);
+      const { error } = await renameTag(editedTag.id, editedTag.name);
 
       if (error) {
         console.error("Error updating tag:", error);
-        setErrors({ [editedTag.id]: { general: "Failed to update tag. Please try again." } });
+        setErrors({ [editedTag.key]: { general: "Failed to update tag. Please try again." } });
       } else {
-        setTags((prevTags) => prevTags.map((tag) => (tag.id === editedTag.id ? editedTag : tag)));
+        setTags((prevTags) => prevTags.map((tag) => (tag.key === editedTag.key ? editedTag : tag)));
         clearAllErrors();
       }
     }
@@ -138,37 +139,38 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
   }, [user, editedTag, tags, clearAllErrors, setTags]);
 
   const handleTagDelete = useCallback(
-    (tag: Tag) => {
+    (tag: EditorTag) => {
       if (newTag) {
         handleEditTagCancel();
       }
       setEditingTag(null);
       clearAllErrors();
-      setConfirmDeleteTag(tag.id);
+      setConfirmDeleteTag(tag.key);
     },
     [newTag, handleEditTagCancel, clearAllErrors]
   );
 
   const handleConfirmDeleteTag = useCallback(
-    async (id: string) => {
-      const tagToDelete = tags.find((tag) => tag.id === id);
+    async (key: string) => {
+      const tagToDelete = tags.find((tag) => tag.key === key);
 
       if (!tagToDelete) {
         console.error("Tag not found for deletion");
         return;
       }
 
-      setTags((prevTags) => prevTags.filter((tag) => tag.id !== id));
+      setTags((prevTags) => prevTags.filter((tag) => tag.key !== key));
       setNewTag(null);
 
       setTimeout(async () => {
-        const realId = tagToDelete.tempId || tagToDelete.id;
+        // Only saved tags can be deleted here (an unsaved one is cancelled first), so this is the database id.
+        const realId = tagToDelete.id ?? tagToDelete.key;
 
         const { error } = await deleteTag(realId);
 
         if (error) {
           console.error("Error deleting tag:", error);
-          setErrors({ [id]: { general: "Failed to delete tag. Please try again." } });
+          setErrors({ [key]: { general: "Failed to delete tag. Please try again." } });
           setTags((prevTags) => [...prevTags, tagToDelete]);
         } else {
           const updatedPairs = pairs.map((pair) => ({
@@ -193,12 +195,12 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
   }, []);
 
   const handleInputChangeTag = useCallback(
-    (field: keyof Tag, value: string) => {
+    (field: keyof EditorTag, value: string) => {
       if (editedTag) {
         setEditedTag({ ...editedTag, [field]: value });
         setErrors((prev) => ({
           ...prev,
-          [editedTag.id]: { ...prev[editedTag.id], [field]: undefined },
+          [editedTag.key]: { ...prev[editedTag.key], [field]: undefined },
         }));
       }
     },
@@ -267,7 +269,7 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
                 {tags.map((t) => (
                   <m.li
                     layout
-                    key={t.id}
+                    key={t.key}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0, height: 0 }}
@@ -275,34 +277,34 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
                     <div className={styles.tagItemInnerWrapper}>
                       <m.div
                         initial={{ opacity: 0.5 }}
-                        animate={{ opacity: editingTag === t.id ? 1 : 0.5 }}
-                        onClick={(e) => editingTag !== t.id && handleDisabledTagInputClick(e, t.id)}
+                        animate={{ opacity: editingTag === t.key ? 1 : 0.5 }}
+                        onClick={(e) => editingTag !== t.key && handleDisabledTagInputClick(e, t.key)}
                       >
                         <input
                           required
                           maxLength={15}
-                          disabled={editingTag !== t.id}
-                          value={editingTag === t.id ? editedTag?.name : t.name}
+                          disabled={editingTag !== t.key}
+                          value={editingTag === t.key ? editedTag?.name : t.name}
                           onChange={(e) => handleInputChangeTag("name", e.target.value)}
                           onKeyDown={handleKeyDown}
-                          style={{ pointerEvents: editingTag !== t.id ? "none" : "auto" }}
-                          autoFocus={t.id === newTag?.id}
+                          style={{ pointerEvents: editingTag !== t.key ? "none" : "auto" }}
+                          autoFocus={t.key === newTag?.key}
                           placeholder='Tag names must be unique'
                         />
-                        {errors[t.id]?.general && <p className={styles.errorMessage}>{errors[t.id].general}</p>}
+                        {errors[t.key]?.general && <p className={styles.errorMessage}>{errors[t.key].general}</p>}
                       </m.div>
                       <div className={styles.tagControlsWrapper}>
                         <EditWordsPairControls
                           wrapperMargins='0 0 0.5rem 0'
-                          isEditing={editingTag === t.id}
-                          confirmDelete={confirmDeleteTag === t.id}
+                          isEditing={editingTag === t.key}
+                          confirmDelete={confirmDeleteTag === t.key}
                           onEditStart={() => handleEditTagStart(t)}
                           onEditConfirm={handleEditTagConfirm}
                           onEditCancel={handleEditTagCancel}
                           onDeleteStart={() => handleTagDelete(t)}
-                          onDeleteConfirm={() => handleConfirmDeleteTag(t.id)}
+                          onDeleteConfirm={() => handleConfirmDeleteTag(t.key)}
                           onDeleteCancel={handleCancelDeleteTag}
-                          shakeEditButton={shakeEditButtonTag === t.id}
+                          shakeEditButton={shakeEditButtonTag === t.key}
                           centerIcons={false}
                         />
                       </div>

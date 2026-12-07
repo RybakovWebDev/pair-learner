@@ -16,7 +16,6 @@ export interface Tag {
   user_id: string;
   name: string;
   created_at?: string;
-  tempId?: string;
 }
 
 export const authOptions = ["Login", "Register", "Magic Link"];

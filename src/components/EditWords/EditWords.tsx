@@ -272,7 +272,7 @@ function EditWords() {
                           <AnimatePresence>
                             {pairs.map((p, index) => (
                               <EditWordsPair
-                                key={p.id}
+                                key={p.key}
                                 pair={p}
                                 index={index}
                                 totalCount={totalCount}
@@ -298,8 +298,8 @@ function EditWords() {
                                 onKeyDown={handleKeyDown}
                                 onDisabledInputClick={handleDisabledInputClick}
                                 multipleSelection={multipleSelection}
-                                isSelected={selectedPairs.includes(p.id)}
-                                onToggleSelection={() => handleTogglePairSelection(p.id)}
+                                isSelected={selectedPairs.includes(p.key)}
+                                onToggleSelection={() => handleTogglePairSelection(p.key)}
                               />
                             ))}
                           </AnimatePresence>

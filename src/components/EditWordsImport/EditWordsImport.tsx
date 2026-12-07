@@ -6,7 +6,7 @@ import styles from "./EditWordsImport.module.css";
 import { Plus } from "react-feather";
 import Spinner from "../Spinner";
 
-import { Pair } from "@/constants";
+import { toEditorPair, type EditorPair } from "@/hooks/useWordEditor";
 import { supabase } from "@/utils/supabase/client";
 import { handleFileImport } from "@/utils/fileUtils";
 import { AnimateChangeInHeight } from "@/utils/helpers";
@@ -18,7 +18,7 @@ interface EditWordsImportProps {
   searchQuery: string;
   isImporting: boolean;
   setIsImporting: (value: boolean) => void;
-  setPairs: React.Dispatch<React.SetStateAction<(Pair & { tempId?: string })[]>>;
+  setPairs: React.Dispatch<React.SetStateAction<EditorPair[]>>;
   scrollToSearch: () => void;
 }
 
@@ -64,10 +64,7 @@ function EditWordsImport({
     } else {
       if (result.insertedPairs) {
         setPairs((prevPairs) => [
-          ...result.insertedPairs.map((pair) => ({
-            ...pair,
-            tempId: pair.id,
-          })),
+          ...result.insertedPairs.map(toEditorPair),
           ...prevPairs,
         ]);
       }

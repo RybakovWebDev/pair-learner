@@ -5,10 +5,10 @@ import styles from "./EditWordsSearch.module.css";
 
 import { Search } from "react-feather";
 
-import { Pair } from "@/constants";
 import { User } from "@supabase/supabase-js";
 import { searchPairs } from "@/data/pairs";
 import { findTagIdsByName } from "@/data/tags";
+import { toEditorPair, type EditorPair } from "@/hooks/useWordEditor";
 
 interface EditWordsSearchProps {
   user: User | null;
@@ -18,8 +18,8 @@ interface EditWordsSearchProps {
   setIsSearching: (isSearching: boolean) => void;
   searchQuery: string;
   setSearchQuery: (query: string) => void;
-  setPairs: React.Dispatch<React.SetStateAction<(Pair & { tempId?: string })[]>>;
-  loadedPairs: (Pair & { tempId?: string })[];
+  setPairs: React.Dispatch<React.SetStateAction<EditorPair[]>>;
+  loadedPairs: EditorPair[];
   setHasMore: (hasMore: boolean) => void;
   offset: number;
   searchInputRef: React.RefObject<HTMLDivElement | null>;
@@ -78,10 +78,7 @@ const EditWordsSearch = ({
             }
 
             const updatedData = data
-              ? data.map((pair: Pair) => ({
-                  ...pair,
-                  tempId: pair.id,
-                }))
+              ? data.map(toEditorPair)
               : [];
 
             setPairs(updatedData);
