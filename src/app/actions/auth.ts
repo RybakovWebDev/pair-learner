@@ -3,9 +3,12 @@
 import { createClient } from "@/utils/supabase/server";
 import { User } from "@supabase/supabase-js";
 
+// 254 characters is the longest a valid email address can be.
+const MAX_EMAIL_LENGTH = 254;
+
 function validateInput(email: string, password?: string): string | null {
-  if (email.length < 5 || email.length > 35) {
-    return "Email must be between 5 and 35 characters long.";
+  if (email.length < 5 || email.length > MAX_EMAIL_LENGTH) {
+    return `Email must be between 5 and ${MAX_EMAIL_LENGTH} characters long.`;
   }
   if (password && (password.length < 6 || password.length > 65)) {
     return "Password must be between 6 and 65 characters long.";

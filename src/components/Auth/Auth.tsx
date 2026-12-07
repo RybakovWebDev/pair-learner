@@ -211,7 +211,7 @@ function Auth({
                         autoComplete='email'
                         placeholder={"Your email"}
                         minLength={5}
-                        maxLength={35}
+                        maxLength={254}
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         required

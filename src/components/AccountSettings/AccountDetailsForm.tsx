@@ -124,7 +124,7 @@ function AccountDetailsForm({ user, setUser }: AccountDetailsFormProps) {
               type='email'
               animate={{ opacity: editing ? 1 : 0.5 }}
               placeholder='Your email'
-              maxLength={30}
+              maxLength={254}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
