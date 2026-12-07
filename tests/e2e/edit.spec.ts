@@ -12,6 +12,20 @@ async function openEditor(page: Page) {
   await expect(page.locator('input[id^="word1-"]').first()).toBeVisible();
 }
 
+// The list updates from local state before the save request finishes, so wait for the database before reloading;
+// otherwise a reload can cancel the save (the test used to fail now and then on this).
+async function savedPair(word: string) {
+  const { supabase } = await testAccountClient();
+  const { data } = await supabase.from("word-pairs").select("word2, tag_ids").eq("word1", word);
+  return data?.[0] ?? null;
+}
+
+async function tagExists(name: string) {
+  const { supabase } = await testAccountClient();
+  const { data } = await supabase.from("tags").select("id").eq("name", name);
+  return (data ?? []).length > 0;
+}
+
 test.afterAll(async () => {
   const { supabase } = await testAccountClient();
   await cleanupE2EData(supabase);
@@ -28,6 +42,7 @@ test("adds, edits, tags, finds and deletes a word pair", async ({ page }) => {
   await page.locator('input[id^="word2-temp-"]').fill("uno");
   await page.locator('input[id^="word2-temp-"]').press("Enter");
   await expect(pairRow(page, word)).toHaveCount(1);
+  await expect.poll(async () => (await savedPair(word))?.word2).toBe("uno");
   await openEditor(page);
   await expect(pairRow(page, word)).toHaveCount(1);
   await expect(pairRow(page, word).locator('input[id^="word2-"]')).toHaveValue("uno");
@@ -36,6 +51,7 @@ test("adds, edits, tags, finds and deletes a word pair", async ({ page }) => {
   await pairRow(page, word).getByRole("button", { name: "Edit" }).click();
   await pairRow(page, word).locator('input[id^="word2-"]').fill("dos");
   await pairRow(page, word).getByRole("button", { name: "Confirm edit" }).click();
+  await expect.poll(async () => (await savedPair(word))?.word2).toBe("dos");
   await openEditor(page);
   await expect(pairRow(page, word).locator('input[id^="word2-"]')).toHaveValue("dos");
 
@@ -45,6 +61,7 @@ test("adds, edits, tags, finds and deletes a word pair", async ({ page }) => {
   await page.getByPlaceholder("Tag names must be unique").fill(tagName);
   await page.getByPlaceholder("Tag names must be unique").press("Enter");
   await expect(page.locator("main input").and(page.locator(`[value="${tagName}"]`))).toHaveCount(1);
+  await expect.poll(() => tagExists(tagName)).toBe(true);
 
   // Tag the pair
   await openEditor(page);
@@ -53,6 +70,7 @@ test("adds, edits, tags, finds and deletes a word pair", async ({ page }) => {
   await row.getByText(tagName).click();
   await expect(row.getByRole("checkbox", { name: tagName })).toBeChecked();
   await row.getByRole("button", { name: "Confirm edit" }).click();
+  await expect.poll(async () => (await savedPair(word))?.tag_ids?.length).toBe(1);
 
   // Search finds the pair by its tag name
   await openEditor(page);
