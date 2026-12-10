@@ -119,3 +119,29 @@ test("imports word pairs from a CSV file", async ({ page }) => {
   await openEditor(page);
   await expect(pairRow(page, "E2e-import-b")).toHaveCount(1);
 });
+
+// Added 2026-12-11: while the list loads, the search and buttons show (disabled) and skeleton rows the size of a word
+// pair hold the list's place, so the real rows replace them without moving anything.
+test("while the list loads, the controls show disabled and skeleton rows hold its place", async ({ page }) => {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await page.route("**/rest/v1/word-pairs**", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    });
+    await page.goto("/edit");
+    const skeleton = page.getByRole("status", { name: "Loading word pairs" });
+    await expect(skeleton).toBeVisible();
+    await expect(page.locator("#search-input")).toBeDisabled();
+    if (viewport.width > 650) await expect(page.getByRole("button", { name: "Add word pair" })).toBeDisabled();
+    const height = (el: Element) => el.getBoundingClientRect().height;
+    const skeletonRow = await skeleton.locator("li").first().evaluate(height);
+
+    await expect(page.locator('input[id^="word1-"]').first()).toBeVisible();
+    await expect(skeleton).toHaveCount(0);
+    await expect(page.locator("#search-input")).toBeEnabled();
+    const realRow = await page.locator("main li").filter({ has: page.locator('input[id^="word1-"]') }).first().evaluate(height);
+    expect(Math.abs(realRow - skeletonRow), `${viewport.width}px: real ${realRow} vs skeleton ${skeletonRow}`).toBeLessThanOrEqual(1);
+    await page.unroute("**/rest/v1/word-pairs**");
+  }
+});

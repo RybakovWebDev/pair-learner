@@ -10,6 +10,7 @@ import EditWordsSectionSwitcher from "../EditWordsSectionSwitch";
 import EditWordsTagsSection from "../EditWordsTagsSection";
 import EditWordsSearch from "../EditWordsSearch";
 import EditWordsPair from "../EditWordsPair";
+import EditWordsPairSkeleton from "../EditWordsPairSkeleton";
 import Spinner from "../Spinner";
 
 import { useUserContext } from "@/contexts/UserContext";
@@ -138,7 +139,13 @@ function EditWords() {
     }, 300);
   };
 
+  // Fades the section in after switching between Words and Tags. Not on the first load: the search and buttons show
+  // straight away (disabled until the list is ready) and skeleton rows hold the list's place. Compared with the last
+  // shown section rather than a "first render" flag, which React's development mode would trip by running effects twice.
+  const shownSection = useRef(currentSection);
   useEffect(() => {
+    if (shownSection.current === currentSection) return;
+    shownSection.current = currentSection;
     setShowContent(false);
 
     const timer = setTimeout(() => {
@@ -246,7 +253,20 @@ function EditWords() {
                   {errors.new?.general && <p className={styles.errorMessage}>{errors.new.general}</p>}
 
                   {user ? (
-                    <>
+                    // The skeleton fades out in place (popLayout takes it out of the flow) while the real rows fade in.
+                    <div className={styles.listArea}>
+                      <AnimatePresence mode='popLayout'>
+                        {tagsLoading && !fetchError && (
+                          <m.div
+                            key='skeleton'
+                            className={styles.skeletonWrapper}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.3 }}
+                          >
+                            <EditWordsPairSkeleton />
+                          </m.div>
+                        )}
+                      </AnimatePresence>
                       {fetchError ? (
                         <m.div className={styles.errorWrapper} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
                           <p className={styles.errorMessage}>
@@ -263,9 +283,7 @@ function EditWords() {
                             Retry
                           </button>
                         </m.div>
-                      ) : tagsLoading ? (
-                        <Spinner />
-                      ) : isSearching ? (
+                      ) : tagsLoading ? null : isSearching ? (
                         <Spinner />
                       ) : pairs.length > 0 ? (
                         <m.ul className={styles.list} layout>
@@ -332,7 +350,7 @@ function EditWords() {
                           {isSearching && <Spinner height='20px' width='20px' borderWidth='2px' />}
                         </m.button>
                       )}
-                    </>
+                    </div>
                   ) : (
                     <Spinner />
                   )}

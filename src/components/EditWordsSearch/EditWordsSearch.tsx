@@ -107,7 +107,7 @@ const EditWordsSearch = ({
   }, []);
 
   return (
-    <div className={styles.searchWrapper} ref={searchInputRef}>
+    <div className={styles.searchWrapper} ref={searchInputRef} data-loading={tagsLoading || undefined}>
       <label htmlFor='search-input' className={styles.visuallyHidden}>
         Search by word or tag
       </label>
