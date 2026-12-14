@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { donationLinks, SOCIAL_LINKS, supportEmail } from "@/constants";
 import styles from "./Footer.module.css";
 
@@ -41,6 +42,11 @@ function Footer() {
           );
         })}
       </div>
+      <p className={styles.legal}>
+        <Link href='/privacy'>Privacy policy</Link>
+        {` · `}
+        <Link href='/support'>Support</Link>
+      </p>
       <p ref={footerRef}>
         © <time dateTime={currentYear}>{currentYear}</time> Andrey Rybakov
       </p>

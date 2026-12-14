@@ -30,6 +30,14 @@
   border-bottom: 4px solid var(--color-background-highlight);
 }
 
+.legal {
+  margin: 0 0 0.5rem 0;
+}
+
+.legal a {
+  border-bottom: 2px solid var(--color-background-highlight);
+}
+
 .wrapper p {
   color: var(--color-text);
 }
