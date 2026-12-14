@@ -20,7 +20,7 @@ export default function Privacy() {
         <header>
           <h1>Privacy policy</h1>
           <p className={styles.updated}>
-            Pair Learner for iPhone and pairlearner.app. Last updated <time dateTime='2026-12-14'>14 December 2026</time>.
+            Pair Learner for iPhone and the pairlearner.app website. Last updated <time dateTime='2026-12-14'>14 December 2026</time>.
           </p>
         </header>
 
@@ -50,7 +50,7 @@ export default function Privacy() {
         <section>
           <h2>Sign-in and privacy</h2>
           <p>
-            If you sign in with Apple or Google, they share an identifier and may share your email address. Service
+            If you sign in with Apple or Google, they share an identifier and may share your email address. Google also shares the name and profile picture link from your Google account. They are stored with your account, and Pair Learner doesn’t show or use them. Service
             providers may process connection details such as your IP address to run the service. Pair Learner doesn’t
             use your words for advertising or track you across apps and websites.
           </p>
