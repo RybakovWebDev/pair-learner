@@ -215,7 +215,11 @@ function playGame(sc: Scenario, seed: number, steps = 80) {
   // Left alone, endless replaces every matched pair; a cleared normal board gets a new round.
   s = advance(s, now + 10_000, rng);
   checkBoard(s, pool, where(steps + 1));
-  if (sc.endless) expect(s.left.some((c) => c.matched), where(steps + 1)).toBe(false);
+  // With shared words, cross-pair matches can leave words of so many different pairs on the board that no pair is free to
+  // be dealt. The matched words then stay until the player matches more: dealing a pair that's already there is worse.
+  const openIds = new Set([...openCells(s, "left"), ...openCells(s, "right")].map((c) => c.pairId));
+  const nothingToDeal = pool.every((p) => openIds.has(p.id));
+  if (sc.endless && !nothingToDeal) expect(s.left.some((c) => c.matched), where(steps + 1)).toBe(false);
   return overlaps;
 }
 
@@ -264,6 +268,16 @@ describe("random games, words shared between pairs", () => {
 
   it("normal mode, every row count and column setting", () => {
     playAll(scenarios(SHARED_WORD_SETS, false));
+  });
+
+  // Chained shared words (x-p, y-p, y-q, z-q) on six rows with seven pairs: after cross-pair matches, fewer new pairs are
+  // free than slots, and the matched word that had to stay could be one whose pair was dealt again. The six games per
+  // scenario above never ran into it; each of these seeds did, found by playing 150 games per scenario.
+  it.each([
+    { mixColumns: false, seeds: [9, 25, 32, 36, 51, 67, 90, 104, 133] },
+    { mixColumns: true, seeds: [91, 111, 112, 127, 129, 131, 145] },
+  ])("endless mode never deals a pair that is still there when new pairs run short (mixColumns: $mixColumns)", ({ mixColumns, seeds }) => {
+    for (const seed of seeds) playGame({ set: "stranding", rows: 6, endless: true, mixColumns }, seed);
   });
 });
 

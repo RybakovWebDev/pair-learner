@@ -368,17 +368,28 @@ function replaceMatched(state: BoardState, now: number, rng: Rng): BoardState {
   const candidates = pickPairs(pool, leftSlots.length, new Set(staying.map((c) => c.word)), leavingIds, rng);
 
   const next: BoardState = { ...state, replaceAt: nextBatchFor(state, staying), left: [...state.left], right: [...state.right] };
+  // Fewer new pairs than freed slots: some matched words stay a while longer. That happens with shared words, when
+  // cross-pair matches have left words of many different pairs on the board. The words that stay must not be ones whose
+  // pair is dealt again now, or that pair would be on the board twice: their slots are filled first.
+  const dealtIds = new Set(candidates.map((p) => p.id));
+  const dealtFirst = (slots: number[], cells: Cell[]) => {
+    if (candidates.length >= slots.length) return slots;
+    const dealtAgain = (slot: number) => dealtIds.has(cells[slot].pairId);
+    return [...slots.filter(dealtAgain), ...slots.filter((slot) => !dealtAgain(slot))];
+  };
+  const leftOrder = dealtFirst(leftSlots, state.left);
+  const rightOrder = dealtFirst(rightSlots, state.right);
   // Left and right slots are shuffled separately, so a pair's two words don't land in matching rows.
-  leftSlots.forEach((slot, i) => {
+  leftOrder.forEach((slot, i) => {
     const pair = candidates[i];
     if (!pair) {
-      // Only with fewer pairs than rows, which the Learn screen doesn't allow: keep the leftovers a while longer.
+      // Keep the leftovers a while longer.
       next.replaceAt = Math.min(next.replaceAt ?? Infinity, now + TIMINGS.refillIdle);
       return;
     }
     const [l, r] = orient(pair, state.config, rng);
     next.left[slot] = newCell(next, pair.id, l);
-    next.right[rightSlots[i]] = newCell(next, pair.id, r);
+    next.right[rightOrder[i]] = newCell(next, pair.id, r);
   });
   return unstick(next, now);
 }
