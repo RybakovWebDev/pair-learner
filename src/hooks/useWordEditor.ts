@@ -13,6 +13,7 @@ import {
   updatePair,
   type PageCursor,
 } from "@/data/pairs";
+import { isAccountFull } from "@/data/limits";
 import { fetchTagsNewestFirst } from "@/data/tags";
 
 /**
@@ -84,12 +85,21 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
     setLoadedPairs(update);
   }, []);
 
+  const LIMIT = 30;
+
+  // After an import of more than a page, the list starts again from its first page (see the effect below).
+  const [reloadPending, setReloadPending] = useState(false);
+  // Goes up when the list starts again, so that a "Load more" from before isn't added to the new list.
+  const listVersion = useRef(0);
+
   const addImportedPairs = (imported: Pair[]) => {
+    if (imported.length > LIMIT) {
+      setReloadPending(true);
+      return;
+    }
     updatePairs((prevPairs) => [...imported.map(toEditorPair), ...prevPairs]);
     setTotalCount((count) => count + imported.length);
   };
-
-  const LIMIT = 30;
 
   // Set once everything has loaded. The data can load twice (the user object changes when the session is confirmed), and a
   // failure of one load mustn't hide the list the other one brought.
@@ -161,6 +171,43 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
     }
   }, [user, dataLoaded, fetchAndUpdateData]);
 
+  // Waits while a pair is being edited or searched for: its row may not be on the first page, and what's typed would go.
+  const canReload = reloadPending && !editing && !isAddingNewPair && !searchQuery && !isSearching;
+  useEffect(() => {
+    if (!user || !canReload) return;
+    let cancelled = false;
+
+    const reloadList = async () => {
+      const [{ count, error: countError }, { data, error: pairsError }] = await Promise.all([
+        countPairs(user.id),
+        fetchPairsPage(user.id, 0, LIMIT - 1),
+      ]);
+      if (cancelled) return;
+      setReloadPending(false);
+
+      if (countError || pairsError) {
+        console.error("Error showing the imported pairs:", countError ?? pairsError);
+        setFetchError(true);
+        return;
+      }
+
+      listVersion.current++;
+      const firstPage = data.map(toEditorPair);
+      setPairs(firstPage);
+      setLoadedPairs(firstPage);
+      setTotalCount(count ?? 0);
+      setHasMore(data.length === LIMIT);
+      setLastPageFull(data.length === LIMIT);
+      setCursor(data.length ? pageCursor(data[data.length - 1]) : null);
+      setSelectedPairs((prev) => prev.filter((key) => firstPage.some((pair) => pair.key === key)));
+    };
+    reloadList();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, canReload]);
+
   // Switching between the Words and Tags sections closes any edit, tag list or multi-select.
   const resetForSectionChange = () => {
     setPairTagsOpened("");
@@ -197,13 +244,14 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
     }
 
     if (dbPairs.length > 0) {
-      const { error } = await deletePairs(dbPairs.map((pair) => pair.id!));
+      const { error, deletedIds } = await deletePairs(dbPairs.map((pair) => pair.id!));
 
       if (error) {
         console.error("Error deleting pairs:", error);
-        setPairs((prevPairs) => putBack(prevPairs, pairs, dbPairs));
-        setLoadedPairs((prevPairs) => putBack(prevPairs, loadedPairs, dbPairs));
-        setTotalCount(totalCount);
+        const notDeleted = dbPairs.filter((pair) => !deletedIds.includes(pair.id!));
+        setPairs((prevPairs) => putBack(prevPairs, pairs, notDeleted));
+        setLoadedPairs((prevPairs) => putBack(prevPairs, loadedPairs, notDeleted));
+        setTotalCount(totalCount - deletedIds.length);
       }
     }
 
@@ -285,7 +333,13 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
 
         if (error) {
           console.error("Error adding new pair:", error);
-          setErrors({ [key]: { general: "Failed to add new pair. Please try again." } });
+          setErrors({
+            [key]: {
+              general: isAccountFull(error)
+                ? "Your library is full. It can hold 25,000 pairs."
+                : "Failed to add new pair. Please try again.",
+            },
+          });
           addedPairs.current.delete(key);
           return false;
         } else if (data && data[0]) {
@@ -501,6 +555,7 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
 
   const handleLoadMore = useCallback(async () => {
     if (!user || isSearching || !cursor) return;
+    const version = listVersion.current;
 
     try {
       const { data: pairsData, error: pairsError } = await fetchPairsAfter(user.id, cursor, LIMIT);
@@ -509,6 +564,7 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
         console.error("Error fetching more pairs:", pairsError);
         return;
       }
+      if (version !== listVersion.current) return;
 
       const updatedPairsData = pairsData.map(toEditorPair);
 

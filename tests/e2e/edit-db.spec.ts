@@ -692,7 +692,7 @@ test.describe("import", () => {
     const csv = [`${a},uno`, `  ${b}  ,"dos, tres"`, `${long},cuatro`].join("\n");
     await openEditor(page);
     await importFile(page, "e2e-import.csv", Buffer.from(csv));
-    await expect(page.getByText("Success! Imported 3 pairs.")).toBeVisible();
+    await expect(page.getByText("Success! Imported 3 pairs. Words shortened: 2.")).toBeVisible();
 
     const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
     expect(await pairsWhere("word1", cap(a))).toMatchObject([
@@ -715,13 +715,23 @@ test.describe("import", () => {
     expect(await countPairsLike(`${E2E_PREFIX}${run}x%`)).toBe(2);
   });
 
-  test("more than 300 lines imports only the first 300", async ({ page }) => {
-    const csv = Array.from({ length: 301 }, (_, i) => `${E2E_PREFIX}${run}max${i},uno`).join("\n");
+  // Changed 2026-12-16: imports used to stop at 300 pairs without saying so.
+  test("a long file imports completely, in its own order, and importing it again adds nothing", async ({ page }) => {
+    const words = Array.from({ length: 1100 }, (_, i) => `E2e-${run}many${i}`);
+    const buffer = Buffer.from(words.map((word) => `${word},uno`).join("\n"));
     await openEditor(page);
-    await importFile(page, "e2e-import.csv", Buffer.from(csv));
-    await expect(page.getByText("Success! Imported 300 pairs.")).toBeVisible();
-    expect(await countPairsLike(`${E2E_PREFIX}${run}max%`)).toBe(300);
-    expect(await pairsWhere("word1", `E2e-${run}max300`)).toHaveLength(0);
+    await importFile(page, "e2e-import.csv", buffer);
+    await expect(page.getByText("Success! Imported 1,100 pairs.")).toBeVisible({ timeout: 30_000 });
+    await expect(word1Inputs(page).first()).toHaveValue(words[0]);
+    await page.reload();
+    await expect(word1Inputs(page).first()).toHaveValue(words[0]);
+    expect(await word1Inputs(page).evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value))).toEqual(
+      words.slice(0, 30),
+    );
+
+    await importFile(page, "e2e-import.csv", buffer);
+    await expect(page.getByText("Nothing new to import", { exact: false })).toBeVisible({ timeout: 30_000 });
+    expect(await countPairsLike(`${E2E_PREFIX}${run}many%`)).toBe(1100);
   });
 
   test("a file with a third column is rejected and writes nothing", async ({ page }) => {
@@ -733,12 +743,12 @@ test.describe("import", () => {
     expect(await countPairsLike(`${E2E_PREFIX}${run}three%`)).toBe(0);
   });
 
-  test("a file over 1 MB is rejected and writes nothing", async ({ page }) => {
+  test("a file over 2 MB is rejected and writes nothing", async ({ page }) => {
     const line = `${E2E_PREFIX}${run}big,${"x".repeat(30)}\n`;
-    const csv = line.repeat(Math.ceil((1024 * 1024 + 1) / line.length));
+    const csv = line.repeat(Math.ceil((2 * 1024 * 1024 + 1) / line.length));
     await openEditor(page);
     await importFile(page, "e2e-import.csv", Buffer.from(csv));
-    await expect(page.getByText("File is too large. Maximum size is 1MB.")).toBeVisible();
+    await expect(page.getByText("File is too large. Maximum size is 2 MB.")).toBeVisible();
     await settle(page);
     expect(await countPairsLike(`${E2E_PREFIX}${run}big%`)).toBe(0);
   });

@@ -81,6 +81,10 @@ export const searchPairs = (userId: string, query: string, tagIds: string[]) =>
 /** Adds a pair and returns the inserted row (as a one-item array). */
 export const insertPair = (pair: Omit<Pair, "id">) => pairs().insert(pair).select();
 
+/** Adds several pairs in one request (all of them or none) and returns the inserted rows. At most 2,000, the API's limit
+ * for returned rows. */
+export const insertPairs = (newPairs: Omit<Pair, "id">[]) => pairs().insert(newPairs).select();
+
 /** Saves changed columns of a pair. */
 export const updatePair = (id: string, fields: Partial<Omit<Pair, "id">>) => pairs().update(fields).eq("id", id);
 
@@ -89,7 +93,16 @@ export const deletePair = (id: string) => pairs().delete().eq("id", id);
 /** Deletes every pair the user has. */
 export const deleteAllPairs = (userId: string) => pairs().delete().eq("user_id", userId);
 
-export const deletePairs = (ids: string[]) => pairs().delete().in("id", ids);
+/** Deletes pairs, 50 per request: their ids travel in the address, which can only be so long. If a request fails,
+ * `deletedIds` has the ones that were deleted before it. */
+export async function deletePairs(ids: string[]) {
+  const BATCH_SIZE = 50;
+  for (let from = 0; from < ids.length; from += BATCH_SIZE) {
+    const { error } = await pairs().delete().in("id", ids.slice(from, from + BATCH_SIZE));
+    if (error) return { error, deletedIds: ids.slice(0, from) };
+  }
+  return { error: null, deletedIds: ids };
+}
 
 /** Strips a deleted tag's id from every pair that still has it, including pairs not loaded on the page. Each pair gets
  * its own update of just `tag_ids` (an upsert would re-create a pair deleted meanwhile), a few at a time. All the pairs

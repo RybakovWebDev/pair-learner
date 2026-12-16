@@ -7,8 +7,7 @@ import { Plus } from "react-feather";
 import Spinner from "../Spinner";
 
 import type { Pair } from "@/constants";
-import { supabase } from "@/utils/supabase/client";
-import { handleFileImport } from "@/utils/fileUtils";
+import { grouped, handleFileImport } from "@/utils/fileUtils";
 import { AnimateChangeInHeight } from "@/utils/helpers";
 
 interface EditWordsImportProps {
@@ -35,6 +34,7 @@ function EditWordsImport({
 }: EditWordsImportProps) {
   const [importError, setImportError] = useState<string | null>(null);
   const [importSuccess, setImportSuccess] = useState<string | null>(null);
+  const [progress, setProgress] = useState<{ saved: number; total: number } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleImport = () => {
@@ -57,19 +57,23 @@ function EditWordsImport({
       return;
     }
 
-    const result = await handleFileImport(file, user, supabase);
+    const result = await handleFileImport(file, user, (saved, total) => setProgress({ saved, total }));
+    setProgress(null);
 
+    if (result.insertedPairs?.length) {
+      addImportedPairs(result.insertedPairs);
+    }
     if (!result.success) {
       setImportError(result.error || "");
       setImportSuccess("");
     } else {
-      if (result.insertedPairs) {
-        addImportedPairs(result.insertedPairs);
+      setImportSuccess(result.successMessage);
+      // Down to the new pairs, unless the message above them has more to say.
+      if (!result.hasNotes && result.insertedPairs.length) {
+        setTimeout(() => {
+          scrollToSearch();
+        }, 100);
       }
-      setImportSuccess(result.successMessage || "");
-      setTimeout(() => {
-        scrollToSearch();
-      }, 100);
     }
 
     setIsImporting(false);
@@ -110,7 +114,13 @@ function EditWordsImport({
           onClick={handleImport}
           disabled={!user || tagsLoading || isAddingNewPair || Boolean(searchQuery) || isImporting}
         >
-          <p>{isImporting ? "Importing..." : "Import word pairs"}</p>
+          <p>
+            {progress?.saved
+              ? `Importing ${grouped(progress.saved)} of ${grouped(progress.total)}`
+              : isImporting
+                ? "Importing..."
+                : "Import word pairs"}
+          </p>
           {isImporting ? <Spinner height='20px' width='20px' borderWidth='2px' /> : <Plus size={25} />}
         </m.button>
 

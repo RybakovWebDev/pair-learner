@@ -141,6 +141,113 @@ describe("loading", () => {
   });
 });
 
+/** Imports a file of `count` pairs: w0/v0, w1/v1 and so on. */
+function importFile(count: number) {
+  const rows = Array.from({ length: count }, (_, i) => `w${i},v${i}`).join("\n");
+  const file = new File([rows], "words.csv");
+  fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+}
+
+describe("importing", () => {
+  it("doesn't drop what's being typed: the list waits until that pair is closed", async () => {
+    await openEditor();
+    press(rowOf("Dog"), "Edit");
+    await waitFor(() => expect(isEditing(rowOf("Dog"))).toBe(true));
+    type(rowOf("Dog"), "word2", "Chien");
+    importFile(40);
+    await waitFor(() => expect(screen.queryByText("Success! Imported 40 pairs.")).not.toBeNull());
+    await pause(100);
+    expect(shownPairs()).toEqual(["2 Dog/Chien", "1 Cat/Gato"]);
+
+    press(rowOf("Dog"), "Confirm edit");
+    await waitFor(() => expect(shownPairs()).toHaveLength(30));
+    expect(shownPairs()[0]).toBe("42 W0/V0");
+    expect(db.rows("word-pairs").find((r) => r.word1 === "Dog")!.word2).toBe("Chien");
+  });
+
+  it("shows the pairs that were saved when it breaks off halfway", async () => {
+    await openEditor();
+    db.failNext("word-pairs", "insert", 1);
+    importFile(600);
+    await waitFor(() => expect(screen.queryByText(/Only 500 of 600 pairs were imported/)).not.toBeNull());
+    await waitFor(() => expect(shownPairs()[0]).toBe("502 W0/V0"));
+  });
+
+  it("offers Retry when the list can't be shown again afterwards", async () => {
+    await openEditor();
+    db.failNext("word-pairs", "count");
+    importFile(40);
+    await waitFor(() => expect(screen.queryByText(LOAD_ERROR)).not.toBeNull());
+    fireEvent.click(mainButton("Retry"));
+    await waitFor(() => expect(shownPairs()[0]).toBe("42 W0/V0"));
+  });
+
+  it("scrolls to the list, but not away from a report that says more than how many", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    await openEditor();
+    importFile(2);
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+    importFile(3);
+    await waitFor(() => expect(screen.queryByText("Success! Imported 1 pair. Duplicates skipped: 2.")).not.toBeNull());
+    await pause(600);
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("when the account is full", () => {
+  it("adding a pair says so and keeps the words", async () => {
+    await openEditor();
+    db.limitRows("word-pairs", 2);
+    press(await startNewPair("Sun", "Sol"), "Confirm edit");
+    await waitFor(() => expect(screen.queryByText("Your library is full. It can hold 25,000 pairs.")).not.toBeNull());
+    expect(isEditing(rowOf("Sun"))).toBe(true);
+  });
+
+  it("adding a tag says so and keeps the name", async () => {
+    await openEditor();
+    await openTags();
+    db.limitRows("tags", 1);
+    fireEvent.click(mainButton("Add tag"));
+    await waitFor(() => expect(shownTags()).toContain(""));
+    typeTag(tagRowOf(""), "Food");
+    press(tagRowOf("Food"), "Confirm edit");
+    await waitFor(() => expect(screen.queryByText("You can't add more tags. The limit is 200.")).not.toBeNull());
+    expect(isEditing(tagRowOf("Food"))).toBe(true);
+  });
+});
+
+describe("deleting many selected pairs", () => {
+  async function selectAll(count: number) {
+    db.reset(Array.from({ length: count }, (_, i) => pair(i + 1, `w${i}`, `v${i}`)));
+    await openEditor();
+    while (shownPairs().length < count) {
+      const before = shownPairs().length;
+      fireEvent.click(mainButton("Load more pairs"));
+      await waitFor(() => expect(shownPairs().length).toBeGreaterThan(before));
+    }
+    fireEvent.click(mainButton("Select multiple"));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Select" })).toHaveLength(count));
+    for (const select of screen.getAllByRole("button", { name: "Select" })) fireEvent.click(select);
+    fireEvent.click(await screen.findByRole("button", { name: `Delete (${count})` }));
+    fireEvent.click(await screen.findByText("Delete", { selector: "button" }));
+  }
+
+  it("sends them 50 at a time", async () => {
+    await selectAll(60);
+    await waitFor(() => expect(db.rows("word-pairs")).toHaveLength(0));
+    expect(db.requests("delete").map((request) => request.ids.length)).toEqual([50, 10]);
+  });
+
+  it("brings back only the pairs that weren't deleted when it breaks off", async () => {
+    const started = selectAll(60);
+    db.failNext("word-pairs", "delete", 1); // after the reset at the start of selectAll
+    await started;
+    await waitFor(() => expect(db.rows("word-pairs")).toHaveLength(10));
+    await waitFor(() => expect(shownPairs()).toHaveLength(10));
+    expect(shownPairs()[0]).toBe("10 w9/v9");
+  });
+});
+
 describe("pair numbers", () => {
   it("count imported pairs", async () => {
     await openEditor();
@@ -148,6 +255,18 @@ describe("pair numbers", () => {
     fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
     await waitFor(() => expect(screen.queryByText("Success! Imported 2 pairs.")).not.toBeNull());
     expect(shownPairs()).toEqual(["4 Sun/Sol", "3 Moon/Luna", "2 Dog/Perro", "1 Cat/Gato"]);
+  });
+
+  it("start again from the first page after an import of more than a page", async () => {
+    await openEditor();
+    importFile(40);
+    await waitFor(() => expect(screen.queryByText("Success! Imported 40 pairs.")).not.toBeNull());
+    await waitFor(() => expect(shownPairs()).toHaveLength(30));
+    expect(shownPairs()[0]).toBe("42 W0/V0");
+    expect(shownPairs().at(-1)).toBe("13 W29/V29");
+    fireEvent.click(mainButton("Load more pairs"));
+    await waitFor(() => expect(shownPairs()).toHaveLength(42));
+    expect(shownPairs().slice(-3)).toEqual(["3 W39/V39", "2 Dog/Perro", "1 Cat/Gato"]);
   });
 
   it("go down by one when a pair is deleted, also when Confirm is clicked twice", async () => {

@@ -9,6 +9,7 @@ import EditWordsPairControls from "../EditWordsPairControls";
 import Spinner from "../Spinner";
 
 import type { EditorPair, EditorTag } from "@/hooks/useWordEditor";
+import { isAccountFull } from "@/data/limits";
 import { removeTagFromAllPairs } from "@/data/pairs";
 import { deleteTag, insertTag, renameTag } from "@/data/tags";
 
@@ -118,7 +119,13 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
 
       if (error) {
         console.error("Error adding new tag:", error);
-        setErrors({ [editedTag.key]: { general: "Failed to add new tag. Please try again." } });
+        setErrors({
+          [editedTag.key]: {
+            general: isAccountFull(error)
+              ? "You can't add more tags. The limit is 200."
+              : "Failed to add new tag. Please try again.",
+          },
+        });
         addedTags.current.delete(editedTag.key);
         return; // still open, with the name that was typed
       } else if (data) {
