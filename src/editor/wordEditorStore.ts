@@ -8,18 +8,21 @@ import type { Pair, Tag } from "@/constants";
 import { isStoredAlready, mayHaveArrived, newId } from "@/data/ids";
 import { isAccountFull } from "@/data/limits";
 import {
+  addTagToPairs,
   countPairs,
+  countTagUse,
   deletePair,
   deletePairs,
   fetchPairsAfter,
   fetchPairsPage,
   insertPair,
+  insertPairs,
   type PageCursor,
   removeTagFromAllPairs,
   searchPairs,
   updatePair,
 } from "@/data/pairs";
-import { deleteTag, fetchTagsNewestFirst, findTagIdsByName, insertTag, renameTag } from "@/data/tags";
+import { deleteTag, fetchTagsNewestFirst, findTagIdsByName, insertTag, renameTag, restoreTag } from "@/data/tags";
 
 type Words = Pick<Pair, "word1" | "word2">;
 
@@ -47,6 +50,23 @@ export interface PairErrors {
   general?: string;
   /** The general message is about a save that can be tried again. */
   canRetry?: boolean;
+  /** It's being tried again: the message stays until that's decided. */
+  isRetrying?: boolean;
+}
+
+export interface TagError {
+  text: string;
+  canRetry?: boolean;
+  isRetrying?: boolean;
+  /** The name itself is wrong (empty, or there already), rather than saving it. */
+  isName?: boolean;
+}
+
+/** A deletion that can still be undone. */
+export interface Undo {
+  id: number;
+  text: string;
+  status: "ready" | "busy" | "failed";
 }
 
 export interface EditorState {
@@ -68,12 +88,18 @@ export interface EditorState {
   isSearching: boolean;
   searchFailed: boolean;
   tags: EditorTag[];
-  tagErrors: Record<string, { text: string; canRetry?: boolean }>;
+  tagErrors: Record<string, TagError>;
   confirmingTag: string | null;
+  /** How many pairs have each tag, by its id. Null until counted, or when that failed. */
+  tagUse: Record<string, number> | null;
+  /** Deletions that can be undone, the latest last. */
+  undos: Undo[];
 }
 
 export const PAGE_SIZE = 30;
 const SEARCH_DELAY = 300;
+/** Deletions that can be undone at the same time. */
+const MOST_UNDOS = 3;
 
 const INITIAL: EditorState = {
   status: "loading",
@@ -93,6 +119,8 @@ const INITIAL: EditorState = {
   tags: [],
   tagErrors: {},
   confirmingTag: null,
+  tagUse: null,
+  undos: [],
 };
 
 const loadedPair = (pair: Pair): EditorPair => {
@@ -154,6 +182,11 @@ export class WordEditorStore {
   private cleanups = 0;
   private retag = new Set<string>();
   private isLoading = false;
+  /** How to undo what's in `undos`, by its id. `addPairs` is for a deleted tag: pairs brought back before it. */
+  private undoing = new Map<number, { restore: () => Promise<PostgrestError | null>; tagId?: string; addPairs?: (ids: string[]) => void }>();
+  private tagUseVersion = 0;
+  /** Undo was asked for while the delete was still on its way: it follows as soon as that has arrived. */
+  private undoNext = false;
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private searchVersion = 0;
 
@@ -383,7 +416,8 @@ export class WordEditorStore {
       return false;
     }
     this.changePair(key, { ...words, committed: words });
-    this.setError(key, null);
+    const { general, canRetry } = this.state.errors[key] ?? {};
+    this.setError(key, general && canRetry ? { general, canRetry, isRetrying: true } : null);
     this.savePair(key);
     return true;
   }
@@ -461,7 +495,10 @@ export class WordEditorStore {
           const isRetag = this.cleanups === 0 && this.retag.delete(key);
           const tags = sameIds(tag_ids, saved!.tag_ids) && !isRetag ? {} : { tag_ids };
           const changes = { ...words, ...tags };
-          if (Object.keys(changes).length === 0) return;
+          if (Object.keys(changes).length === 0) {
+            if (this.state.errors[key]?.isRetrying) this.setError(key, null); // it worked this time
+            return;
+          }
           ({ error } = await updatePair(id, changes));
           if (!error) this.changePair(key, { saved: { ...committed, tag_ids } });
           else if ("tag_ids" in changes && !("word1" in changes)) {
@@ -523,11 +560,13 @@ export class WordEditorStore {
     this.set({ confirmingPair: null });
     const bringBack = this.remove([key]);
     await this.saving.get(key);
-    const id = this.state.pairsByKey[key]?.id;
-    const { error } = id ? await deletePair(id) : { error: null };
+    const pair = this.state.pairsByKey[key];
+    const id = pair?.id;
+    const { data, error } = id ? await deletePair(id) : { data: [], error: null };
     this.deleting.delete(key);
     if (error) {
       console.error("Error deleting pair:", error);
+      this.undoNext = false;
       bringBack([key]);
       this.setError(key, { general: "Failed to delete pair. Please try again." });
       // Words that weren't saved before are still to be.
@@ -535,6 +574,7 @@ export class WordEditorStore {
     } else {
       this.set({ pairsByKey: without(this.state.pairsByKey, key) });
       if (!id) this.removeStray(key);
+      this.offerUndoOfPairs((data as Pair[] | null) ?? [], [pair], bringBack);
     }
     void this.reloadIfPending();
   };
@@ -563,20 +603,101 @@ export class WordEditorStore {
     await Promise.all(keys.map((key) => this.saving.get(key)));
     const { pairsByKey } = this.state;
     const keyOfId = new Map(keys.flatMap((key) => (pairsByKey[key]?.id ? [[pairsByKey[key].id!, key] as const] : [])));
-    const { error, deletedIds } = await deletePairs([...keyOfId.keys()]);
+    const { error, deletedIds, rows } = await deletePairs([...keyOfId.keys()]);
     keys.forEach((key) => this.deleting.delete(key));
     const back = [...keyOfId].filter(([id]) => !deletedIds.includes(id)).map(([, key]) => key);
     const gone = keys.filter((key) => !back.includes(key));
     this.set({ pairsByKey: without(this.state.pairsByKey, ...gone) });
     this.removeStray(...gone.filter((key) => !pairsByKey[key]?.id));
+    this.offerUndoOfPairs(rows, gone.map((key) => pairsByKey[key]), bringBack);
     if (error) {
       console.error("Error deleting pairs:", error);
+      this.undoNext = false;
       bringBack(back);
       const failed = { general: "Failed to delete pair. Please try again." };
       this.set({ errors: { ...this.state.errors, ...Object.fromEntries(back.map((key) => [key, failed])) } });
       for (const key of back) if (this.isUnsaved(this.state.pairsByKey[key])) this.savePair(key);
     }
     void this.reloadIfPending();
+  };
+
+  // ---- Undoing a deletion ----
+
+  private offerUndo(text: string, undo: { restore: () => Promise<PostgrestError | null>; tagId?: string; addPairs?: (ids: string[]) => void }) {
+    const id = this.nextKey++;
+    this.undoing.set(id, undo);
+    const undos = [...this.state.undos, { id, text, status: "ready" as const }];
+    undos.slice(0, -MOST_UNDOS).forEach((old) => this.undoing.delete(old.id));
+    this.set({ undos: undos.slice(-MOST_UNDOS) });
+    if (this.undoNext) {
+      this.undoNext = false;
+      void this.undo(id);
+    }
+  }
+
+  /** `rows` are the rows as they were in the database, `cards` what the page knew of them. */
+  private offerUndoOfPairs(rows: Pair[], cards: EditorPair[], bringBack: (keys: string[]) => void) {
+    if (rows.length === 0) {
+      this.undoNext = false;
+      return;
+    }
+    const text = rows.length === 1 ? `Deleted “${rows[0].word1} – ${rows[0].word2}”` : `Deleted ${rows.length} pairs`;
+    const cardOf = new Map(cards.filter(Boolean).map((card) => [card.id, card]));
+    this.offerUndo(text, {
+      restore: async () => {
+        // A tag may have been deleted since. Should that be undone too, these pairs get it again with the others.
+        const tags = new Set(this.state.tags.map((tag) => tag.id));
+        const back = rows.map((row) => ({ ...row, tag_ids: (row.tag_ids ?? []).filter((id) => tags.has(id)) }));
+        for (let from = 0; from < back.length; from += 500) {
+          const { error } = await insertPairs(back.slice(from, from + 500));
+          if (error && !isStoredAlready(error)) return error;
+        }
+        for (const { tagId, addPairs } of this.undoing.values()) {
+          if (tagId) addPairs?.(rows.filter((row) => row.tag_ids?.includes(tagId)).map((row) => row.id));
+        }
+        this.changes++;
+        const pairs = back.map((row) => {
+          const card = cardOf.get(row.id);
+          const stored = { ...loadedPair(row), key: card?.key ?? row.id };
+          // Words that hadn't been saved when it was deleted are still to be.
+          return card && this.isUnsaved(card) ? { ...card, saved: stored.saved, tag_ids: stored.tag_ids } : stored;
+        });
+        this.set({ pairsByKey: { ...this.state.pairsByKey, ...Object.fromEntries(pairs.map((pair) => [pair.key, pair])) } });
+        bringBack(pairs.map((pair) => pair.key));
+        for (const pair of pairs) if (this.isUnsaved(pair)) this.savePair(pair.key);
+        return null;
+      },
+    });
+  }
+
+  /** Undoes the latest deletion, also one that the database hasn't confirmed yet. Says whether there was one. */
+  undoLatest = (): boolean => {
+    const latest = this.state.undos.at(-1);
+    if (this.deleting.size > 0) this.undoNext = true;
+    else if (latest) void this.undo(latest.id);
+    return this.undoNext || latest !== undefined;
+  };
+
+  undo = async (id: number) => {
+    const entry = this.undoing.get(id);
+    const isBusy = this.state.undos.find((undo) => undo.id === id)?.status === "busy";
+    if (!entry || isBusy) return;
+    const setStatus = (status: Undo["status"]) =>
+      this.set({ undos: this.state.undos.map((undo) => (undo.id === id ? { ...undo, status } : undo)) });
+    setStatus("busy");
+    const error = await entry.restore();
+    if (error) {
+      console.error("Error undoing a deletion:", error);
+      setStatus("failed");
+      return;
+    }
+    this.dismissUndo(id);
+    if (this.state.tagUse) void this.loadTagUse();
+  };
+
+  dismissUndo = (id: number) => {
+    this.undoing.delete(id);
+    this.set({ undos: this.state.undos.filter((undo) => undo.id !== id) });
   };
 
   // ---- Search ----
@@ -667,9 +788,9 @@ export class WordEditorStore {
     this.set({ tags: this.state.tags.map((tag) => (tag.key === key ? { ...tag, ...changes } : tag)) });
   }
 
-  private setTagError(key: string, text: string | null, canRetry = false) {
+  private setTagError(key: string, error: TagError | null) {
     const tagErrors = without(this.state.tagErrors, key);
-    this.set({ tagErrors: text ? { ...tagErrors, [key]: { text, canRetry } } : tagErrors });
+    this.set({ tagErrors: error ? { ...tagErrors, [key]: error } : tagErrors });
   }
 
   get isAddingTag() {
@@ -706,15 +827,16 @@ export class WordEditorStore {
     // Names are saved trimmed, and compared trimmed and ignoring case, so "Verbs " can't sit next to "Verbs".
     const name = tag.name.trim();
     if (!name) {
-      if (tag.committed !== null) this.setTagError(key, "Tag name cannot be empty.");
+      if (tag.committed !== null) this.setTagError(key, { text: "Tag name cannot be empty.", isName: true });
       return false;
     }
     if (this.state.tags.some((other) => other.key !== key && sameName(other.name, name))) {
-      this.setTagError(key, "A tag with this name already exists.");
+      this.setTagError(key, { text: "A tag with this name already exists.", isName: true });
       return false;
     }
     this.changeTag(key, { name, committed: name });
-    this.setTagError(key, null);
+    const { text, canRetry } = this.state.tagErrors[key] ?? {};
+    this.setTagError(key, text && canRetry ? { text, canRetry, isRetrying: true } : null);
     this.saveTag(key);
     return true;
   }
@@ -733,7 +855,11 @@ export class WordEditorStore {
     try {
       for (;;) {
         const tag = this.state.tags.find((t) => t.key === key);
-        if (!tag || tag.committed === null || tag.committed === tag.saved || this.deleting.has(key)) return;
+        if (!tag || tag.committed === null || this.deleting.has(key)) return;
+        if (tag.committed === tag.saved) {
+          if (this.state.tagErrors[key]?.isRetrying) this.setTagError(key, null); // it worked this time
+          return;
+        }
         const { id, committed } = tag;
         let error: PostgrestError | null;
         if (id === null) {
@@ -750,15 +876,14 @@ export class WordEditorStore {
         }
         if (error) {
           console.error("Error saving tag:", error);
-          this.setTagError(
-            key,
-            isAccountFull(error)
+          this.setTagError(key, {
+            canRetry: true,
+            text: isAccountFull(error)
               ? "You can't add more tags. The limit is 200."
               : id === null
                 ? "Failed to add new tag. Please try again."
                 : "Failed to update tag. Please try again.",
-            true,
-          );
+          });
           return;
         }
       }
@@ -788,10 +913,11 @@ export class WordEditorStore {
     const tag = this.state.tags.find((t) => t.key === key);
     this.set({ tags: this.state.tags.filter((t) => t.key !== key) });
     const id = tag?.id;
-    const { error } = id ? await deleteTag(id) : { error: null };
+    const { data, error } = id ? await deleteTag(id) : { data: [], error: null };
     this.deleting.delete(key);
     if (error) {
       console.error("Error deleting tag:", error);
+      this.undoNext = false;
       const keys = putBack(
         this.state.tags.map((t) => t.key),
         before.map((t) => t.key),
@@ -799,10 +925,13 @@ export class WordEditorStore {
       );
       const byKey = new Map([...this.state.tags, tag!].map((t) => [t.key, t]));
       this.set({ tags: keys.map((k) => byKey.get(k)!) });
-      this.setTagError(key, "Failed to delete tag. Please try again.");
+      this.setTagError(key, { text: "Failed to delete tag. Please try again." });
       return;
     }
-    if (!id) return;
+    if (!id) {
+      this.undoNext = false;
+      return;
+    }
     const drop = (ids: string[]) => ids.filter((tagId) => tagId !== id);
     this.set({
       pairsByKey: Object.fromEntries(
@@ -814,12 +943,71 @@ export class WordEditorStore {
         ]),
       ),
     });
+    const cleanup = this.rewriteTags(async () => {
+      const { ids, error: cleanupError } = await removeTagFromAllPairs(this.userId, id);
+      if (cleanupError) console.error("Error updating pairs after tag deletion:", cleanupError);
+      return ids;
+    });
+    const [row] = (data as Tag[] | null) ?? [];
+    if (row) this.offerUndoOfTag(row, tag!, before, cleanup);
+    await cleanup;
+  };
+
+  /** Runs something that writes the tags of many pairs. Pairs whose tags are ticked meanwhile are written once more after
+   * it: it wrote their tags as they were when it started. */
+  private async rewriteTags<Result>(write: () => Promise<Result>): Promise<Result> {
     this.cleanups++;
-    await removeTagFromAllPairs(this.userId, id).catch((cleanupError) =>
-      console.error("Error updating pairs after tag deletion:", cleanupError),
-    );
-    // It wrote the tags as they were when it started.
+    const result = await write();
     if (--this.cleanups === 0) this.retag.forEach((pairKey) => this.savePair(pairKey));
+    return result;
+  }
+
+  private offerUndoOfTag(row: Tag, tag: EditorTag, before: EditorTag[], cleanup: Promise<string[]>) {
+    const broughtBack: string[] = [];
+    this.offerUndo(`Deleted the tag “${row.name}”`, {
+      tagId: row.id,
+      addPairs: (ids) => void broughtBack.push(...ids),
+      restore: async () => {
+        const ids = [...(await cleanup), ...broughtBack];
+        const { error } = await restoreTag(row);
+        if (error && !isStoredAlready(error)) return error;
+        return this.rewriteTags(async () => {
+          const failed = await addTagToPairs(ids, row.id);
+          if (failed) return failed;
+          const has = new Set(ids);
+          const add = (tagIds: string[]) => (tagIds.includes(row.id) ? tagIds : [...tagIds, row.id]);
+          const keys = putBack(
+            this.state.tags.map((t) => t.key),
+            before.map((t) => t.key),
+            [tag.key],
+          );
+          const byKey = new Map([...this.state.tags, { ...loadedTag(row), key: tag.key }].map((t) => [t.key, t]));
+          this.changes++;
+          this.set({
+            tags: keys.map((k) => byKey.get(k)!),
+            pairsByKey: Object.fromEntries(
+              Object.entries(this.state.pairsByKey).map(([key, pair]) => [
+                key,
+                pair.id && has.has(pair.id)
+                  ? { ...pair, tag_ids: add(pair.tag_ids), saved: pair.saved && { ...pair.saved, tag_ids: add(pair.saved.tag_ids) } }
+                  : pair,
+              ]),
+            ),
+          });
+          return null;
+        });
+      },
+    });
+  }
+
+  /** Counts how many pairs have each tag, when the Tags section opens. Ticks that are still being saved count too. */
+  loadTagUse = async () => {
+    const version = ++this.tagUseVersion;
+    while (this.saving.size > 0) await Promise.all(this.saving.values());
+    const { data, error } = await countTagUse(this.userId);
+    if (version !== this.tagUseVersion) return;
+    if (error) console.error("Error counting the pairs of each tag:", error);
+    this.set({ tagUse: data });
   };
 
   // ---- Finishing what's open ----

@@ -1,13 +1,52 @@
-.mainWrapper {
-  margin: 0 0 0 0;
-  padding: 0 2rem;
+.page {
+  padding: 0.5rem 1rem 1rem 1rem;
+  width: 100%;
+  max-width: 50rem;
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 1rem;
 }
 
-.mainWrapper h2 {
-  font-size: 30px;
+/* Always two lines: the first doesn't wrap, and the size goes by the width of the column. It's about 9 times as wide as it's
+   high in Apple's font, and a bit wider in Inter. */
+.page h1 {
+  font-size: min(34px, 100cqi / 9.8);
+  letter-spacing: -0.015em;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.page h2 {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+/* A layer of its own, so the line can be behind the letters and still in front of the card. */
+.underlined {
+  position: relative;
+  display: inline-block;
+  isolation: isolate;
+}
+
+.underlined::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background-color: var(--color-background-highlight);
+  z-index: -1;
+  transform-origin: left;
+  animation: draw 750ms cubic-bezier(0.6, 0, 0.1, 1) 350ms backwards;
+}
+
+@keyframes draw {
+  from {
+    transform: scaleX(0);
+  }
 }
 
 .notice {
@@ -17,7 +56,7 @@
   align-items: center;
   gap: 0.5rem;
   background-color: var(--color-card);
-  border-radius: 16px;
+  border-radius: 26px;
 }
 
 .notice button {
@@ -29,109 +68,298 @@
   color: inherit;
   background: none;
   border: none;
-  border-radius: 12px;
+  border-radius: 50%;
   cursor: pointer;
 }
 
-.hero {
-  padding: 0 1rem;
+/* ---- The headline and the demo ---- */
+.top {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.intro {
+  container-type: inline-size;
+}
+
+.firstLine {
+  white-space: nowrap;
+}
+
+.intro > p {
+  margin: 0.75rem 0 0 0;
+  max-width: 32rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+  opacity: 0.84;
+}
+
+.wayIn {
+  display: none;
+}
+
+.demo {
+  padding: 20px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  background-color: var(--color-card);
+  border-radius: 26px;
+}
+
+.start p {
+  margin: 4px 0 0 0;
+  line-height: 1.4;
+  text-wrap: pretty;
+  opacity: 0.7;
+}
+
+/* From edge to edge under the board, like a row in Settings. */
+.endless {
+  padding: 0.75rem 0 0 0;
+  border-top: 1px solid var(--color-divider);
+}
+
+/* On a laptop or wider: one panel, with what this is and the way in on the left and the demo on the right. */
+@media (min-width: 1000px) {
+  .page {
+    max-width: 75rem;
+  }
+
+  .top {
+    margin: 0.5rem 0 0 0;
+    padding: 2.25rem 2.5rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 4rem;
+    background-color: var(--color-card);
+    border-radius: 26px;
+  }
+
+  .page h1 {
+    font-size: min(64px, 100cqi / 9.8);
+    line-height: 1.12;
+  }
+
+  .intro > p {
+    margin: 1.25rem 0 0 0;
+    font-size: 19px;
+  }
+
+  .wayIn {
+    margin: 2rem 0 0 0;
+    display: block;
+  }
+
+  .demo {
+    --row-gap: 1rem;
+    padding: 0;
+    gap: 1.125rem;
+    background: none;
+    border-radius: 0;
+  }
+}
+
+/* The way in has the shape of the game's Start button: raised, and pushed in when it's pressed. */
+.wayIn > :is(a, button) {
+  margin: 0 0 4px 0;
+  height: 4.25rem;
   width: 100%;
   display: flex;
   justify-content: center;
-  text-align: center;
-}
-
-.hero h1 {
-  margin: 1vh 0 1rem 0;
-  font-size: clamp(20px, 8.4vw, 50px);
-  font-weight: 800;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 22px;
+  font-weight: 600;
   color: var(--color-text);
+  background-color: var(--color-background);
+  border: 2px solid var(--color-text);
+  border-radius: 22px;
+  box-shadow: 0 4px 0 var(--color-text);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition:
+    transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 300ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 150ms ease-out;
 }
 
-.spanBorder {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 5px;
+@media (hover: hover) and (pointer: fine) {
+  .wayIn > :is(a, button):hover {
+    background-color: var(--color-hover);
+  }
+}
+
+.wayIn > :is(a, button):active {
+  background-color: var(--color-background-highlight);
+  transform: translateY(4px);
+  box-shadow: 0 0 0 var(--color-text);
+  transition: none;
+}
+
+.wayIn > :is(a, button):focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 4px;
+}
+
+/* ---- The way in, once more ---- */
+.start {
+  padding: 20px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  background-color: var(--color-card);
+  border-radius: 26px;
+}
+
+@media (min-width: 680px) {
+  .start {
+    padding: 28px;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 2.5rem;
+  }
+
+  .start > button {
+    max-width: 21rem;
+    flex-shrink: 0;
+  }
+}
+
+@media (min-width: 1000px) {
+  .start {
+    padding: 28px 2.5rem;
+  }
+}
+
+/* ---- What it costs ---- */
+.free {
+  padding: 20px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  background-color: var(--color-card);
+  border-radius: 26px;
+}
+
+.free > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.free svg {
+  flex-shrink: 0;
+}
+
+.free h2 {
+  font-size: 24px;
+}
+
+.free h2 + p {
+  margin: 4px 0 0 0;
+  line-height: 1.4;
+  text-wrap: pretty;
+  opacity: 0.7;
+}
+
+.free > div:last-child {
+  padding: 20px 0 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  line-height: 1.4;
+  border-top: 1px solid var(--color-divider);
+}
+
+.donate {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.donate a {
+  padding: 0 1.25rem;
+  min-height: 2.75rem;
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 600;
+  background-color: var(--color-background);
+  border: 1px solid var(--color-background-secondary);
+  border-radius: 20px;
+  transition: background-color 150ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .donate a:hover {
+    background-color: var(--color-hover);
+  }
+}
+
+.donate a:active {
   background-color: var(--color-background-highlight);
 }
 
-/* 1rem from the edges of a phone, like the board on the Learn page. */
-.pairsWrapper {
-  margin: 0.75rem 0 2rem 0;
-  width: calc(100% + 2rem);
-  max-width: 22rem;
+.donate a:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
 }
 
-.mainStaticWrapper {
-  width: 100%;
-  max-width: 1080px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.ulWrapperInner {
-  display: flex;
-}
-
-.mainStaticWrapper ul {
-  list-style: none;
-}
-
-.leftColumn {
-  padding: 0 1rem;
-}
-
-.rightColumn {
-  padding: 0 1rem;
-}
-
-.features {
-  margin: 2rem 0 0 0;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 2rem;
-  list-style: none;
-}
-
-.feature {
-  padding: 1.5rem;
-  min-height: 15.5rem;
-  width: 100%;
-  flex-basis: calc(33% - 2rem);
-  background-color: var(--color-background-feature);
-  color: hsl(0 0% 92%);
-  border-radius: 20px;
-}
-
-.feature h2 {
-  margin: 1rem 0 2rem 0;
-  font-size: 28px;
-  font-weight: 800;
-}
-
-.feature p {
-  font-size: 18px;
-}
-
-@media (max-width: 768px) {
-  .features {
-    display: flex;
+/* The two halves beside each other. */
+@media (min-width: 680px) {
+  .free {
+    padding: 28px;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 2.5rem;
   }
-  .feature {
-    min-height: 12rem;
-    flex-basis: 100%;
+
+  .free h2 {
+    font-size: 30px;
+  }
+
+  .free > div:last-child {
+    padding: 0;
+    width: 21rem;
+    flex-shrink: 0;
+    border-top: none;
   }
 }
 
-@media (max-width: 360px) {
-  .feature {
-    width: 95vw;
+@media (min-width: 1000px) {
+  .free {
+    padding: 28px 2.5rem;
+  }
+
+  .free > div:first-child {
+    gap: 1.5rem;
+  }
+
+  .free svg {
+    height: 64px;
+    width: 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wayIn > :is(a, button),
+  .wayIn > :is(a, button):active {
+    transform: none;
+    transition: none;
+  }
+
+  .underlined::after {
+    animation: none;
   }
 }

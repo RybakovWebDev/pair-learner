@@ -39,9 +39,9 @@ function DeleteControl({ isAsking, onAsk, onConfirm, onCancel }: DeleteControlPr
           </div>
         ))}
       </div>
-      <button type='button' aria-label={isAsking ? "Cancel delete" : "Delete"} onClick={isAsking ? onCancel : onAsk}>
-        <Trash2 size={20} />
-        <X size={22} />
+      <button type='button' aria-label={isAsking ? "Cancel delete" : "Delete"} onClick={isAsking ? onCancel : onAsk} data-shortcut='delete'>
+        <Trash2 size={17} />
+        <X size={18} />
       </button>
       {isAsking && (
         <button type='button' aria-label='Confirm delete' className={styles.confirm} onClick={onConfirm}>
@@ -56,7 +56,7 @@ function DeleteControl({ isAsking, onAsk, onConfirm, onCancel }: DeleteControlPr
 export const DropFilter = () => (
   <svg width='0' height='0' style={{ position: "absolute" }} aria-hidden='true'>
     <filter id='drops' x='-10%' y='-50%' width='120%' height='200%' colorInterpolationFilters='sRGB'>
-      <feGaussianBlur stdDeviation='5' />
+      <feGaussianBlur stdDeviation='4' />
       <feColorMatrix values='1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 30 -14.5' />
     </filter>
   </svg>

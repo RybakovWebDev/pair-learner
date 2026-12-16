@@ -4,7 +4,8 @@
   position: relative;
   margin: 0 0 3px 0;
   padding: 4px 8px;
-  min-height: 61px;
+  /* A round on a wide screen makes the buttons (`--face`) and their words (`--grow`) larger. */
+  min-height: calc(var(--face, 64px) - 3px);
   min-width: 0;
   width: 100%;
   display: flex;
@@ -18,7 +19,6 @@
   user-select: none;
   cursor: pointer;
   touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
   /* Coming back up has a little bounce. A colour goes a bit slower than it comes. */
   transition:
     transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1),
@@ -26,6 +26,12 @@
     background-color 200ms ease-out,
     border-color 200ms ease-out,
     opacity 100ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cell:where(:hover:not([data-state])) {
+    background-color: color-mix(in srgb, var(--color-background-highlight) 28%, var(--color-word-button));
+  }
 }
 
 .cell[data-look="selected"] {
@@ -72,6 +78,7 @@
 }
 
 .label {
+  font-size: calc(var(--size) * var(--grow, 1px));
   min-width: 0;
   max-width: 100%;
   font-weight: 600;
@@ -86,7 +93,7 @@
 }
 
 .label[data-emoji] {
-  font-size: 32px;
+  --size: 32;
   line-height: 1.2;
   filter: drop-shadow(0 0 0.6px var(--color-emoji-edge));
 }
@@ -102,20 +109,6 @@
 
 .label[data-fades-in] {
   animation: fade-in var(--label-in, 140ms) ease-out 80ms backwards;
-}
-
-.result {
-  position: absolute;
-  top: -8px;
-  right: -4px;
-  height: 20px;
-  width: 20px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  color: var(--color-background);
-  background-color: var(--color-text);
-  border-radius: 50%;
 }
 
 @keyframes fade-in {

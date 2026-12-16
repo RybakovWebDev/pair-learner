@@ -7,6 +7,7 @@ import { Plus, RefreshCw, Tag as TagIcon, X } from "react-feather";
 import styles from "./Game.module.css";
 
 import ActionButton from "../ActionButton";
+import Key from "../Key";
 import PairList from "../PairList";
 import { SectionCard, SectionNote, SectionRow } from "../Section";
 import Spinner from "../Spinner";
@@ -16,8 +17,10 @@ import { useUserContext } from "@/contexts/UserContext";
 import { fetchAllPairs } from "@/data/pairs";
 import { fetchTags } from "@/data/tags";
 import { INFINITE_ROUND, initialLearnState, learnReducer, playablePairs, rows, shortage } from "@/game/learnScreen";
+import { useGlide } from "@/hooks/useGlide";
 import { useGameOptions } from "@/hooks/useGameOptions";
 import { readPersisted, writePersisted } from "@/hooks/usePersistentState";
+import { hasModifier, isTyping, keyName } from "@/utils/keyboard";
 import { formatTime } from "@/utils/helpers";
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
@@ -62,12 +65,16 @@ function Game() {
     }
   }, [userId, userLoading, router, load]);
 
+  const { ref: pageRef, measure, glide } = useGlide();
   const isTimed = roundLength !== INFINITE_ROUND;
   useEffect(() => {
     if (!isGameRunning || !isTimed) return;
-    const timer = setInterval(() => dispatch({ type: "tick" }), 1000);
+    const timer = setInterval(() => {
+      measure(); // this may be the last second
+      dispatch({ type: "tick" });
+    }, 1000);
     return () => clearInterval(timer);
-  }, [isGameRunning, isTimed]);
+  }, [isGameRunning, isTimed, measure]);
 
   // The page changes completely as a round starts or ends: begin at its top. Start / Stop moves to another place in the
   // page, which takes the keyboard focus away from it.
@@ -80,13 +87,65 @@ function Game() {
     window.scrollTo(0, 0);
     if (refocus.current) startRef.current?.focus({ preventScroll: true });
     refocus.current = false;
-  }, [isGameRunning]);
+    glide();
+  }, [isGameRunning, glide]);
 
   const handleStart = () => {
+    measure();
     refocus.current = document.activeElement === startRef.current;
     setIsChoosingTags(false);
     dispatch({ type: isGameRunning ? "stop" : "start" });
   };
+
+  // Space starts a round, Escape stops it and R brings other words, unless the key means something to what has the focus.
+  const canStart = !state.isLoading && !short;
+  const toggleRound = useRef(handleStart);
+  useEffect(() => {
+    toggleRound.current = handleStart;
+  });
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.defaultPrevented || hasModifier(e)) return;
+      if (isGameRunning && e.key === "Escape") toggleRound.current();
+      if (!isGameRunning && canStart && keyName(e) === "r" && !isTyping(e.target)) dispatch({ type: "refresh" });
+      if (isGameRunning || !canStart || e.key !== " ") return;
+      const usesSpace = "button, a, textarea, select, input:not([type='radio'], [type='range'])";
+      if ((e.target as Element | null)?.closest?.(usesSpace)) return;
+      e.preventDefault(); // it would scroll the page
+      toggleRound.current();
+    };
+    document.addEventListener("keydown", handleKey);
+    return () => document.removeEventListener("keydown", handleKey);
+  }, [isGameRunning, canStart]);
+
+  // The buttons say which key does the same for a moment when they appear, and later under the mouse.
+  const [showsKeys, setShowsKeys] = useState(true);
+  const [keysFor, setKeysFor] = useState(isGameRunning);
+  if (keysFor !== isGameRunning) {
+    setKeysFor(isGameRunning);
+    setShowsKeys(true);
+  }
+  const isLoaded = !userLoading && !state.isLoading;
+  useEffect(() => {
+    if (!isLoaded || !showsKeys) return;
+    const timer = setTimeout(() => setShowsKeys(false), 3000);
+    return () => clearTimeout(timer);
+  }, [isLoaded, showsKeys, isGameRunning]);
+
+  // The last result fades out before it goes, and what's below glides up.
+  const [isClearing, setIsClearing] = useState(false);
+  useEffect(() => {
+    if (!isClearing) return;
+    const timer = setTimeout(() => {
+      measure();
+      dispatch({ type: "clearLastRound" });
+      setIsClearing(false);
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [isClearing, measure]);
+  useLayoutEffect(() => {
+    if (!lastRound) glide();
+  }, [lastRound, glide]);
 
   const handlePairSolved = useCallback(() => dispatch({ type: "solved" }), []);
   const handlePairMistake = useCallback(() => dispatch({ type: "mistake" }), []);
@@ -114,8 +173,9 @@ function Game() {
     );
   }
 
+  // On a wide screen the second card takes the board's place.
   const settings = (
-    <div key='settings' className={styles.part}>
+    <div key='settings' className={`${styles.part} ${short && !short.tagsHelp ? styles.beside : ""}`}>
       <RoundSettings
         state={state}
         dispatch={dispatch}
@@ -133,7 +193,7 @@ function Game() {
   );
 
   const result = lastRound && (
-    <div key='result' className={styles.part}>
+    <div key='result' className={styles.part} data-leaves={isClearing || undefined}>
       <SectionCard>
         <div className={styles.result} role='status'>
           <div>
@@ -148,7 +208,7 @@ function Game() {
               )}
             </p>
           </div>
-          <button type='button' aria-label='Clear last round results' onClick={() => dispatch({ type: "clearLastRound" })}>
+          <button type='button' aria-label='Clear last round results' onClick={() => setIsClearing(true)}>
             <X size={20} />
           </button>
         </div>
@@ -157,8 +217,19 @@ function Game() {
   );
 
   const startButton = (
-    <button key='start' ref={startRef} type='button' className={styles.startButton} onClick={handleStart}>
-      {isGameRunning ? "Stop" : "Start"}
+    <button
+      key='start'
+      ref={startRef}
+      type='button'
+      className={styles.startButton}
+      onClick={handleStart}
+      aria-keyshortcuts={isGameRunning ? "Escape" : "Space"}
+      data-glides
+    >
+      <span data-text>{isGameRunning ? "Stop" : "Start"}</span>
+      <span className={styles.key} data-shows={showsKeys || undefined} aria-hidden='true'>
+        <Key>{isGameRunning ? "Esc" : "Space"}</Key>
+      </span>
     </button>
   );
 
@@ -183,6 +254,7 @@ function Game() {
   if (isGameRunning) {
     return (
       <section
+        ref={pageRef}
         className={styles.round}
         data-round
         data-timed={isTimed || undefined}
@@ -219,7 +291,7 @@ function Game() {
   }
 
   const shortageCard = short && (
-    <div key='shortage' className={styles.part}>
+    <div key='shortage' className={`${styles.part} ${short.tagsHelp ? styles.beside : ""}`}>
       <SectionCard>
         <SectionRow>
           <div>
@@ -243,7 +315,7 @@ function Game() {
   );
 
   return (
-    <section className={styles.page}>
+    <section ref={pageRef} className={styles.page}>
       {[
         <h1 key='title'>Learn</h1>,
         // When only the tags leave too few pairs, the settings stay where they are: that's where the tags are ticked.
@@ -252,8 +324,15 @@ function Game() {
           : [
               settings,
               <div key='refresh' className={styles.part}>
-                <ActionButton icon={<RefreshCw size={20} />} onClick={() => dispatch({ type: "refresh" })}>
+                <ActionButton
+                  icon={<RefreshCw size={20} />}
+                  onClick={() => dispatch({ type: "refresh" })}
+                  aria-keyshortcuts='R'
+                >
                   Refresh list
+                  <span className={styles.key} data-shows={showsKeys || undefined} aria-hidden='true'>
+                    <Key>R</Key>
+                  </span>
                 </ActionButton>
               </div>,
               startButton,

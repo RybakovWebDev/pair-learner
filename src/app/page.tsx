@@ -9,9 +9,7 @@ const Footer = dynamic(() => import("@/components/Footer"));
 export default function Home() {
   return (
     <main className={styles.main}>
-      <div className={styles.content}>
-        <Welcome />
-      </div>
+      <Welcome />
       <Footer />
     </main>
   );

@@ -1,8 +1,5 @@
 .main {
-  margin: 3.5rem 3.5rem 0 3.5rem;
-  min-height: 95vh;
-  width: 100%;
-  max-width: 1080px;
+  min-height: calc(100svh - var(--header-height));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -12,7 +9,7 @@
 .article {
   width: 100%;
   max-width: 42rem;
-  padding: 5rem 1.25rem 3rem 1.25rem;
+  padding: 1.5rem 1.25rem 3rem 1.25rem;
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
@@ -20,8 +17,9 @@
 }
 
 .article h1 {
-  font-size: 1.75rem;
-  font-weight: 600;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.2;
 }
 
 .article h2 {
@@ -48,8 +46,3 @@
   font-size: 0.875rem;
 }
 
-@media (max-width: 1000px) {
-  .main {
-    margin: 0;
-  }
-}

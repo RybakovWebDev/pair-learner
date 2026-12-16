@@ -1,4 +1,4 @@
-import { Tag, Trash2 } from "react-feather";
+import { Layers, Tag, Trash2 } from "react-feather";
 
 import styles from "./EditWords.module.css";
 import control from "./DeleteControl.module.css";
@@ -9,7 +9,7 @@ function Skeleton({ kind }: { kind: "pairs" | "tags" }) {
   return (
     <div role='status' aria-label={kind === "pairs" ? "Loading word pairs" : "Loading tags"} className={styles.skeleton}>
       <ul className={styles.list} aria-hidden='true'>
-        {Array.from({ length: 4 }, (_, row) => (
+        {Array.from({ length: 6 }, (_, row) => (
           <li key={row} className={styles.card}>
             <div className={styles.fields}>
               {Array.from({ length: kind === "pairs" ? 2 : 1 }, (_, i) => (
@@ -23,10 +23,15 @@ function Skeleton({ kind }: { kind: "pairs" | "tags" }) {
                 </div>
               </div>
             )}
+            {kind === "tags" && (
+              <div className={styles.uses}>
+                <Layers size={16} />
+              </div>
+            )}
             <div className={styles.footer}>
               <div className={control.control} style={{ opacity: 0.5 }}>
                 <button type='button' disabled tabIndex={-1}>
-                  <Trash2 size={20} />
+                  <Trash2 size={17} />
                 </button>
               </div>
             </div>

@@ -1,7 +1,6 @@
 "use client";
 import { ReactNode, useEffect, useId, useRef } from "react";
 import { AnimatePresence, m } from "framer-motion";
-import { AlertTriangle, Trash2, X } from "react-feather";
 
 import styles from "./ConfirmDialog.module.css";
 
@@ -53,8 +52,8 @@ function OpenDialog({ title, children, confirmText, busy = false, onConfirm, onC
       <m.div
         className={styles.backdrop}
         initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
+        animate={{ opacity: 1, transition: { duration: 0.2 } }}
+        exit={{ opacity: 0, transition: { duration: 0.15 } }}
         onClick={busy ? undefined : onCancel}
       />
       <m.div
@@ -64,23 +63,21 @@ function OpenDialog({ title, children, confirmText, busy = false, onConfirm, onC
         aria-modal='true'
         aria-labelledby={`${id}-title`}
         aria-describedby={`${id}-text`}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
+        initial={{ opacity: 0, scale: 0.96 }}
+        animate={{ opacity: 1, scale: 1, transition: { duration: 0.2, ease: [0.32, 0.72, 0, 1] } }}
+        exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.15 } }}
         onKeyDown={handleKeyDown}
       >
-        <AlertTriangle size={48} aria-hidden='true' />
         <h3 id={`${id}-title`}>{title}</h3>
         <div id={`${id}-text`} className={styles.text}>
           {children}
         </div>
         <div className={styles.buttons}>
           <button type='button' ref={cancelRef} onClick={onCancel} disabled={busy}>
-            <X size={20} />
             Cancel
           </button>
           <button type='button' className={styles.confirm} onClick={onConfirm} disabled={busy}>
-            {busy ? <Spinner margin='0' height='20px' width='20px' borderWidth='2px' /> : <Trash2 size={20} />}
+            {busy && <Spinner margin='0' height='20px' width='20px' borderWidth='2px' />}
             {confirmText}
           </button>
         </div>

@@ -1,0 +1,173 @@
+.features {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  list-style: none;
+}
+
+.feature {
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  background-color: var(--color-card);
+  border-radius: 26px;
+}
+
+.feature h2 {
+  margin: 0 0 6px 0;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.feature p {
+  line-height: 1.4;
+  opacity: 0.84;
+  text-wrap: pretty;
+}
+
+.art {
+  height: 68px;
+  width: 64px;
+  flex-shrink: 0;
+}
+
+.art svg {
+  overflow: visible; /* the top row moves a little above it */
+}
+
+.art text {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* A wide card has room for a picture that can be looked at, and text of a size to go with it. */
+@media (min-width: 680px) {
+  .features {
+    gap: 1rem;
+  }
+
+  .feature {
+    padding: 28px 32px;
+    gap: 2.25rem;
+  }
+
+  .feature h2 {
+    margin: 0 0 8px 0;
+    font-size: 26px;
+  }
+
+  .feature p {
+    font-size: 19px;
+  }
+
+  .art {
+    height: 153px;
+    width: 144px;
+  }
+}
+
+/* Beside each other, with the text under its picture: next to the picture its lines were too long to read well. */
+@media (min-width: 1000px) {
+  .features {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .feature {
+    padding: 28px 2.5rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.5rem;
+  }
+
+  .feature h2 {
+    font-size: 22px;
+  }
+
+  .feature p {
+    font-size: 17px;
+  }
+}
+
+/* Until it has played, a picture waits as it begins: without its rows. */
+.row {
+  opacity: 0;
+  transform: translateY(7px);
+}
+
+.feature:not([data-plays="0"]) .row {
+  animation: arrive 350ms ease-in-out calc(var(--row) * 450ms) forwards;
+}
+
+@keyframes arrive {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* After that the rows stay, and hop one after the other. */
+.feature[data-again] .row {
+  opacity: 1;
+  transform: none;
+  animation: hop 450ms ease-in-out calc(var(--row) * 120ms);
+}
+
+@keyframes hop {
+  45% {
+    transform: translateY(-2px);
+  }
+}
+
+.hand {
+  transform-origin: 32px 36px;
+}
+
+/* One steady turn, then it settles at twelve. */
+.feature:not([data-plays="0"]) .hand {
+  animation: turn 1250ms linear;
+}
+
+@keyframes turn {
+  72% {
+    transform: rotate(360deg);
+  }
+  79% {
+    transform: rotate(371deg);
+  }
+  93% {
+    transform: rotate(356deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+/* After the first time it only looks ahead a quarter of an hour, and back. */
+.feature[data-again] .hand {
+  animation: glance 800ms ease-in-out;
+}
+
+@keyframes glance {
+  45% {
+    transform: rotate(90deg);
+  }
+  85% {
+    transform: rotate(-5deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feature .row {
+    opacity: 1;
+    transform: none;
+  }
+
+  .feature .row,
+  .feature .hand {
+    animation: none !important;
+  }
+}

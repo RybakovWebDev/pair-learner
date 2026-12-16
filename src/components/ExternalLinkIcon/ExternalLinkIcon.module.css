@@ -1,7 +1,19 @@
 .link {
-  width: 3rem;
-  height: 2.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: 50%;
+  transition: background-color 150ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .link:hover {
+    background-color: color-mix(in srgb, var(--color-text) 10%, transparent);
+  }
+}
+
+.link:active {
+  background-color: var(--color-background-highlight);
 }

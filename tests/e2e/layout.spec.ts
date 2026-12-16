@@ -1,0 +1,475 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { boardWords, expectBoardReady, matchWords, partnerOf, standStill, wordCells } from "./helpers";
+
+// The layout follows the app's: on a phone a tab bar at the bottom and one column; from 680px on (iPad, Mac, desktop) the
+// tabs at the top, two columns of cards in the Word Editor, and larger words during a round.
+const PHONE = { width: 390, height: 844 };
+const DESKTOP = { width: 1440, height: 900 };
+
+const tabs = (page: Page) => page.getByRole("navigation", { name: "Pages" });
+const box = async (page: Page, index = 0) => (await wordCells(page).nth(index).boundingBox())!;
+const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+test("on a phone the tabs are at the bottom, lead to every page, and step aside for a round", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto("/learn");
+  await expectBoardReady(page);
+  const bar = (await tabs(page).boundingBox())!;
+  expect(bar.y).toBeGreaterThan(PHONE.height - 110);
+  expect(bar.y + bar.height).toBeLessThanOrEqual(PHONE.height);
+
+  for (const [name, title] of [["Words", "Word Editor"], ["Account", "Account"], ["Settings", "Settings"], ["Learn", "Learn"]]) {
+    await tabs(page).getByRole("link", { name }).click();
+    await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+    await expect(tabs(page).getByRole("link", { name })).toHaveAttribute("aria-current", "page");
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    // What's last on the page can be scrolled clear of the bar.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const last = await page.locator("main > :first-child").evaluate((el) => el.getBoundingClientRect().bottom);
+    expect(last).toBeLessThanOrEqual(bar.y);
+  }
+
+  await expectBoardReady(page);
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(tabs(page)).toBeHidden();
+  await page.getByRole("button", { name: "Stop" }).click();
+  await expect(tabs(page)).toBeVisible();
+});
+
+test("on a wide screen the tabs are at the top and stay there", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/edit");
+  await expect(page.locator('input[id^="word1-"]').first()).toBeVisible();
+  await page.mouse.wheel(0, 600);
+  await page.waitForTimeout(200);
+  const bar = (await tabs(page).boundingBox())!;
+  expect(bar.y).toBeGreaterThanOrEqual(0);
+  expect(bar.y + bar.height).toBeLessThan(64);
+  expect(Math.abs(bar.x + bar.width / 2 - DESKTOP.width / 2)).toBeLessThan(10);
+});
+
+test("a round's words grow on a wide screen, and still fit it", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/learn");
+  await expectBoardReady(page);
+  const fontSize = () => wordCells(page).first().locator("span").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const [before, fontBefore] = [await box(page), await fontSize()];
+  expect(before.height).toBeGreaterThan(58);
+  expect(before.height).toBeLessThan(66);
+  expect(before.width).toBeGreaterThan(340);
+
+  await page.getByRole("button", { name: "Start" }).click();
+  await standStill(page);
+  expect((await box(page)).height).toBeGreaterThan(90);
+  expect(await fontSize()).toBeGreaterThan(fontBefore * 1.4);
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+  await expect(page.getByRole("button", { name: "Stop" })).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "Stop" }).click();
+
+  // Eight rows on a low laptop screen: they move together instead.
+  await page.getByRole("radio", { name: "8", exact: true }).check();
+  await page.setViewportSize({ width: 1280, height: 780 });
+  await page.getByRole("button", { name: "Start" }).click();
+  await standStill(page);
+  expect((await box(page)).height).toBeGreaterThan(58);
+  expect((await box(page, 1)).y).toBeGreaterThanOrEqual((await box(page, 0)).y + (await box(page, 0)).height + 3);
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+});
+
+test("a round's words keep their size on a phone", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto("/learn");
+  await expectBoardReady(page);
+  const before = await box(page);
+  await page.getByRole("button", { name: "Start" }).click();
+  await standStill(page);
+  expect((await box(page)).height).toBeCloseTo(before.height, 0);
+});
+
+test("the Word Editor has one, two or three columns, filled row by row, and starts high on a laptop", async ({ page }) => {
+  const cards = page.locator("main li").filter({ has: page.locator('input[id^="word1-"]') });
+  await page.goto("/edit");
+  await expect(cards.nth(3)).toBeVisible();
+  for (const [width, columns] of [[390, 1], [800, 2], [1100, 2], [1440, 3]]) {
+    await page.setViewportSize({ width, height: 800 });
+    const places = await cards.evaluateAll((all) => all.slice(0, 4).map((card) => card.getBoundingClientRect()).map(({ x, y }) => ({ x, y })));
+    const firstRow = places.filter(({ y }) => Math.abs(y - places[0].y) < 1);
+    expect(firstRow, `${width}px`).toHaveLength(columns);
+    expect(firstRow.map(({ x }) => x)).toEqual(firstRow.map(({ x }) => x).sort((p, q) => p - q));
+    expect(places[columns].x).toBeCloseTo(places[0].x, 0);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    if (width >= 1000) expect(places[0].y, `${width}px`).toBeLessThan(430);
+  }
+});
+
+test("on a laptop Learn has its settings beside the board, and all of it in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/learn");
+  await expectBoardReady(page);
+  const start = (await page.getByRole("button", { name: "Start" }).boundingBox())!;
+  expect((await box(page)).x).toBeGreaterThan(start.x + start.width);
+  await expect(wordCells(page).last()).toBeInViewport({ ratio: 1 });
+
+  await page.setViewportSize(PHONE);
+  const below = (await page.getByRole("button", { name: "Start" }).boundingBox())!;
+  expect((await box(page)).y).toBeGreaterThan(below.y + below.height);
+});
+
+test("on a tall screen the counters are right above the board", async ({ page }) => {
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await page.goto("/learn");
+  await expectBoardReady(page);
+  await page.getByRole("button", { name: "Start" }).click();
+  await standStill(page);
+  const counters = (await page.getByText("Matches:").locator("..").boundingBox())!;
+  expect((await box(page)).y - counters.y - counters.height).toBeLessThan(40);
+});
+
+test("Start glides to its new place, and a word can be picked meanwhile", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/learn");
+  await expectBoardReady(page);
+  const result = await page.evaluate(async () => {
+    const button = [...document.querySelectorAll<HTMLElement>("main button")].find((b) => b.firstChild?.textContent === "Start")!;
+    const before = button.getBoundingClientRect().top;
+    button.click();
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const soon = button.getBoundingClientRect().top;
+    const overflow = document.documentElement.scrollHeight - window.innerHeight; // a scrollbar would flash
+    const word = document.querySelector<HTMLElement>("main button[aria-pressed]")!;
+    word.click();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const picked = word.getAttribute("aria-pressed");
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return { before, soon, overflow, after: button.getBoundingClientRect().top, picked };
+  });
+  expect(result.after - result.before).toBeGreaterThan(100);
+  expect(Math.abs(result.soon - result.before)).toBeLessThan((result.after - result.before) * 0.6);
+  expect(result.overflow).toBeLessThanOrEqual(0);
+  expect(result.picked).toBe("true");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "Stop" }).click();
+  expect((await page.getByRole("button", { name: "Start" }).boundingBox())!.y).toBeCloseTo(result.before, 0);
+});
+
+test("R brings other words, and the keys on the buttons show for a moment, then under the mouse", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/learn");
+  await expectBoardReady(page);
+  const words = async () => (await wordCells(page).allInnerTexts()).join();
+  const hint = page.getByText("Space", { exact: true }).locator("..");
+  await expect(hint).toHaveCSS("opacity", "0.75");
+  const before = await words();
+  await page.keyboard.press("r");
+  await expect.poll(words).not.toBe(before);
+
+  await expect(hint).toHaveCSS("opacity", "0", { timeout: 5000 });
+  await page.getByRole("button", { name: "Start" }).hover();
+  await expect(hint).toHaveCSS("opacity", "0.75");
+  await page.getByRole("button", { name: "Start" }).click();
+  await page.mouse.move(1, 1);
+  const escape = page.getByText("Esc", { exact: true }).locator("..");
+  await expect(escape).toHaveCSS("opacity", "0.75");
+  await expect(escape).toHaveCSS("opacity", "0", { timeout: 5000 });
+});
+
+test("the last round's result fades out before it goes", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto("/learn");
+  await expectBoardReady(page);
+  await page.getByRole("button", { name: "Start" }).click();
+  await standStill(page);
+  const { left } = await boardWords(page);
+  await matchWords(page, left[0], partnerOf(left[0]));
+  await expect(page.getByText("Matches:").locator("..")).toContainText("1");
+  await page.getByRole("button", { name: "Stop" }).click();
+  await standStill(page);
+  const result = page.getByText("Last round results");
+  await expect(result).toBeVisible();
+  const duringFade = await page.evaluate(async () => {
+    document.querySelector<HTMLElement>("[aria-label='Clear last round results']")!.click();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    return document.querySelector("[data-leaves]") !== null;
+  });
+  expect(duringFade).toBe(true);
+  await expect(result).toHaveCount(0);
+});
+
+test("a double click on Start only starts", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/learn");
+  await expectBoardReady(page);
+  await page.getByRole("button", { name: "Start" }).dblclick();
+  await standStill(page);
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
+});
+
+test("Space starts a round and Escape stops it, but not while something else has the key", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/learn");
+  await expectBoardReady(page);
+  const counters = page.getByText("Matches:");
+  await page.keyboard.press("Space");
+  await expect(counters).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(counters).toBeHidden();
+
+  await page.getByRole("button", { name: "Refresh list" }).focus();
+  await page.keyboard.press("Space"); // refreshes
+  await page.waitForTimeout(200);
+  await expect(counters).toBeHidden();
+});
+
+test("with a mouse, buttons and words answer before they're pressed", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  const colour = (target: ReturnType<Page["locator"]>) => target.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const answers = async (target: ReturnType<Page["locator"]>) => {
+    await page.mouse.move(1, 500);
+    await page.waitForTimeout(350);
+    const before = await colour(target);
+    await target.hover();
+    await expect.poll(() => colour(target)).not.toBe(before);
+  };
+  await page.goto("/learn");
+  await expectBoardReady(page);
+  await answers(page.getByRole("button", { name: "Refresh list" }));
+  await answers(page.getByRole("button", { name: "Start" }));
+  await page.getByRole("button", { name: "Start" }).click();
+  await standStill(page);
+  await answers(wordCells(page).first());
+  await page.goto("/edit");
+  await answers(page.getByRole("button", { name: "Delete", exact: true }).first());
+  // Not in the colour of the card it's on: that made it look like a hole.
+  const add = page.getByRole("button", { name: "Add word pair" });
+  await answers(add);
+  await page.waitForTimeout(250);
+  expect(await colour(add)).not.toBe(await colour(page.locator("main [data-card]").first()));
+});
+
+test("Account and Settings keep a width that's easy to read", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  for (const path of ["/account", "/settings"]) {
+    await page.goto(path);
+    const title = page.getByRole("heading", { level: 1 });
+    await expect(title).toBeVisible();
+    expect((await title.boundingBox())!.width).toBeLessThanOrEqual(620);
+  }
+});
+
+test("the browser's own bar takes the colour of the chosen theme, not the device's", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  const colour = () =>
+    page.evaluate(
+      () =>
+        [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].find((m) => !m.media || matchMedia(m.media).matches)
+          ?.content,
+    );
+  await page.goto("/settings");
+  expect(await colour()).toBe("#072427"); // dark is the default
+  await page.getByText("Light", { exact: true }).click();
+  await expect.poll(colour).toBe("#e0f3f5");
+  await page.reload();
+  expect(await colour()).toBe("#e0f3f5");
+});
+
+test.describe("signed out", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("the home page has no tabs, and its demo plays emojis or the words of a topic", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+    await expect(tabs(page)).toHaveCount(0);
+
+    const demo = page.getByRole("region", { name: "Try it here" });
+    const cells = demo.locator("button[aria-pressed]");
+    const size = () => cells.first().locator("span").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    await expect(cells).toHaveCount(10);
+    await expect(demo.getByRole("radio", { name: "Emoji" })).toBeChecked();
+    await expect.poll(size).toBe(32); // once the board is dealt
+
+    for (const [topic, words] of [["German", /Käse|Löffel|Hund|Baum/], ["Capitals", /France|Japan|Italy|Spain/], ["Science", /Gold|Iron|Silver|Water/]] as const) {
+      await demo.getByText(topic, { exact: true }).click();
+      await expect(demo.getByRole("radio", { name: topic })).toBeChecked();
+      await expect(cells.filter({ hasText: words }).first()).toBeVisible();
+      await expect(cells).toHaveCount(10);
+      await expect.poll(size).toBeLessThan(20); // once the last word has faded out
+    }
+    // A whole round can be won, and the next one comes.
+    const pairs: Record<string, string> = { Water: "H₂O", Gold: "Au", Iron: "Fe", Silver: "Ag", Salt: "NaCl", Oxygen: "O₂", Copper: "Cu", Sodium: "Na", Helium: "He", Lead: "Pb" };
+    await page.waitForTimeout(300);
+    const left = (await cells.allInnerTexts()).slice(0, 5).map((word) => word.trim());
+    for (const word of left) {
+      await cells.filter({ hasText: new RegExp(`^${word}$`) }).click();
+      await cells.filter({ hasText: new RegExp(`^${pairs[word]}$`) }).click();
+    }
+    await expect.poll(async () => (await cells.evaluateAll((all) => all.map((cell) => cell.getAttribute("aria-label")))).join()).not.toContain("matched");
+  });
+
+  test("everything on the home page starts at the left of its card", async ({ page }) => {
+    for (const width of [390, 800, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+      await expect(page.getByRole("heading", { name: "Practice with your own words" })).toBeVisible();
+      const aligned = await page.locator("main h1, main h2, main h1 + p, main h2 + p").evaluateAll((all) => all.map((el) => getComputedStyle(el).textAlign));
+      expect(new Set(aligned), `${width}px`).toEqual(new Set(["start"]));
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test("under the hero come the features, the way in, and one row with 'free' and the donations; the footer is short", async ({ page }) => {
+    for (const viewport of [DESKTOP, PHONE]) {
+      await page.setViewportSize(viewport);
+      await page.goto("/");
+      const place = async (name: string) => (await page.getByRole("heading", { name }).boundingBox())!;
+      const [feature, wayIn, free] = [await place("Set your pace"), await place("Practice with your own words"), await place("Free, with no ads")];
+      expect(wayIn.y).toBeGreaterThan(feature.y);
+      expect(free.y).toBeGreaterThan(wayIn.y);
+      const donate = (await page.getByText("If you enjoy Pair Learner").boundingBox())!;
+      if (viewport === DESKTOP) {
+        expect(donate.x).toBeGreaterThan(free.x + free.width);
+        expect(donate.y).toBeLessThan(free.y + 60);
+      } else expect(donate.y).toBeGreaterThan(free.y);
+      await expect(page.getByRole("link", { name: "PayPal" })).toHaveAttribute("href", /paypal/);
+      await expect(page.getByRole("link", { name: "Ko-Fi" })).toHaveAttribute("href", /ko-fi/);
+
+      const footer = page.locator("footer");
+      await expect(footer.getByRole("link", { name: "Support", exact: true })).toBeVisible();
+      await expect(footer).not.toContainText("@");
+      await expect(footer).not.toContainText("donation");
+    }
+    await page.goto("/support"); // where the address is now
+    await expect(page.getByRole("link", { name: /@gmail\.com/ })).toBeVisible();
+  });
+
+  test("the headline is always two lines, also with a wider font, and the demo starts with its switch", async ({ page }) => {
+    await page.goto("/");
+    for (const font of ["", "Inter, Verdana, sans-serif"]) {
+      if (font) await page.addStyleTag({ content: `body { font-family: ${font} !important }` });
+      for (const width of [320, 390, 679, 800, 1000, 1100, 1280, 1440, 2200]) {
+        await page.setViewportSize({ width, height: 900 });
+        const { lines, fits } = await page.locator("h1").evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const tops = [...range.getClientRects()].filter((rect) => rect.width > 1).map((rect) => Math.round(rect.bottom / 12));
+          return { lines: new Set(tops).size, fits: range.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1 };
+        });
+        expect(lines, `${width}px ${font}`).toBe(2);
+        expect(fits, `${width}px ${font}`).toBe(true);
+      }
+    }
+    const demo = page.getByRole("region", { name: "Try it here" });
+    await expect(demo.getByRole("heading")).toHaveCount(0);
+    const [top, choice] = [(await demo.boundingBox())!, (await demo.getByRole("radiogroup").boundingBox())!];
+    expect(choice.y - top.y).toBeLessThan(25);
+  });
+
+  test("the headline's underline is behind its letters, and endless mode has a row of its own under the board", async ({ page }) => {
+    for (const viewport of [DESKTOP, PHONE]) {
+      await page.setViewportSize(viewport);
+      await page.goto("/");
+      const layer = await page.locator("h1 span span").evaluate((el) => getComputedStyle(el, "::after").zIndex);
+      expect(Number(layer)).toBeLessThan(0);
+      const demo = page.getByRole("region", { name: "Try it here" });
+      const boxOf = async (name: "span" | "div") => (await demo.locator("label", { hasText: "Endless mode" }).locator(name).first().boundingBox())!;
+      const [label, toggle] = [await boxOf("span"), await boxOf("div")];
+      const cells = demo.locator("button[aria-pressed]");
+      const [first, last] = [(await cells.first().boundingBox())!, (await cells.last().boundingBox())!];
+      expect(label.y).toBeGreaterThan(last.y + last.height);
+      expect(label.x).toBeCloseTo(first.x, 0);
+      expect(toggle.x + toggle.width).toBeCloseTo(last.x + last.width, 0);
+    }
+  });
+
+  test("a feature card's picture plays when it's seen, and again under the mouse", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/");
+    const card = page.locator("main li", { hasText: "Build your collection" });
+    const plays = async () => Number(await card.getAttribute("data-plays"));
+    expect(await plays()).toBe(0);
+    await card.scrollIntoViewIfNeeded();
+    await page.mouse.wheel(0, 300);
+    await expect.poll(plays).toBe(1);
+    await page.waitForTimeout(1500);
+    const rows = card.locator("svg > g");
+    for (const row of await rows.all()) await expect(row).toHaveCSS("opacity", "1");
+    await card.hover();
+    await expect.poll(plays).toBe(2);
+    await page.waitForTimeout(100);
+    expect(await rows.first().evaluate((el) => el.getAnimations().length)).toBe(1);
+    await expect(card.locator("svg")).toHaveCSS("overflow", "visible"); // or the top row would be cut off
+    await expect(rows.last()).toHaveCSS("opacity", "1"); // it moves, it doesn't vanish again
+  });
+
+  test("the feature cards' pictures are at least twice as large on a wide screen", async ({ page }) => {
+    const picture = page.locator("main li svg").first();
+    await page.setViewportSize(PHONE);
+    await page.goto("/");
+    // Each play draws a new picture, so there may be none to measure for an instant.
+    const width = async () => (await picture.boundingBox())?.width ?? 0;
+    await expect.poll(width).toBeGreaterThan(0);
+    const small = await width();
+    await page.setViewportSize(DESKTOP);
+    await expect.poll(width).toBeGreaterThanOrEqual(small * 2);
+  });
+
+  test("on a laptop the first screen says what this is, has a way in, and the demo beside it", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/");
+    const title = page.getByRole("heading", { level: 1 });
+    const demo = page.getByRole("region", { name: "Try it here" });
+    await expect(page.getByText("Make your own word pairs")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Sign in or register to start" }).first()).toBeInViewport({ ratio: 1 });
+    await expect(demo.locator("button[aria-pressed]").last()).toBeInViewport({ ratio: 1 });
+    // The way in is the largest button there: as wide as its side of the panel.
+    const wayIn = (await page.getByRole("button", { name: "Sign in or register to start" }).first().boundingBox())!;
+    expect(wayIn.width).toBeGreaterThan(450);
+    expect(wayIn.height).toBeGreaterThanOrEqual(64);
+    expect((await demo.boundingBox())!.x).toBeGreaterThan((await title.boundingBox())!.x + 300);
+  });
+
+  test("every way in opens the same sign-in panel, in the middle of the window and over everything", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/");
+    const panel = page.getByRole("dialog", { name: "Sign in or register" });
+    const ways = page.getByRole("button", { name: /^Sign in/ });
+    await expect(ways).toHaveCount(3); // header, hero, and the card under it
+    const places: object[] = [];
+    for (const way of await ways.all()) {
+      await way.click();
+      await expect(panel).toBeVisible();
+      let last = "";
+      await expect
+        .poll(async () => {
+          const now = JSON.stringify(await panel.boundingBox());
+          const stands = now === last;
+          last = now;
+          return stands;
+        }, { intervals: [300] })
+        .toBe(true);
+      const { x, y, width, height } = (await panel.boundingBox())!;
+      expect(Math.abs(x + width / 2 - DESKTOP.width / 2)).toBeLessThan(2);
+      expect(height).toBeGreaterThan(500);
+      places.push({ x, y, width, height });
+      await panel.getByRole("textbox", { name: "Email" }).fill("a@b.cd"); // nothing lies over it
+      await panel.getByRole("button", { name: "Cancel" }).click();
+      await expect(panel).toBeHidden();
+    }
+    expect(new Set(places.map((place) => JSON.stringify(place))).size).toBe(1);
+  });
+
+  test("the sign-in panel closes with Cancel and with Escape", async ({ page }) => {
+    await page.goto("/");
+    const panel = page.getByRole("dialog", { name: "Sign in or register" });
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(panel).toBeVisible();
+    await panel.getByRole("button", { name: "Cancel" }).click();
+    await expect(panel).toBeHidden();
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(panel).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+  });
+});

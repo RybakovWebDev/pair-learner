@@ -88,41 +88,72 @@ export const insertPairs = (newPairs: Omit<Pair, "id">[]) => pairs().insert(newP
 /** Saves changed columns of a pair. */
 export const updatePair = (id: string, fields: Partial<Omit<Pair, "id">>) => pairs().update(fields).eq("id", id);
 
-export const deletePair = (id: string) => pairs().delete().eq("id", id);
+/** Deletes a pair and returns its row (as a one-item array), to be able to bring it back. */
+export const deletePair = (id: string) => pairs().delete().eq("id", id).select();
 
 /** Deletes every pair the user has. */
 export const deleteAllPairs = (userId: string) => pairs().delete().eq("user_id", userId);
 
+/** Ids travel in the address, which can only be so long. */
+const IDS_PER_REQUEST = 50;
+
 /** Deletes pairs, 50 per request: their ids travel in the address, which can only be so long. If a request fails,
- * `deletedIds` has the ones that were deleted before it. */
+ * `deletedIds` has the ones that were deleted before it. `rows` are the deleted rows, to be able to bring them back. */
 export async function deletePairs(ids: string[]) {
-  const BATCH_SIZE = 50;
-  for (let from = 0; from < ids.length; from += BATCH_SIZE) {
-    const { error } = await pairs().delete().in("id", ids.slice(from, from + BATCH_SIZE));
-    if (error) return { error, deletedIds: ids.slice(0, from) };
+  const rows: Pair[] = [];
+  for (let from = 0; from < ids.length; from += IDS_PER_REQUEST) {
+    const { data, error } = await pairs().delete().in("id", ids.slice(from, from + IDS_PER_REQUEST)).select();
+    if (error) return { error, deletedIds: ids.slice(0, from), rows };
+    rows.push(...((data as Pair[] | null) ?? []));
   }
-  return { error: null, deletedIds: ids };
+  return { error: null, deletedIds: ids, rows };
 }
 
 /** Strips a deleted tag's id from every pair that still has it, including pairs not loaded on the page. Each pair gets
  * its own update of just `tag_ids` (an upsert would re-create a pair deleted meanwhile), a few at a time. All the pairs
- * are read before the first update, because an updated pair no longer matches and would shift the next batch. */
+ * are read before the first update, because an updated pair no longer matches and would shift the next batch. Returns the
+ * ids of the pairs that had it, also when it breaks off. */
 export async function removeTagFromAllPairs(userId: string, tagId: string) {
   const { data, error } = await fetchInBatches<Pick<Pair, "id" | "tag_ids">>((from, to) =>
     pairs().select("id, tag_ids").eq("user_id", userId).contains("tag_ids", [tagId]).order("id").range(from, to),
   );
-  if (error) throw error;
+  if (error) return { ids: [], error };
+  const ids = data.map((pair) => pair.id);
+  return { ids, error: await updateTags(data.map((pair) => ({ id: pair.id, tag_ids: pair.tag_ids.filter((id) => id !== tagId) }))) };
+}
 
-  const BATCH_SIZE = 10;
-  for (let i = 0; i < data.length; i += BATCH_SIZE) {
-    const results = await Promise.all(
-      data
-        .slice(i, i + BATCH_SIZE)
-        .map((pair) => updatePair(pair.id, { tag_ids: pair.tag_ids.filter((id) => id !== tagId) })),
-    );
-    const failed = results.find((result) => result.error);
-    if (failed) throw failed.error;
+/** Puts a tag back on the pairs with these ids that are still there. */
+export async function addTagToPairs(ids: string[], tagId: string): Promise<PostgrestError | null> {
+  for (let from = 0; from < ids.length; from += IDS_PER_REQUEST) {
+    const { data, error } = await pairs().select("id, tag_ids").in("id", ids.slice(from, from + IDS_PER_REQUEST));
+    if (error) return error;
+    const without = (data as Pick<Pair, "id" | "tag_ids">[]).filter((pair) => !pair.tag_ids?.includes(tagId));
+    const failed = await updateTags(without.map((pair) => ({ id: pair.id, tag_ids: [...(pair.tag_ids ?? []), tagId] })));
+    if (failed) return failed;
   }
+  return null;
+}
+
+/** Saves the tags of several pairs, a few at a time, up to the first error. */
+async function updateTags(changes: Pick<Pair, "id" | "tag_ids">[]): Promise<PostgrestError | null> {
+  const BATCH_SIZE = 10;
+  for (let i = 0; i < changes.length; i += BATCH_SIZE) {
+    const results = await Promise.all(changes.slice(i, i + BATCH_SIZE).map(({ id, tag_ids }) => updatePair(id, { tag_ids })));
+    const failed = results.find((result) => result.error);
+    if (failed) return failed.error;
+  }
+  return null;
+}
+
+/** How many pairs have each tag, by the tag's id. Reads only the tags of the pairs that have any. */
+export async function countTagUse(userId: string) {
+  const { data, error } = await fetchInBatches<Pick<Pair, "tag_ids">>((from, to) =>
+    pairs().select("tag_ids").eq("user_id", userId).neq("tag_ids", "{}").order("id").range(from, to),
+  );
+  if (error) return { data: null, error };
+  const counts: Record<string, number> = {};
+  for (const { tag_ids } of data) for (const id of new Set(tag_ids)) counts[id] = (counts[id] ?? 0) + 1;
+  return { data: counts, error: null };
 }
 
 /** Takes every tag off all of the user's pairs. */

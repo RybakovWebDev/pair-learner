@@ -30,9 +30,6 @@ function contrast(foreground: string, background: string) {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-const WHITE = "hsl(0, 0%, 100%)";
-const FEATURE_TEXT = "hsl(0 0% 92%)"; // `.feature` in Welcome.module.css
-
 describe.each([
   ["light", LIGHT_COLORS],
   ["dark", DARK_COLORS],
@@ -42,9 +39,7 @@ describe.each([
   it.each([
     ["text", colors["--color-text"], background],
     ["error messages", colors["--color-text-danger"], background],
-    ["white text on the red delete buttons", WHITE, colors["--color-background-danger"]],
     ["placeholders", colors["--color-placeholder"], background],
-    ["text on the homepage feature cards", FEATURE_TEXT, colors["--color-background-feature"]],
     ["the chosen option of a switch", colors["--color-on-segment"], colors["--color-segment"]],
     ["text on cards", colors["--color-text"], colors["--color-card"]],
     ["red text on cards", colors["--color-text-danger"], colors["--color-card"]],

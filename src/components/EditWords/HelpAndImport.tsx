@@ -1,10 +1,11 @@
 "use client";
-import { ChangeEvent, useRef, useState } from "react";
-import { ChevronDown, HelpCircle, Upload } from "react-feather";
+import { ChangeEvent, Fragment, useRef, useState } from "react";
+import { ChevronDown, Download, HelpCircle } from "react-feather";
 
 import styles from "./EditWords.module.css";
 
 import ActionButton from "../ActionButton";
+import Key from "../Key";
 import { SectionCard, SectionRow } from "../Section";
 
 import type { Pair } from "@/constants";
@@ -68,10 +69,6 @@ function HelpAndImport({ userId, isOff, isImporting, onImportingChange, onImport
       </SectionRow>
 
       <SectionRow>
-        <p className={styles.importText}>
-          You can also import a list of word pairs from a file. It has to be an Excel or CSV table formatted with two
-          columns, where each row is a pair of words.
-        </p>
         <input
           ref={fileInputRef}
           type='file'
@@ -81,7 +78,7 @@ function HelpAndImport({ userId, isOff, isImporting, onImportingChange, onImport
           aria-label='Import word pairs from CSV or Excel file'
         />
         <ActionButton
-          icon={<Upload size={20} />}
+          icon={<Download size={20} />}
           busy={isImporting}
           disabled={isOff}
           onClick={() => {
@@ -105,9 +102,21 @@ function HelpAndImport({ userId, isOff, isImporting, onImportingChange, onImport
   );
 }
 
+const SHORTCUTS: [keys: string[], what: string][] = [
+  [["N"], "Add a pair, or a tag in the Tags section"],
+  [["S"], "Search"],
+  [["←", "→"], "Highlight the previous or next card (also K and J)"],
+  [["Enter"], "Edit the highlighted card"],
+  [["T"], "Choose its tags"],
+  [["D"], "Delete it; Enter confirms"],
+  [["Esc"], "Go back one step"],
+  [["⌘ / Ctrl", "Z"], "Undo a deletion"],
+];
+
 const HelpTopics = () => (
   <div className={styles.help}>
     <div>
+      <h3>Basics</h3>
       <p>Here you add, change and remove your word pairs.</p>
       <p>
         There is no save button. A change is kept as soon as you leave the field, and a new pair is added once it has both
@@ -131,6 +140,22 @@ const HelpTopics = () => (
         Choose a two-column CSV or Excel file up to 2 MB, one pair per row. One import adds up to {grouped(MAX_PAIRS)} pairs
         and skips those you already have. Words are shortened at the first comma or after 35 characters.
       </p>
+    </div>
+    <div className={styles.keyboard}>
+      <h3>Keyboard</h3>
+      <p>These work whenever you aren&apos;t typing in a field.</p>
+      <dl>
+        {SHORTCUTS.map(([keys, what]) => (
+          <Fragment key={what}>
+            <dt>
+              {keys.map((key) => (
+                <Key key={key}>{key}</Key>
+              ))}
+            </dt>
+            <dd>{what}</dd>
+          </Fragment>
+        ))}
+      </dl>
     </div>
     <div>
       <h3>Coming from Duolingo?</h3>

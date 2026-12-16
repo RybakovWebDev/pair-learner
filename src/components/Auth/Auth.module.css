@@ -1,216 +1,196 @@
 .openButton {
   padding: 0.5rem 1rem;
+  min-height: 2.5rem;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
   color: var(--color-text);
   font-size: 16px;
   background-color: var(--color-background);
   border: 1px solid var(--color-background-secondary);
   border-radius: 20px;
   cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+
+.openButton[data-look="wide"] {
+  min-height: 3rem;
+  width: 100%;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .openButton:hover {
+    background-color: var(--color-hover);
+  }
+}
+
+.openButton:active {
+  background-color: var(--color-background-highlight);
+  transition-duration: 0s;
+}
+
+.openButton:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
 }
 
 .backdrop {
   position: fixed;
-  top: 0rem;
-  left: 0;
-  height: 100vh;
-  width: 100vw;
-  background-color: rgb(0, 0, 0, 0.8);
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  background-color: rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  backdrop-filter: blur(3px);
   z-index: var(--z-modal-backdrop);
 }
 
-.modalWrapper {
-  position: fixed;
-  height: 70vh;
-  width: 100vw;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  background-color: var(--color-background);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  z-index: var(--z-modal);
-}
-
-.authOptionSelector {
-  margin: 0 0 0 0;
-  height: 3rem;
+/* A sheet from the bottom of a phone, as tall as signing in needs, so it keeps its size when the tabs are switched, and
+   while Google's button loads, which is a little higher at first. */
+.panel {
+  min-height: min(41.5rem, 100dvh - 2rem);
+  max-height: calc(100dvh - 2rem);
   width: 100%;
   display: flex;
-  flex-shrink: 0;
-  border: 1px solid var(--color-background-secondary);
+  flex-direction: column;
+  background-color: var(--color-background);
+  border-radius: 38px 38px 0 0;
+  outline: none;
   overflow: hidden;
 }
 
-.authOptionSelector button:nth-child(2) {
-  border-left: 1px solid var(--color-background-secondary);
-  border-right: 1px solid var(--color-background-secondary);
+@media (min-width: 680px) {
+  .backdrop {
+    align-items: center;
+  }
+
+  .panel {
+    max-width: 36.25rem;
+    border-radius: 38px;
+  }
 }
 
-.authOptionSelector button {
-  position: relative;
-  display: flex;
+.content {
+  padding: 1.5rem 1rem;
   flex: 1;
-  justify-content: center;
-  align-items: center;
-  border: none;
-  background-color: inherit;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
-.authOptionSelector button h3 {
-  color: var(--color-text);
-  font-size: 18px;
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.form label {
   font-weight: 600;
-  z-index: 10;
 }
 
-.hovered {
-  position: absolute;
-  height: 101%;
-  width: 101%;
-  background-color: var(--color-segment);
-}
-
-.authOptionSelector button[aria-selected="true"] h3 {
-  color: var(--color-on-segment);
-}
-
-.bottomWrapper {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.inputsWrapper {
-  margin: 2rem 0 0 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-}
-
-.inputsWrapper label {
-  display: flex;
-  flex-direction: column;
-}
-
-.emailInput,
-.passwordInput {
-  margin: 0.5rem 0 0 0;
-  padding: 1rem;
-  height: 3.5rem;
-  width: 20rem;
-  font-size: 14px;
-  color: var(--color-text);
-  background: transparent;
-  border: 1px solid var(--color-background-secondary);
-  border-radius: 10px;
-}
-
-.passwordInput {
-  padding: 1rem 3rem 1rem 1rem;
-}
-
-.passwordInputWrapper {
-  position: relative;
-  margin: 1rem 1rem 0 1rem;
-
-  height: 5rem;
-  width: 20rem;
-  display: flex;
-  align-items: center;
-}
-
-.passwordVisibilityWrapper {
-  position: absolute;
-  bottom: 1rem;
-  right: 1rem;
-  color: var(--color-placeholder);
-  background-color: var(--color-background);
-  border: none;
-  cursor: pointer;
-}
-
-/* The eye icon is 20×20; this invisible layer makes the tap area 44×44 without moving anything. */
-.passwordVisibilityWrapper::before {
-  content: "";
-  position: absolute;
-  inset: -12px;
-}
-
-.messageWrapper {
-  margin: 1rem 0;
+.input {
   padding: 0 1rem;
-  height: 5rem;
-  width: 20rem;
-  color: var(--color-text);
-  display: flex;
-  flex-direction: column;
-  text-align: center;
-}
-
-.errorMessage {
-  color: var(--color-text-danger);
-}
-
-.successMessage {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.forgotButton {
-  margin: 1rem 0 0 0;
-  min-width: 5rem;
-  color: var(--color-text);
-  font-size: 16px;
-  background-color: var(--color-background);
-  border: none;
-  text-decoration: underline;
-  cursor: pointer;
-  user-select: none;
-}
-
-.magicLinkDescription {
-  margin: 1rem 0 0 0;
-}
-
-.authButton {
-  padding: 0.5rem 1rem;
-  margin: 1rem 0 0 0;
   height: 3rem;
-  min-width: 5rem;
-  color: var(--color-text);
+  width: 100%;
   font-size: 16px;
+  color: var(--color-text);
   background-color: var(--color-background);
   border: 1px solid var(--color-background-secondary);
   border-radius: 20px;
-  cursor: pointer;
-  user-select: none;
 }
 
-@media (max-width: 700px) {
-  .modalWrapper {
-    height: 80vh;
-  }
-  .authOptionSelector button h3 {
-    font-size: 14px;
-  }
+.input:focus-visible {
+  outline: 2px solid var(--color-control);
+  outline-offset: -1px;
+}
 
-  .inputsWrapper {
-    width: 95vw;
-  }
+.password {
+  position: relative;
+  margin: 0 0 0.25rem 0;
+}
 
-  .emailInput,
-  .passwordInput,
-  .passwordInputWrapper {
-    width: 95vw;
-    max-width: 20rem;
-    font-size: 14px;
-  }
+.password .input {
+  padding-right: 3.25rem;
+}
+
+.password button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  width: 3.25rem;
+  display: grid;
+  place-items: center;
+  color: var(--color-placeholder);
+  background: none;
+  border: none;
+  border-radius: 20px;
+  cursor: pointer;
+}
+
+.password button:focus-visible,
+.forgot:focus-visible,
+.footer a:focus-visible {
+  outline: 2px solid var(--color-text);
+  border-radius: 20px;
+}
+
+.message:empty {
+  display: none;
+}
+
+.message p {
+  overflow-wrap: anywhere;
+}
+
+.error {
+  color: var(--color-text-danger);
+}
+
+.forgot {
+  margin: -0.5rem 0;
+  min-height: 2.75rem;
+  width: 100%;
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.forgot:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.google {
+  min-height: 2.75rem;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.google[data-off] {
+  opacity: 0.5;
+}
+
+.footer {
+  padding: 0.5rem 20px calc(0.75rem + env(safe-area-inset-bottom)) 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.footer a {
+  padding: 0.5rem 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

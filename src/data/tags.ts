@@ -1,5 +1,6 @@
 // Every query on the `tags` table. Each function returns the Supabase query itself, so callers await it and get
 // `{ data, error }` as before.
+import type { Tag } from "@/constants";
 import { supabase } from "@/utils/supabase/client";
 
 const tags = () => supabase.from("tags");
@@ -23,4 +24,8 @@ export const renameTag = (id: string, name: string) => tags().update({ name }).e
 /** Deletes every tag the user has. */
 export const deleteAllTags = (userId: string) => tags().delete().eq("user_id", userId);
 
-export const deleteTag = (id: string) => tags().delete().eq("id", id);
+/** Deletes a tag and returns its row (as a one-item array), to be able to bring it back. */
+export const deleteTag = (id: string) => tags().delete().eq("id", id).select();
+
+/** Puts a deleted tag's row back. */
+export const restoreTag = (row: Tag) => tags().insert(row).select();

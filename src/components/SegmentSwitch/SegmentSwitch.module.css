@@ -1,49 +1,86 @@
+/* Like Apple's segmented control, in the site's colours. */
 .track {
   position: relative;
-  height: 3rem;
+  height: 47px;
   width: 100%;
   display: flex;
-  background-color: var(--color-background);
-  border: 1px solid var(--color-background-secondary);
-  border-radius: 16px;
+  flex-shrink: 0;
+  background-color: var(--color-card);
+  border-radius: 100px;
+  overflow: hidden;
   user-select: none;
+  -webkit-user-select: none;
+}
+
+.track[data-on-card] {
+  background-color: var(--color-background);
+}
+
+.track[data-look="band"] {
+  height: 52px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--color-background-secondary);
 }
 
 .fill {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
+  top: 0;
+  bottom: 0;
   left: 0;
   width: calc(100% / var(--count));
   transform: translateX(calc(var(--index) * 100%));
-  transition: transform 200ms ease-out;
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .fill::before {
   content: "";
   position: absolute;
-  inset: 0 3px;
+  inset: 0;
   background-color: var(--color-segment);
-  border-radius: 12px;
+}
+
+.track[data-look="pill"] .fill::before {
+  inset: 3px;
+  border-radius: 100px;
 }
 
 .option {
   position: relative;
-  padding: 0;
+  padding: 0 0.25rem;
   flex: 1;
   min-width: 0;
   display: flex;
   justify-content: center;
   align-items: center;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
+  white-space: nowrap;
   color: var(--color-text);
   background: none;
   border: none;
-  border-radius: 15px;
+  border-radius: 100px;
   cursor: pointer;
-  transition: color 200ms ease-out;
-  -webkit-tap-highlight-color: transparent;
+  transition:
+    color 200ms ease-out,
+    background-color 150ms ease-out;
+}
+
+.track:not([data-look="pill"]) .option {
+  border-radius: 0;
+}
+
+.track:not([data-look="pill"]) .option + .option {
+  box-shadow: -1px 0 0 color-mix(in srgb, var(--color-background-secondary) 45%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .option:hover:not([aria-selected="true"], [data-selected], :disabled, :has(:disabled)) {
+    background-color: color-mix(in srgb, var(--color-text) 6%, transparent);
+  }
+}
+
+.option:active {
+  opacity: 0.75;
 }
 
 .option[aria-selected="true"],
@@ -60,8 +97,8 @@
 
 .option:focus-visible,
 .option:has(input:focus-visible) {
-  outline: 3px solid var(--color-text);
-  outline-offset: 1px;
+  outline: 2px solid currentColor;
+  outline-offset: -6px;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -21,9 +21,11 @@ interface WordsSectionProps {
   isImporting: boolean;
   controlsRef: RefObject<HTMLDivElement | null>;
   onCreateTag: () => void;
+  /** The card highlighted with the keyboard. */
+  currentKey: string | null;
 }
 
-function WordsSection({ store, state, isImporting, controlsRef, onCreateTag }: WordsSectionProps) {
+function WordsSection({ store, state, isImporting, controlsRef, onCreateTag, currentKey }: WordsSectionProps) {
   const { status, pairsByKey, browse, results, totalCount, query, isSearching, isSelecting, selected, tags } = state;
   const [isAskingToDelete, setIsAskingToDelete] = useState(false);
   const [newKey, setNewKey] = useState<string | null>(null);
@@ -66,6 +68,7 @@ function WordsSection({ store, state, isImporting, controlsRef, onCreateTag }: W
             icon={<Plus size={20} className={styles.plus} data-cross={isSelecting || undefined} />}
             aria-label={isSelecting ? "Cancel selection" : "Add word pair"}
             disabled={!isSelecting && isOff}
+            data-shortcut='add'
             onClick={() => (isSelecting ? store.stopSelecting() : setNewKey(store.addPair()))}
           >
             {isSelecting ? "Cancel" : "Add pair"}
@@ -91,6 +94,7 @@ function WordsSection({ store, state, isImporting, controlsRef, onCreateTag }: W
                 isAskingToDelete={state.confirmingPair === key}
                 isSelecting={isSelecting}
                 isSelected={selected.includes(key)}
+                isCurrent={key === currentKey}
                 onCreateTag={onCreateTag}
               />
             ))}
@@ -108,7 +112,7 @@ function WordsSection({ store, state, isImporting, controlsRef, onCreateTag }: W
 
       {isReady && !query && state.hasMore && (
         <div className={styles.loadMore}>
-          <ActionButton icon={null} busy={state.isLoadingMore} onClick={store.loadMore}>
+          <ActionButton icon={null} busy={state.isLoadingMore} onClick={store.loadMore} data-shortcut='more'>
             Load more pairs
           </ActionButton>
         </div>

@@ -1,121 +1,86 @@
 "use client";
-import { useRef, useState } from "react";
-import { LazyMotion, m, useInView } from "framer-motion";
-import { Bookmark, Heart, Settings, Upload } from "react-feather";
+import Link from "next/link";
+import { Heart, Play } from "react-feather";
 
 import styles from "./Welcome.module.css";
 
 import AccountDeletedNotice from "./AccountDeletedNotice";
-import Spinner from "../Spinner";
+import Demo from "./Demo";
+import Features from "./Features";
 import Auth from "../Auth";
-import PairList from "../PairList";
-import Toggle from "../Toggle";
 
+import { donationLinks } from "@/constants";
 import { useUserContext } from "@/contexts/UserContext";
-import { DEMO_PAIRS_EMOJI } from "@/constants";
-import { useHydrated } from "@/hooks/useHydrated";
-import { readPersisted } from "@/hooks/usePersistentState";
 
-const loadFeatures = () => import("../../features").then((res) => res.default);
+const SIGN_IN = "Sign in or register to start";
 
+/** The home page: what this is and the way in, with the game to try beside it, then what else there is. Everything starts
+ * at the left of its card. */
 function Welcome() {
-  const { user, loading } = useUserContext();
-  const [endless, setEndless] = useState(false);
-  const hydrated = useHydrated();
-
-  const featuresRef = useRef(null);
-  const featuresInView = useInView(featuresRef, { amount: 0.7, once: true });
-
-  const container = {
-    hidden: { opacity: 0 },
-    show: {
-      opacity: featuresInView ? 1 : 0,
-      transition: {
-        staggerChildren: 0.3,
-      },
-    },
-  };
-
-  const item = {
-    hidden: { opacity: 0, y: 20 },
-    show: { opacity: featuresInView ? 1 : 0, y: featuresInView ? 0 : 20 },
-  };
+  const { user } = useUserContext();
 
   return (
-    <section className={styles.mainWrapper}>
+    <div className={styles.page}>
       {!user && <AccountDeletedNotice />}
-      <section className={styles.hero}>
-        <h1>
-          Learn{" "}
-          <LazyMotion features={loadFeatures}>
-            <div style={{ position: "relative", display: "inline-block" }}>
-              <m.span>anything</m.span>
-              <m.div
-                className={styles.spanBorder}
-                style={{ originX: 0 }}
-                initial={{ scaleX: 0 }}
-                animate={{ scaleX: 1 }}
-                transition={{
-                  delay: 0.3,
-                  type: "spring",
-                  bounce: 0.1,
-                  duration: 1.2,
-                }}
-              />
-            </div>{" "}
-          </LazyMotion>
-          <br /> with customizable <br /> word pairs
-        </h1>
-      </section>
 
-      <div className={styles.pairsWrapper}>
-        <PairList
-          pairs={DEMO_PAIRS_EMOJI}
-          isGameRunning
-          emojis
-          endlessMode={endless}
-          fastAnimations={hydrated && readPersisted("pl-fast-animations", false)}
-        />
+      <div className={styles.top}>
+        <div className={styles.intro}>
+          <h1>
+            <span className={styles.firstLine}>
+              Memorize <span className={styles.underlined}>anything</span>,
+            </span>
+            <br />
+            your way.
+          </h1>
+          <p>Make your own word pairs in any language, or of any facts, and learn them with a quick matching game.</p>
+          {/* Only on a wide screen: on a phone the demo comes first, and the card further down has the button. */}
+          <div className={styles.wayIn}>
+            {user ? (
+              <Link href='/learn'>
+                <Play size={24} />
+                Start learning
+              </Link>
+            ) : (
+              <Auth openButtonText={SIGN_IN} look='plain' />
+            )}
+          </div>
+        </div>
+        <Demo />
       </div>
 
-      <Toggle column={true} labelText='Endless mode' checked={endless} onChange={() => setEndless(!endless)} />
+      <Features />
 
-      <LazyMotion features={loadFeatures}>
-        <m.ul className={styles.features} variants={container} initial='hidden' animate='show'>
-          <m.li ref={featuresRef} className={styles.feature} variants={item}>
-            <Settings color='hsl(0 0% 92%)' size={25} />
-            <h2>Customization</h2>
-            <p>Add and organize your own custom word pairs in any language</p>
-          </m.li>
-          <m.li className={styles.feature} variants={item}>
-            <Bookmark color='hsl(0 0% 92%)' size={25} />
-            <h2>Flexible Tag System</h2>
-            <p>Filter words by language, topic, or anything you want</p>
-          </m.li>
-          <m.li className={styles.feature} variants={item}>
-            <Upload color='hsl(0 0% 92%)' size={25} />
-            <h2>Easy Word Import</h2>
-            <p>Quickly import lists of word pairs from CSV or Excel files</p>
-          </m.li>
-          <m.li className={styles.feature} variants={item}>
-            <Heart color='hsl(0 0% 92%)' size={25} />
-            <h2>100% Free</h2>
-            <p>A learning tool born from personal need, available to everyone</p>
-          </m.li>
-        </m.ul>
-      </LazyMotion>
-
-      {!user && !loading && (
-        <Auth
-          openButtonFontSize='30px'
-          margin='2rem 0 0 0'
-          openButtonPadding='1rem 2rem'
-          openButtonText='Get Started'
-        />
+      {!user && (
+        <section className={styles.start} aria-labelledby='start-title'>
+          <div>
+            <h2 id='start-title'>Practice with your own words</h2>
+            <p>With a free account, your words are saved to the cloud, for this website and your other devices.</p>
+          </div>
+          <Auth openButtonText={SIGN_IN} look='wide' />
+        </section>
       )}
 
-      {loading && <Spinner margin='3rem 0 0 0' />}
-    </section>
+      <section className={styles.free} aria-labelledby='free-title'>
+        <div>
+          <Heart size={48} fill='var(--color-control)' color='var(--color-control)' aria-hidden='true' />
+          <div>
+            <h2 id='free-title'>Free, with no ads</h2>
+            <p>Every feature is included. Donations are optional.</p>
+          </div>
+        </div>
+        <div>
+          <p>If you enjoy Pair Learner, you can support me with a donation.</p>
+          <div className={styles.donate}>
+            <a href={donationLinks.paypal} target='_blank' rel='noopener noreferrer'>
+              PayPal
+            </a>
+            <a href={donationLinks.kofi} target='_blank' rel='noopener noreferrer'>
+              Ko-Fi
+            </a>
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }
 

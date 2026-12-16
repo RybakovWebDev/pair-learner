@@ -25,7 +25,7 @@ function Toggle({ column, labelText, checked, onChange, disabled = false, note }
           onChange={onChange}
           disabled={disabled}
         />
-        <span className={`${styles.slider} ${styles.sliderRound}`}></span>
+        <span className={styles.slider} />
       </div>
     </label>
   );

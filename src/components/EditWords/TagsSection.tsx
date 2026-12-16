@@ -1,18 +1,19 @@
 "use client";
 import { KeyboardEvent, useEffect, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
-import { Plus } from "react-feather";
+import { AlertCircle, Layers, Plus } from "react-feather";
 
 import styles from "./EditWords.module.css";
 
 import ActionButton from "../ActionButton";
 import DeleteControl from "./DeleteControl";
 import LoadFailed from "./LoadFailed";
+import SaveError from "./SaveError";
 import SearchField from "./SearchField";
 import Skeleton from "./Skeleton";
 
 import { useAfterPress } from "@/hooks/useAfterPress";
-import type { EditorState, EditorTag, WordEditorStore } from "@/editor/wordEditorStore";
+import type { EditorState, EditorTag, TagError, WordEditorStore } from "@/editor/wordEditorStore";
 
 /** With more tags than this, they can be searched. */
 const SEARCH_FROM = 10;
@@ -23,9 +24,11 @@ interface TagsSectionProps {
   /** The new tag whose name gets the cursor. */
   focusKey: string | null;
   onFocusKeyChange: (key: string) => void;
+  /** The card highlighted with the keyboard. */
+  currentKey: string | null;
 }
 
-function TagsSection({ store, state, focusKey, onFocusKeyChange }: TagsSectionProps) {
+function TagsSection({ store, state, focusKey, onFocusKeyChange, currentKey }: TagsSectionProps) {
   const { status, tags } = state;
   const [query, setQuery] = useState("");
   const isReady = status === "ready";
@@ -45,16 +48,19 @@ function TagsSection({ store, state, focusKey, onFocusKeyChange }: TagsSectionPr
     <>
       <div className={styles.controls}>
         {hasSearch && <SearchField placeholder='Search tags' value={query} onChange={setQuery} />}
-        <ActionButton
-          icon={<Plus size={20} />}
-          disabled={!isReady || store.isAddingTag}
-          onClick={() => {
-            setQuery("");
-            onFocusKeyChange(store.addTag());
-          }}
-        >
-          Add tag
-        </ActionButton>
+        <div className={styles.addTag}>
+          <ActionButton
+            icon={<Plus size={20} />}
+            disabled={!isReady || store.isAddingTag}
+            data-shortcut='add'
+            onClick={() => {
+              setQuery("");
+              onFocusKeyChange(store.addTag());
+            }}
+          >
+            Add tag
+          </ActionButton>
+        </div>
       </div>
 
       {status === "failed" ? (
@@ -72,6 +78,8 @@ function TagsSection({ store, state, focusKey, onFocusKeyChange }: TagsSectionPr
                 number={number}
                 error={state.tagErrors[tag.key]}
                 isAskingToDelete={state.confirmingTag === tag.key}
+                isCurrent={tag.key === currentKey}
+                uses={tag.id === null ? 0 : state.tagUse && (state.tagUse[tag.id] ?? 0)}
               />
             ))}
           </AnimatePresence>
@@ -89,12 +97,16 @@ interface TagCardProps {
   store: WordEditorStore;
   tag: EditorTag;
   number: number;
-  error?: { text: string; canRetry?: boolean };
+  error?: TagError;
   isAskingToDelete: boolean;
+  isCurrent: boolean;
+  /** How many pairs have the tag. Null while that isn't known. */
+  uses: number | null;
 }
 
-function TagCard({ store, tag, number, error, isAskingToDelete }: TagCardProps) {
+function TagCard({ store, tag, number, error, isAskingToDelete, isCurrent, uses }: TagCardProps) {
   const afterPress = useAfterPress();
+  const isWrongName = Boolean(error?.isName);
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing || (e.key !== "Enter" && e.key !== "Escape")) return;
     e.preventDefault();
@@ -108,6 +120,10 @@ function TagCard({ store, tag, number, error, isAskingToDelete }: TagCardProps) 
       layout='position'
       layoutDependency={number}
       className={styles.card}
+      data-card={tag.key}
+      data-current={isCurrent || undefined}
+      tabIndex={-1}
+      aria-label={tag.name}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.12 } }}
@@ -119,7 +135,7 @@ function TagCard({ store, tag, number, error, isAskingToDelete }: TagCardProps) 
           className={styles.field}
           aria-label='Tag name'
           aria-invalid={error ? true : undefined}
-          placeholder='Tag names must be unique'
+          placeholder={error && !tag.name.trim() ? error.text : "Tag names must be unique"}
           maxLength={15}
           autoComplete='off'
           enterKeyHint='done'
@@ -129,16 +145,12 @@ function TagCard({ store, tag, number, error, isAskingToDelete }: TagCardProps) 
           onChange={(e) => store.typeTag(tag.key, e.target.value)}
           onKeyDown={handleKeyDown}
         />
-        {error && (
-          <div className={styles.saveError} data-inside role='alert'>
-            <p className={styles.error}>{error.text}</p>
-            {error.canRetry && (
-              <button type='button' onClick={() => store.leaveTag(tag.key)}>
-                Try again
-              </button>
-            )}
-          </div>
-        )}
+      </div>
+      {/* A wrong name is explained here, where it takes no extra room. */}
+      <div className={styles.uses} data-error={isWrongName || undefined} role={isWrongName ? "alert" : undefined}>
+        {isWrongName ? <AlertCircle size={16} aria-hidden='true' /> : <Layers size={16} aria-hidden='true' />}
+        {/* An empty line of the same height until it's counted. */}
+        {isWrongName ? error!.text : uses === null ? "\u00a0" : uses === 0 ? "Not used by any pairs" : `Used by ${uses.toLocaleString("en-US")} ${uses === 1 ? "pair" : "pairs"}`}
       </div>
       <div className={styles.footer}>
         <DeleteControl
@@ -147,6 +159,13 @@ function TagCard({ store, tag, number, error, isAskingToDelete }: TagCardProps) 
           onConfirm={() => store.deleteTag(tag.key)}
           onCancel={store.cancelDelete}
         />
+        {error && !isWrongName && (
+          <SaveError
+            text={error.text}
+            isRetrying={error.isRetrying}
+            onRetry={error.canRetry && !isAskingToDelete ? () => store.leaveTag(tag.key) : undefined}
+          />
+        )}
         <span className={styles.number}>{number}</span>
       </div>
     </m.li>

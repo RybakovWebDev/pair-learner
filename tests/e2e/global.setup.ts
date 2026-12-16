@@ -22,10 +22,10 @@ setup("seed test account data", async () => {
 setup("log in through the UI", async ({ page }) => {
   const { email, password } = credentials();
   await page.goto("/");
-  await page.getByRole("button", { name: "Sign In" }).click();
-  await page.getByRole("textbox", { name: "E-Mail:" }).fill(email);
-  await page.getByRole("textbox", { name: "Password:" }).fill(password);
-  await page.getByRole("button", { name: "Login", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("textbox", { name: "Email" }).fill(email);
+  await page.getByRole("textbox", { name: "Password" }).fill(password);
+  await page.getByRole("dialog").getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("navigation", { name: "Pages" })).toBeVisible();
   await page.context().storageState({ path: authFile });
 });

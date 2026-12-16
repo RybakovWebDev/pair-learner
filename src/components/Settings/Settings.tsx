@@ -1,6 +1,7 @@
 "use client";
 import styles from "./Settings.module.css";
 
+import About from "./About";
 import { Section, SectionCard, SectionRow } from "../Section";
 import SegmentSwitch from "../SegmentSwitch";
 import Toggle from "../Toggle";
@@ -11,9 +12,9 @@ import { useGameOptions } from "@/hooks/useGameOptions";
 import { useHydrated } from "@/hooks/useHydrated";
 
 const THEME_OPTIONS: { value: Theme; title: string }[] = [
-  { value: "dark", title: "Dark" },
-  { value: "light", title: "Light" },
   { value: "auto", title: "Automatic" },
+  { value: "light", title: "Light" },
+  { value: "dark", title: "Dark" },
 ];
 
 /** How the site looks and how the game behaves. Everything here is kept in this browser only. */
@@ -27,11 +28,14 @@ function Settings() {
 
       <Section title='Theme'>
         <SegmentSwitch label='Theme' options={THEME_OPTIONS} value={theme} onChange={setTheme} />
-        <p className={styles.note}>Automatic follows your device.</p>
       </Section>
 
       <Section title='Game'>
         <SectionCard>{hydrated ? <GameOptions /> : <div className={styles.placeholder} />}</SectionCard>
+      </Section>
+
+      <Section title='About'>
+        <About />
       </Section>
     </div>
   );
@@ -42,7 +46,7 @@ function GameOptions() {
 
   return (
     <>
-      <SectionRow>
+      <SectionRow dense>
         <Toggle
           labelText='Endless mode'
           note='Solved pairs are replaced while you play'
@@ -50,7 +54,7 @@ function GameOptions() {
           onChange={() => options.setEndlessMode((on) => !on)}
         />
       </SectionRow>
-      <SectionRow>
+      <SectionRow dense>
         <Toggle
           labelText='Mix columns'
           note='Either word of a pair can be on either side'
@@ -58,21 +62,21 @@ function GameOptions() {
           onChange={() => options.setMixColumns((on) => !on)}
         />
       </SectionRow>
-      <SectionRow>
+      <SectionRow dense>
         <Toggle
           labelText='Show mistake count'
           checked={options.showMistakes}
           onChange={() => options.setShowMistakes((on) => !on)}
         />
       </SectionRow>
-      <SectionRow>
+      <SectionRow dense>
         <Toggle
           labelText='Show sparkles'
           checked={options.showSparkles}
           onChange={() => options.setShowSparkles((on) => !on)}
         />
       </SectionRow>
-      <SectionRow>
+      <SectionRow dense>
         <Toggle
           labelText='Fast animations'
           checked={options.fastAnimations}

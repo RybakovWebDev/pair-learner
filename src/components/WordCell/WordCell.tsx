@@ -1,6 +1,5 @@
 "use client";
 import { CSSProperties, ReactNode, useEffect, useState } from "react";
-import { Check, X } from "react-feather";
 
 import styles from "./WordCell.module.css";
 import Sparkles from "../Sparkles";
@@ -26,10 +25,14 @@ interface WordCellProps {
 }
 
 /** 15px, down to 12 for a word too long to stay on one line. Anything longer wraps, and its row grows. */
-function fontSize(word: ReactNode) {
+function size(word: ReactNode) {
   const longest = typeof word === "string" ? Math.max(...word.split(/\s+/).map((part) => part.length)) : 0;
   return longest <= 16 ? 15 : longest <= 18 ? 13.5 : 12;
 }
+
+/** On a board that may have emojis, the ones that are shown large. Looked at for each word: the demo changes from emojis to
+ * words, and an emoji that's fading out must keep its size. */
+const isPicture = (word: ReactNode) => typeof word === "string" && /\p{Extended_Pictographic}/u.test(word);
 
 /** One word button on the board. */
 function WordCell({
@@ -90,8 +93,8 @@ function WordCell({
           <span
             key={`previous-${wordKey}`}
             className={`${styles.label} ${styles.previous}`}
-            style={{ fontSize: isEmoji ? undefined : fontSize(previous) }}
-            data-emoji={isEmoji || undefined}
+            style={{ "--size": isEmoji && isPicture(previous) ? undefined : size(previous) } as CSSProperties}
+            data-emoji={(isEmoji && isPicture(previous)) || undefined}
             aria-hidden='true'
           >
             {previous}
@@ -100,18 +103,13 @@ function WordCell({
         <span
           key={`word-${wordKey}`}
           className={styles.label}
-          style={{ fontSize: isEmoji ? undefined : fontSize(children) } as CSSProperties}
-          data-emoji={isEmoji || undefined}
+          style={{ "--size": isEmoji && isPicture(children) ? undefined : size(children) } as CSSProperties}
+          data-emoji={(isEmoji && isPicture(children)) || undefined}
           data-fades-in={fadesIn || undefined}
+          data-text
         >
           {children}
         </span>
-        {/* Right and wrong by shape as well as colour. */}
-        {isAnimating && matchResult && (
-          <span className={styles.result} aria-hidden='true'>
-            {matchResult === "correct" ? <Check size={14} strokeWidth={3} /> : <X size={14} strokeWidth={3} />}
-          </span>
-        )}
       </button>
     </Sparkles>
   );

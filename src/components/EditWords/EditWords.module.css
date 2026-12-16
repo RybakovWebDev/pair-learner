@@ -1,8 +1,7 @@
 .page {
-  margin: 2rem 0 3rem 0;
-  padding: 0 1rem;
+  padding: 1.5rem 1rem 2rem 1rem;
   width: 100%;
-  max-width: 42rem;
+  max-width: 50rem;
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -12,6 +11,39 @@
   margin: 0 0 0.5rem 0;
   font-size: 30px;
   font-weight: 800;
+  line-height: 1.2;
+}
+
+/* On a laptop or wider everything above the cards is in three rows, so the cards start high on the page: the title with the
+   Words / Tags switch, help with import, and the search with its buttons. */
+@media (min-width: 1000px) {
+  .page {
+    max-width: 75rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 22rem;
+  }
+
+  .page h1 {
+    margin: 0;
+    align-self: center;
+  }
+
+  .page > * {
+    grid-column: 1 / -1;
+  }
+
+  .page h1,
+  .page .switch {
+    grid-row: 1;
+  }
+
+  .page h1 {
+    grid-column: 1;
+  }
+
+  .page .switch {
+    grid-column: 2;
+  }
 }
 
 /* ---- Help and import ---- */
@@ -29,7 +61,12 @@
   border: none;
   border-radius: 12px;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .helpButton:hover svg:last-child {
+    opacity: 1;
+  }
 }
 
 .helpButton:focus-visible {
@@ -54,7 +91,7 @@
 
 .help {
   padding-top: 0.75rem;
-  font-size: 15px;
+  font-size: 14px;
   text-wrap: pretty;
 }
 
@@ -64,19 +101,26 @@
   gap: 0.5rem;
 }
 
+.help dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.4rem 0.75rem;
+}
+
+.help dt {
+  display: flex;
+  gap: 0.2rem;
+}
+
 .help > div + div {
   margin-top: 0.875rem;
   padding-top: 0.875rem;
-  border-top: 1px solid var(--color-background-secondary);
+  border-top: 1px solid var(--color-divider);
 }
 
 .help h3 {
   font-size: 15px;
   font-weight: 600;
-}
-
-.importText {
-  text-wrap: pretty;
 }
 
 .importLabel {
@@ -89,6 +133,39 @@
 
 .error {
   color: var(--color-text-danger);
+}
+
+/* In two columns where one would be too wide to read. */
+@media (min-width: 1000px) {
+  .help {
+    columns: 2;
+    column-gap: 3rem;
+  }
+
+  .help > div {
+    break-inside: avoid;
+  }
+
+  .help > div + div {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+  }
+
+  .help > div {
+    padding-bottom: 1.25rem;
+  }
+
+  .help .keyboard {
+    break-before: column;
+  }
+}
+
+/* Keys are no help where there's no keyboard. */
+@media (pointer: coarse) {
+  .help .keyboard {
+    display: none;
+  }
 }
 
 /* ---- The two sections, side by side ---- */
@@ -127,32 +204,50 @@
 
 /* ---- Search and buttons ---- */
 .controls {
-  padding: 1rem;
+  padding: 1rem 20px;
   display: flex;
   flex-direction: column;
   gap: 1rem;
   background-color: var(--color-card);
   border-radius: 26px;
-  scroll-margin-top: 4.5rem;
+  scroll-margin-top: calc(var(--header-height) + 1rem);
   z-index: 10;
 }
 
 /* While selecting, the buttons stay at the top of the window, under the header. The search field above them may scroll
    away: it's 48px high with 16px above and below, and 12px stay above the buttons. */
 .controls[data-selecting] {
-  --header: 3.5rem;
+  --header: var(--header-height);
   position: sticky;
   top: calc(var(--header) - 68px);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 679.98px) {
   .controls {
     scroll-margin-top: 1rem;
   }
 
   .controls[data-selecting] {
-    --header: 0px;
+    --header: env(safe-area-inset-top, 0px);
+  }
+}
+
+@media (min-width: 1000px) {
+  .controls {
+    flex-direction: row;
+  }
+
+  .controls > .search {
+    flex: 1;
+  }
+
+  .controls > .buttons {
+    width: 22rem;
+  }
+
+  .controls[data-selecting] {
+    top: var(--header-height);
   }
 }
 
@@ -171,8 +266,8 @@
 }
 
 .search:focus-within {
-  outline: 2px solid var(--color-text);
-  outline-offset: 1px;
+  outline: 2px solid var(--color-control);
+  outline-offset: -1px;
 }
 
 .search > svg {
@@ -212,6 +307,11 @@
   cursor: pointer;
 }
 
+.addTag {
+  margin: 0 auto;
+  width: 9rem;
+}
+
 .buttons {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -232,8 +332,9 @@
 
 /* ---- Cards ---- */
 .list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
   gap: 1rem;
   list-style: none;
   transition: opacity 150ms ease-out;
@@ -249,13 +350,53 @@
   border-radius: 26px;
 }
 
+/* Two beside each other, filled row by row, each about as wide as on a phone. */
+@media (min-width: 680px) {
+  .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1200px) {
+  .list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 /* An open list of tags lies over the cards below. */
 .card:has([aria-expanded="true"]) {
   z-index: 5;
 }
 
 .card[data-selected] {
-  outline: 2px solid var(--color-segment);
+  outline: 2px solid var(--color-control);
+}
+
+/* The highlight of the app's guided tour: a thin bright line, with a glow that breathes. */
+.card:focus {
+  outline: none;
+}
+
+.card[data-current] {
+  outline: 2px solid var(--color-ring);
+  scroll-margin: calc(var(--header-height) + 1rem) 0 6rem 0;
+}
+
+.card[data-current]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 14px 4px var(--color-ring);
+  opacity: 0.55;
+  pointer-events: none;
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.25;
+  }
 }
 
 .selectCard {
@@ -266,7 +407,12 @@
   border: none;
   border-radius: 26px;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .selectCard:hover {
+    background-color: color-mix(in srgb, var(--color-text) 4%, transparent);
+  }
 }
 
 .selectCard:focus-visible {
@@ -275,7 +421,7 @@
 }
 
 .fields {
-  padding: 1rem;
+  padding: 1rem 20px;
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -298,7 +444,7 @@
 }
 
 .field:focus {
-  outline: 2px solid var(--color-segment);
+  outline: 2px solid var(--color-control);
   outline-offset: -1px;
 }
 
@@ -306,26 +452,53 @@
   border-color: var(--color-text-danger);
 }
 
-.fields .error,
-.saveError {
-  font-size: 14px;
+.field[aria-invalid]::placeholder {
+  font-weight: 600;
+  color: var(--color-text-danger);
 }
 
+/* Between the Delete button and the number. */
 .saveError {
-  padding: 0.75rem 1rem 0 1rem;
+  margin: 0 0.75rem 0 auto;
+  min-width: 0;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 1rem;
+  gap: 0.625rem;
+  font-size: 14px;
+  white-space: nowrap;
 }
 
-.saveError[data-inside] {
-  padding: 0;
+.saveError .error {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* As wide as "Try again", so nothing moves when one takes the place of the other. */
+.saveError button,
+.retrying {
+  width: 4.25rem;
+  display: grid;
+  place-items: center;
+}
+
+.hidden {
+  position: absolute;
+  height: 1px;
+  width: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.uses[data-error] {
+  color: var(--color-text-danger);
+  font-size: 14px;
 }
 
 .saveError button,
 .noTagsYet button {
-  min-height: 2.75rem;
+  padding: 0;
+  min-height: 2rem;
   font-weight: 600;
   color: var(--color-text);
   text-decoration: underline;
@@ -336,9 +509,9 @@
 }
 
 .tagsRow {
-  padding: 0.25rem 0.75rem 0.25rem 1rem;
-  border-top: 1px solid var(--color-background-secondary);
-  border-bottom: 1px solid var(--color-background-secondary);
+  padding: 0.25rem 12px 0.25rem 20px;
+  border-top: 1px solid var(--color-divider);
+  border-bottom: 1px solid var(--color-divider);
 }
 
 .tags {
@@ -360,8 +533,15 @@
 }
 
 .noTags {
+  animation: show 150ms ease-out;
   padding-left: 0.5rem;
   opacity: 0.7;
+}
+
+@keyframes show {
+  from {
+    opacity: 0;
+  }
 }
 
 /* On one line that scrolls sideways, fading at both ends. */
@@ -401,21 +581,35 @@
 }
 
 .footer {
-  padding: 0.75rem 1rem;
-  min-height: 4.5rem;
+  padding: 0.5rem 20px;
+  min-height: 3rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
 
+/* How many pairs have a tag. */
+.uses {
+  padding: 0 20px;
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  border-top: 1px solid var(--color-divider);
+  border-bottom: 1px solid var(--color-divider);
+}
+
 .fields + .footer {
-  border-top: 1px solid var(--color-background-secondary);
+  border-top: 1px solid var(--color-divider);
 }
 
 .number {
   padding: 0 0.5rem;
-  height: 30px;
-  min-width: 30px;
+  height: 28px;
+  min-width: 28px;
   display: grid;
   place-items: center;
   font-size: 13px;
@@ -427,18 +621,18 @@
 }
 
 .mark {
-  height: 3rem;
-  width: 6rem;
+  height: 32px;
+  width: 64px;
   display: grid;
   place-items: center;
   background-color: var(--color-background);
   border: 1px solid var(--color-background-secondary);
-  border-radius: 20px;
+  border-radius: 16px;
 }
 
 .mark > span {
-  height: 22px;
-  width: 22px;
+  height: 20px;
+  width: 20px;
   display: grid;
   place-items: center;
   border: 2px solid var(--color-text);
@@ -512,5 +706,9 @@
 
   .shimmer::after {
     display: none;
+  }
+
+  .card[data-current]::after {
+    animation: none;
   }
 }

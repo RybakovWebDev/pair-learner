@@ -1,21 +1,44 @@
 /* ---- Between rounds ---- */
 .page {
-  margin: 2rem 0 3rem 0;
-  padding: 0 1rem;
+  padding: 1.5rem 1rem;
   width: 100%;
-  max-width: 24rem;
+  max-width: 50rem;
   display: flex;
   flex-direction: column;
   gap: 1rem;
 }
 
 .page h1 {
+  margin: 0 0 0.5rem 0;
   font-size: 30px;
   font-weight: 800;
+  line-height: 1.2;
 }
 
-.page .board {
-  margin: 0.75rem 0 0 0;
+/* On a laptop or wider: what's chosen on the left, the board beside it. */
+@media (min-width: 1000px) {
+  .page {
+    max-width: 75rem;
+    display: grid;
+    grid-template-columns: 24rem minmax(0, 1fr);
+    grid-template-rows: repeat(5, auto) 1fr;
+    column-gap: 2rem;
+    align-items: start;
+  }
+
+  .page > * {
+    grid-column: 1;
+  }
+
+  .page h1 {
+    grid-column: 1 / -1;
+  }
+
+  .page .board,
+  .page .beside {
+    grid-column: 2;
+    grid-row: 2 / 7;
+  }
 }
 
 .part,
@@ -29,8 +52,41 @@
   }
 }
 
+.part[data-leaves] {
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+
+/* The key that does the same, for people with a keyboard: for a moment at first, then under the mouse. */
+.key {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 680px) {
+  .key {
+    position: absolute;
+    top: 50%;
+    right: 1.125rem;
+    display: flex;
+    transform: translateY(-50%);
+    opacity: 0;
+    transition: opacity 250ms ease-out;
+  }
+
+  .key[data-shows],
+  button:is(:hover, :focus-visible) > .key {
+    opacity: 0.75;
+  }
+
+  .startButton:hover {
+    background-color: var(--color-hover);
+  }
+}
+
 /* A raised button like the words on the board, in the full text colour. */
 .startButton {
+  position: relative; /* passes over the board on its way */
+  z-index: 1;
   margin: 0 0 3px 0;
   height: 61px;
   width: 100%;
@@ -45,13 +101,14 @@
   cursor: pointer;
   user-select: none;
   touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
   transition:
     transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1),
-    box-shadow 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    box-shadow 300ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 150ms ease-out;
 }
 
 .startButton:active {
+  background-color: var(--color-background-highlight);
   transform: translateY(3px);
   box-shadow: 0 0 0 var(--color-text);
   transition: none;
@@ -97,14 +154,21 @@
   line-height: 1;
 }
 
+/* Filled up to the thumb, which is a wide white pill: `--at` (0 to 1) is where its middle is. */
 .slider input {
+  --thumb: 38px;
+  --filled: calc(var(--at) * (100% - var(--thumb)) + var(--thumb) / 2);
+  --track: linear-gradient(
+    to right,
+    var(--color-control) var(--filled),
+    color-mix(in srgb, var(--color-text) 14%, transparent) var(--filled)
+  );
   flex: 1;
   min-width: 0;
   height: 2.75rem;
   appearance: none;
   background: transparent;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
 }
 
 .slider input:focus {
@@ -112,47 +176,44 @@
 }
 
 .slider input::-webkit-slider-runnable-track {
-  height: 8px;
-  background: var(--color-background);
-  border: 1px solid var(--color-background-secondary);
-  border-radius: 8px;
+  height: 6px;
+  background: var(--track);
+  border-radius: 6px;
 }
 
 .slider input::-moz-range-track {
-  height: 8px;
-  background: var(--color-background);
-  border: 1px solid var(--color-background-secondary);
-  border-radius: 8px;
+  height: 6px;
+  background: var(--track);
+  border-radius: 6px;
 }
 
 .slider input::-webkit-slider-thumb {
   appearance: none;
-  margin-top: -12px;
-  height: 30px;
-  width: 30px;
-  background: var(--color-segment);
-  border: 3px solid var(--color-card);
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--color-segment);
+  margin-top: -9px;
+  height: 24px;
+  width: var(--thumb);
+  background: white;
+  border: none;
+  border-radius: 100px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 3px 6px rgba(0, 0, 0, 0.16);
 }
 
 .slider input::-moz-range-thumb {
-  box-sizing: border-box;
-  height: 30px;
-  width: 30px;
-  background: var(--color-segment);
-  border: 3px solid var(--color-card);
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--color-segment);
+  height: 24px;
+  width: var(--thumb);
+  background: white;
+  border: none;
+  border-radius: 100px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 3px 6px rgba(0, 0, 0, 0.16);
 }
 
 .slider input:focus-visible::-webkit-slider-thumb {
-  outline: 3px solid var(--color-text);
+  outline: 2px solid var(--color-text);
   outline-offset: 2px;
 }
 
 .slider input:focus-visible::-moz-range-thumb {
-  outline: 3px solid var(--color-text);
+  outline: 2px solid var(--color-text);
   outline-offset: 2px;
 }
 
@@ -199,16 +260,32 @@
   border-radius: 20px;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .addWords:hover {
+    background-color: var(--color-hover);
+  }
+
+  .result button:hover {
+    opacity: 1;
+  }
+}
+
 /* ---- A round: the whole window ---- */
 .round {
   /* What's needed besides the rows: the counters, Stop and the space around them. */
   --around: 11.5rem;
+  /* The height a row may take, with the space around its buttons: 89.6px, and on a wide screen up to 150. The buttons and
+     their words grow with it (`--face` and `--grow`, see WordCell). The same sums as in the app (`tallestRow`). */
+  --tallest-row: calc(89.6px + clamp(0px, (100vw - 500px) * 0.2323, 60.4px));
+  --row: min(var(--tallest-row), (100dvh - var(--around)) / var(--rows));
+  --face: max(64px, var(--row) * 0.71429);
+  --grow: max(1px, var(--row) / 89.6);
   padding: 0.5rem 1rem calc(1rem + env(safe-area-inset-bottom)) 1rem;
   /* As high as the window, so the rows move closer together when they don't fit. Never lower than the rows at their
      closest, though: then the page scrolls. */
   height: max(100dvh, calc(var(--rows) * 72px + var(--around)));
   width: 100%;
-  max-width: 24rem;
+  max-width: 50rem;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -221,8 +298,8 @@
 .round .board {
   --row-gap: 8px;
   margin: 1rem 0 0 0;
-  /* 64px a row and 25.6px between two, or less. */
-  flex: 0 1 calc(var(--rows) * 64px + (var(--rows) - 1) * 25.6px);
+  /* The buttons and the usual space between them (25.6px, growing along), or less. */
+  flex: 0 1 calc(var(--rows) * var(--face) + (var(--rows) - 1) * max(25.6px, var(--row) * 0.28571));
 }
 
 .board {
@@ -250,8 +327,12 @@
   display: none;
 }
 
-/* On a larger screen the bottom is nowhere near the hands: the board is in the middle. */
-@media (min-width: 600px) {
+/* On a larger screen the bottom is nowhere near the hands: the board is in the middle, with the counters right above it. */
+@media (min-width: 680px) {
+  .round .above {
+    order: -1;
+  }
+
   .below {
     display: block;
     flex: 1 1 0;
@@ -278,8 +359,17 @@
 }
 
 .statistics > div + div {
-  padding-left: 2rem;
-  border-left: 1px solid var(--color-background-secondary);
+  position: relative;
+}
+
+.statistics > div + div::before {
+  content: "";
+  position: absolute;
+  top: 1rem;
+  left: -1rem;
+  height: 1.25rem;
+  width: 1px;
+  background-color: currentColor;
 }
 
 /* ---- Loading ---- */
@@ -293,16 +383,8 @@
   text-align: center;
 }
 
-/* While loading, take up a full screen (below the fixed 3.5rem header) so the footer starts below the fold instead of
-   showing mid-screen and jumping down when the content arrives. */
 .loadingScreen {
-  min-height: calc(100dvh - 3.5rem);
-}
-
-@media (max-width: 1000px) {
-  .loadingScreen {
-    min-height: 100dvh;
-  }
+  min-height: calc(100dvh - var(--header-height));
 }
 
 @media (prefers-reduced-motion: reduce) {

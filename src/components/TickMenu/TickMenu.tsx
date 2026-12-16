@@ -1,5 +1,5 @@
 "use client";
-import { ReactNode, useEffect, useId, useRef } from "react";
+import { ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Check } from "react-feather";
 
 import styles from "./TickMenu.module.css";
@@ -30,6 +30,19 @@ function TickMenu({ trigger, content, label, items, isOpen, onOpenChange, onTogg
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
+  // A closed list stays for the moment it takes to fade out, out of reach.
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  const [isLeaving, setIsLeaving] = useState(false);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    setIsLeaving(!isOpen);
+  }
+  useEffect(() => {
+    if (!isLeaving) return;
+    const timer = setTimeout(() => setIsLeaving(false), 100);
+    return () => clearTimeout(timer);
+  }, [isLeaving]);
+
   useEffect(() => {
     if (!isOpen) return;
     listRef.current?.scrollIntoView?.({ block: "nearest" });
@@ -53,9 +66,16 @@ function TickMenu({ trigger, content, label, items, isOpen, onOpenChange, onTogg
     <label key={key} className={styles.row}>
       <input type='checkbox' checked={isOn} onChange={toggle} />
       <span className={styles.name}>{name}</span>
-      <Check size={20} aria-hidden='true' />
+      <Check size={18} strokeWidth={2.5} aria-hidden='true' />
     </label>
   );
+  const handleArrows = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const boxes = [...(listRef.current?.querySelectorAll("input") ?? [])];
+    const index = boxes.indexOf(e.target as HTMLInputElement) + (e.key === "ArrowDown" ? 1 : -1);
+    boxes[Math.min(Math.max(index, 0), boxes.length - 1)]?.focus();
+  };
   const isAllOn = items.every((item) => item.isOn);
 
   return (
@@ -76,13 +96,22 @@ function TickMenu({ trigger, content, label, items, isOpen, onOpenChange, onTogg
           onClick={content ? undefined : () => onOpenChange(!isOpen)}
         >
           {trigger}
-          <svg width='16' height='20' viewBox='0 0 16 20' fill='none' stroke='currentColor' aria-hidden='true'>
+          <svg viewBox='0 0 16 20' fill='none' stroke='currentColor' aria-hidden='true'>
             <path d='M4 7l4-4 4 4M4 13l4 4 4-4' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' />
           </svg>
         </button>
       </div>
-      {isOpen && (
-        <div ref={listRef} id={id} role='group' aria-label={label} className={styles.list}>
+      {(isOpen || isLeaving) && (
+        <div
+          ref={listRef}
+          id={id}
+          role='group'
+          aria-label={label}
+          className={styles.list}
+          aria-hidden={isLeaving || undefined}
+          inert={isLeaving}
+          onKeyDown={handleArrows}
+        >
           {items.length === 0 && empty}
           {all && items.length > 0 && row("all", all.name, isAllOn, () => all.onToggle(!isAllOn))}
           {items.map((item) => row(item.id, item.name, item.isOn, () => onToggle(item.id)))}

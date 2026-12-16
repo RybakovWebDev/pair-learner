@@ -1,36 +1,50 @@
-/* Two 96 × 48 buttons, 12px apart. The second slides out from behind the first. */
+/* Two small buttons (64 × 32), 8px apart. The second slides out from behind the first. */
 .control {
-  --travel: 108px;
+  --travel: 72px;
   position: relative;
-  height: 48px;
-  width: 96px;
+  height: 32px;
+  width: 64px;
   flex-shrink: 0;
 }
 
 .control[data-asking] {
-  width: calc(96px + var(--travel));
+  width: calc(64px + var(--travel));
 }
 
 .control button {
   position: absolute;
   top: 0;
   left: 0;
-  height: 48px;
-  width: 96px;
+  height: 32px;
+  width: 64px;
   display: grid;
   place-items: center;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--color-text);
   background-color: var(--color-background);
   border: 1px solid var(--color-background-secondary);
-  border-radius: 20px;
+  border-radius: 16px;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
+  transition: background-color 150ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .control:not([data-moving]) button:hover {
+    background-color: var(--color-hover);
+    border-color: color-mix(in srgb, var(--color-text) 65%, transparent);
+  }
 }
 
 .control button:active {
   background-color: var(--color-background-highlight);
+}
+
+/* Small to look at, but 44px high to hit. */
+.control button::before {
+  content: "";
+  position: absolute;
+  inset: -7px -5px;
 }
 
 .control button:focus-visible {
@@ -88,7 +102,7 @@
 .layer {
   position: absolute;
   inset: -24px auto -24px -24px;
-  width: calc(96px + var(--travel) + 60px);
+  width: calc(64px + var(--travel) + 60px);
   filter: url(#drops);
 }
 
@@ -96,19 +110,19 @@
   position: absolute;
   top: 24px;
   left: 24px;
-  height: 48px;
-  width: 96px;
+  height: 32px;
+  width: 64px;
   background-color: color-mix(in srgb, var(--color-text) 45%, var(--color-card));
-  border-radius: 20px;
+  border-radius: 16px;
 }
 
 .layer[data-layer="face"] span {
   top: 25px;
   left: 25px;
-  height: 46px;
-  width: 94px;
+  height: 30px;
+  width: 62px;
   background-color: var(--color-background);
-  border-radius: 19px;
+  border-radius: 15px;
 }
 
 .layer span + span {

@@ -7,6 +7,7 @@ import styles from "./EditWords.module.css";
 
 import TickMenu from "../TickMenu";
 import DeleteControl from "./DeleteControl";
+import SaveError from "./SaveError";
 
 import { useAfterPress } from "@/hooks/useAfterPress";
 import type { EditorPair, EditorTag, PairErrors, WordEditorStore } from "@/editor/wordEditorStore";
@@ -21,6 +22,8 @@ interface PairCardProps {
   isAskingToDelete: boolean;
   isSelecting: boolean;
   isSelected: boolean;
+  /** Highlighted with the keyboard. */
+  isCurrent: boolean;
   onCreateTag: () => void;
 }
 
@@ -35,6 +38,7 @@ function PairCard({
   isAskingToDelete,
   isSelecting,
   isSelected,
+  isCurrent,
   onCreateTag,
 }: PairCardProps) {
   const { key } = pair;
@@ -43,6 +47,9 @@ function PairCard({
   const [isChoosingTags, setIsChoosingTags] = useState(false);
   const savedTags = tags.filter((tag) => tag.id !== null);
   const chosen = savedTags.filter((tag) => pair.tag_ids.includes(tag.id!));
+  // "No tags" comes only once the last tag has faded out: beside it, it would push it away.
+  const [hasPills, setHasPills] = useState(chosen.length > 0);
+  if (chosen.length > 0 && !hasPills) setHasPills(true);
 
   const handleBlur = (e: FocusEvent) => {
     if (!wordsRef.current?.contains(e.relatedTarget)) afterPress(() => store.leavePair(key));
@@ -70,6 +77,10 @@ function PairCard({
       layout='position'
       layoutDependency={number}
       className={styles.card}
+      data-card={key}
+      data-current={isCurrent || undefined}
+      tabIndex={-1}
+      aria-label={`${pair.word1}, ${pair.word2}`}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.12 } }}
@@ -85,7 +96,7 @@ function PairCard({
               className={styles.field}
               aria-label={`Word ${i + 1}`}
               aria-invalid={errors?.[field] ? true : undefined}
-              placeholder={`Word ${i + 1}`}
+              placeholder={errors?.[field] ?? `Word ${i + 1}`}
               maxLength={35}
               autoCapitalize='none'
               autoComplete='off'
@@ -95,8 +106,10 @@ function PairCard({
               onKeyDown={(e) => handleKeyDown(e, i === 0)}
             />
           ))}
-          {errors?.word1 && <p className={styles.error}>{errors.word1}</p>}
-          {errors?.word2 && <p className={styles.error}>{errors.word2}</p>}
+          {/* Sighted people read it in the empty field itself, where it takes no extra room. */}
+          <p role='alert' className={styles.hidden}>
+            {[errors?.word1, errors?.word2].filter(Boolean).join(". ")}
+          </p>
         </div>
 
         <div className={styles.tagsRow}>
@@ -106,9 +119,9 @@ function PairCard({
               <div className={styles.tags}>
                 <Tag size={18} aria-hidden='true' />
                 {chosen.length > 2 && <span className={styles.tagCount}>{chosen.length}</span>}
-                {chosen.length === 0 && <span className={styles.noTags}>No tags</span>}
-                <div className={styles.pills} data-empty={chosen.length === 0 || undefined}>
-                  <AnimatePresence initial={false}>
+                {!hasPills && <span className={styles.noTags}>No tags</span>}
+                <div className={styles.pills} data-empty={!hasPills || undefined}>
+                  <AnimatePresence initial={false} onExitComplete={() => setHasPills(false)}>
                     {chosen.map((tag) => (
                       <m.span
                         key={tag.key}
@@ -138,21 +151,10 @@ function PairCard({
           />
         </div>
 
-        {errors?.general && (
-          <div className={styles.saveError} role='alert'>
-            <p className={styles.error}>{errors.general}</p>
-            {errors.canRetry && (
-              <button type='button' onClick={() => store.retryPair(key)}>
-                Try again
-              </button>
-            )}
-          </div>
-        )}
-
         <div className={styles.footer}>
           {isSelecting ? (
             <span className={styles.mark} data-on={isSelected || undefined}>
-              <span>{isSelected && <Check size={16} strokeWidth={3} />}</span>
+              <span>{isSelected && <Check size={14} strokeWidth={3} />}</span>
             </span>
           ) : (
             <DeleteControl
@@ -160,6 +162,13 @@ function PairCard({
               onAsk={() => store.askToDeletePair(key)}
               onConfirm={() => store.deletePair(key)}
               onCancel={store.cancelDelete}
+            />
+          )}
+          {errors?.general && (
+            <SaveError
+              text={errors.general}
+              isRetrying={errors.isRetrying}
+              onRetry={errors.canRetry && !isAskingToDelete ? () => store.retryPair(key) : undefined}
             />
           )}
           <span className={styles.number}>{number}</span>

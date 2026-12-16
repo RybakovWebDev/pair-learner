@@ -104,6 +104,13 @@ export async function waitForBoardToSettle(page: Page) {
     .toBe(true);
 }
 
+/** Waits until nothing moves any more, for tests that measure: Start and Stop glide to their places. */
+export const standStill = (page: Page) =>
+  page.evaluate(async () => {
+    const ending = document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime as number));
+    await Promise.all(ending.map((a) => a.finished.catch(() => {})));
+  });
+
 export async function expectBoardReady(page: Page, rows = 5) {
   await expect(wordCells(page)).toHaveCount(rows * 2);
 }

@@ -7,9 +7,11 @@ import styles from "./EditWords.module.css";
 
 import SegmentSwitch from "../SegmentSwitch";
 import Spinner from "../Spinner";
+import Corner from "./Corner";
 import HelpAndImport from "./HelpAndImport";
 import TagsSection from "./TagsSection";
 import WordsSection from "./WordsSection";
+import { useCardKeys } from "./useCardKeys";
 
 import { useUserContext } from "@/contexts/UserContext";
 import { WordEditorStore } from "@/editor/wordEditorStore";
@@ -44,6 +46,9 @@ function Editor({ store, userId }: { store: WordEditorStore; userId: string }) {
   const [isImporting, setIsImporting] = useState(false);
   const [focusTag, setFocusTag] = useState<string | null>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
+  const wordsRef = useRef<HTMLDivElement>(null);
+  const tagsRef = useRef<HTMLDivElement>(null);
+  const keys = useCardKeys(store, section === "words" ? wordsRef : tagsRef);
 
   useEffect(() => {
     void store.load();
@@ -62,13 +67,16 @@ function Editor({ store, userId }: { store: WordEditorStore; userId: string }) {
     };
   }, [store]);
 
+  const leaveKeys = keys.leave;
   const show = useCallback(
     (next: SectionName, options?: { keepOpen: boolean }) => {
       (document.activeElement as HTMLElement | null)?.blur();
       store.leaveSection(next === "tags" ? "words" : "tags", options);
+      leaveKeys();
       setSection(next);
+      if (next === "tags") void store.loadTagUse();
     },
-    [store],
+    [store, leaveKeys],
   );
 
   // Stable, so that the cards (there can be thousands in a search) aren't drawn again with every key press.
@@ -96,24 +104,34 @@ function Editor({ store, userId }: { store: WordEditorStore; userId: string }) {
           scrollToList={scrollToList}
         />
 
-        <SegmentSwitch kind='tabs' label='Section' options={SECTIONS} value={section} onChange={(next) => next !== section && show(next)} />
+        <div className={styles.switch}>
+          <SegmentSwitch
+            kind='tabs'
+            label='Section'
+            options={SECTIONS}
+            value={section}
+            onChange={(next) => next !== section && show(next)}
+          />
+        </div>
 
         {/* Both sections are always there, side by side, so nothing has to be built during the slide. */}
         <div className={styles.sections}>
-          <div className={styles.section} data-side='left' data-hidden={section !== "words" || undefined} inert={section !== "words"}>
+          <div ref={wordsRef} className={styles.section} data-side='left' data-hidden={section !== "words" || undefined} inert={section !== "words"}>
             <WordsSection
               store={store}
               state={state}
               isImporting={isImporting}
               controlsRef={controlsRef}
+              currentKey={keys.current}
               onCreateTag={createTag}
             />
           </div>
-          <div className={styles.section} data-side='right' data-hidden={section !== "tags" || undefined} inert={section !== "tags"}>
-            <TagsSection store={store} state={state} focusKey={focusTag} onFocusKeyChange={setFocusTag} />
+          <div ref={tagsRef} className={styles.section} data-side='right' data-hidden={section !== "tags" || undefined} inert={section !== "tags"}>
+            <TagsSection store={store} state={state} focusKey={focusTag} onFocusKeyChange={setFocusTag} currentKey={keys.current} />
           </div>
         </div>
       </div>
+      <Corner store={store} undos={state.undos} mode={keys.current ? keys.mode : null} hasTags={section === "words"} />
     </LazyMotion>
   );
 }

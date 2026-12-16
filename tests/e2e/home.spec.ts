@@ -20,7 +20,7 @@ const partner = (w: string) => {
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-const cells = (page: Page) => page.locator("main button[aria-pressed]");
+const cells = (page: Page) => page.getByRole("region", { name: "Try it here" }).locator("button[aria-pressed]");
 const cell = (page: Page, w: string) => cells(page).filter({ hasText: new RegExp(`^\\s*${w}\\s*$`, "u") });
 const words = async (page: Page) => (await cells(page).allInnerTexts()).map((t) => t.trim());
 

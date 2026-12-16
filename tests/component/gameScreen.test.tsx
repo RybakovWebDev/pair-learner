@@ -225,6 +225,7 @@ describe("the last round's result", () => {
     fireEvent.click(button("Stop"));
     expect(result()).toBe("2 matches · 1 mistake");
     fireEvent.click(button("Clear last round results"));
+    await advance(200); // it fades out
     expect(result()).toBeUndefined();
 
     fireEvent.click(button("Start"));

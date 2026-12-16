@@ -993,3 +993,146 @@ describe("when an answer gets lost, or two things go wrong at once", () => {
     await waitFor(() => expect(shown()).toEqual(["1 Dog/Perra"]));
   });
 });
+
+describe("undoing a deletion", () => {
+  const undo = async () => fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+  const isGone = () => waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).toBeNull());
+
+  it("brings a pair back as it was, in its place, also what the page doesn't know about", async () => {
+    db.reset([{ ...CAT, category: "pets", tag_ids: ["t1"] }, DOG], [tag("t1", "Verbs")]);
+    await openEditor();
+    const before = { ...db.rows("word-pairs")[0] };
+    deletePair("Cat");
+    await screen.findByText("Deleted “Cat – Gato”");
+    expect(saved()).toEqual(["Dog/Perro"]);
+    await undo();
+    await waitFor(() => expect(shown()).toEqual(["2 Dog/Perro", "1 Cat/Gato"]));
+    expect(db.rows("word-pairs").find((row) => row.id === CAT.id)).toEqual(before);
+    await isGone();
+  });
+
+  it("brings several selected pairs back", async () => {
+    await openEditor();
+    fireEvent.click(button("Select multiple"));
+    fireEvent.click(button("Select Dog, Perro"));
+    fireEvent.click(button("Select Cat, Gato"));
+    fireEvent.click(button("Delete 2 selected"));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+    await screen.findByText("Deleted 2 pairs");
+    expect(saved()).toEqual([]);
+    await undo();
+    await waitFor(() => expect(shown()).toEqual(["2 Dog/Perro", "1 Cat/Gato"]));
+    expect(saved().sort()).toEqual(["Cat/Gato", "Dog/Perro"]);
+  });
+
+  it("brings a tag back on exactly the pairs that had it, with what was changed meanwhile", async () => {
+    db.reset([pair(1, "Cat", "Gato", ["t1", "t2"]), pair(2, "Dog", "Perro", ["t2"]), pair(3, "Sun", "Sol", ["t1"])], [tag("t2", "Pets", 2), tag("t1", "Verbs")]);
+    await openEditor();
+    openTags();
+    press(tagRow("Verbs"), "Delete");
+    press(tagRow("Verbs"), "Confirm delete");
+    await screen.findByText("Deleted the tag “Verbs”");
+    await waitFor(() => expect(db.rows("word-pairs").map((row) => row.tag_ids)).toEqual([["t2"], ["t2"], []]));
+    openWords();
+    fireEvent.click(within(rowOf("Cat")).getByRole("button", { name: /^Tags/ }));
+    fireEvent.click(within(rowOf("Cat")).getByRole("checkbox", { name: "Pets" })); // off
+    await waitFor(() => expect(db.rows("word-pairs")[0].tag_ids).toEqual([]));
+    await undo();
+    await waitFor(() => expect(db.rows("word-pairs").map((row) => row.tag_ids)).toEqual([["t1"], ["t2"], ["t1"]]));
+    expect(db.rows("tags").find((row) => row.name === "Verbs")).toEqual(tag("t1", "Verbs"));
+    openTags();
+    expect(shownTags()).toEqual(["2 Pets", "1 Verbs"]);
+  });
+
+  it("a pair brought back before its deleted tag gets the tag again with it", async () => {
+    db.reset([pair(1, "Cat", "Gato", ["t1"]), DOG], [tag("t1", "Verbs")]);
+    await openEditor();
+    deletePair("Cat");
+    await screen.findByText("Deleted “Cat – Gato”");
+    openTags();
+    press(tagRow("Verbs"), "Delete");
+    press(tagRow("Verbs"), "Confirm delete");
+    await screen.findByText("Deleted the tag “Verbs”");
+    const undoOf = (text: string) => within(screen.getByText(text).closest("[data-toast]") as HTMLElement).getByRole("button", { name: "Undo" });
+    fireEvent.click(undoOf("Deleted “Cat – Gato”"));
+    await waitFor(() => expect(db.rows("word-pairs").find((row) => row.word1 === "Cat")?.tag_ids).toEqual([]));
+    fireEvent.click(undoOf("Deleted the tag “Verbs”"));
+    await waitFor(() => expect(db.rows("word-pairs").find((row) => row.word1 === "Cat")?.tag_ids).toEqual(["t1"]));
+  });
+
+  it("says so when it fails, and can be tried again", async () => {
+    await openEditor();
+    deletePair("Dog");
+    await screen.findByText("Deleted “Dog – Perro”");
+    db.loseReply("word-pairs", "insert"); // it arrived, but the page can't know
+    await undo();
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(shown()).toEqual(["2 Dog/Perro", "1 Cat/Gato"]));
+    expect(saved().filter((words) => words === "Dog/Perro")).toHaveLength(1);
+  });
+
+  it("with the keyboard also works while the delete is still on its way, and doesn't linger when that fails", async () => {
+    await openEditor();
+    const undoKey = () => fireEvent.keyDown(document.body, { key: "z", code: "KeyZ", ctrlKey: true });
+    const release = db.hold("word-pairs", "delete");
+    deletePair("Dog");
+    undoKey();
+    await act(async () => release());
+    await waitFor(() => expect(shown()).toEqual(["2 Dog/Perro", "1 Cat/Gato"]));
+    expect(saved().sort()).toEqual(["Cat/Gato", "Dog/Perro"]);
+
+    const releaseAgain = db.hold("word-pairs", "delete");
+    db.failNext("word-pairs", "delete");
+    deletePair("Dog");
+    undoKey();
+    await act(async () => releaseAgain());
+    await screen.findByText("Failed to delete pair. Please try again.");
+    deletePair("Cat"); // a later one isn't undone by itself
+    await screen.findByText("Deleted “Cat – Gato”");
+    await pause(50);
+    expect(saved()).toEqual(["Dog/Perro"]);
+  });
+
+  it("isn't offered when the delete itself failed", async () => {
+    await openEditor();
+    db.failNext("word-pairs", "delete");
+    deletePair("Dog");
+    await screen.findByText("Failed to delete pair. Please try again.");
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+});
+
+describe("how often a tag is used", () => {
+  it("is on its card, also for pairs that aren't loaded, and up to date", async () => {
+    const more = Array.from({ length: 40 }, (_, i) => pair(i + 3, `w${i}`, `v${i}`, ["t1"]));
+    db.reset([pair(1, "Cat", "Gato", ["t1", "t2"]), DOG, ...more], [tag("t3", "Unused", 3), tag("t2", "Pets", 2), tag("t1", "Verbs")]);
+    await openEditor();
+    openTags();
+    await waitFor(() => expect(tagRow("Verbs").textContent).toContain("Used by 41 pairs"));
+    expect(tagRow("Pets").textContent).toContain("Used by 1 pair");
+    expect(tagRow("Unused").textContent).toContain("Not used by any pairs");
+
+    openWords();
+    fireEvent.click(within(rowOf("w39")).getByRole("button", { name: /^Tags/ }));
+    fireEvent.click(within(rowOf("w39")).getByRole("checkbox", { name: "Pets" }));
+    openTags();
+    await waitFor(() => expect(tagRow("Pets").textContent).toContain("Used by 2 pairs"));
+  });
+
+  it("is zero for a new tag", async () => {
+    await openEditor();
+    openTags();
+    addTag("Nouns");
+    await waitFor(() => expect(tagRow("Nouns").textContent).toContain("Not used by any pairs"));
+  });
+});
+
+it("shows 'No tags' only once the last tag has left", async () => {
+  db.reset([pair(1, "Cat", "Gato", ["t1"])], [tag("t1", "Verbs")]);
+  await openEditor();
+  expect(within(rowOf("Cat")).queryByText("No tags")).toBeNull();
+  fireEvent.click(within(rowOf("Cat")).getByRole("button", { name: /^Tags/ }));
+  fireEvent.click(within(rowOf("Cat")).getByRole("checkbox", { name: "Verbs" }));
+  expect(within(rowOf("Cat")).queryByText("No tags")).toBeNull();
+  await waitFor(() => expect(within(rowOf("Cat")).getByText("No tags")).toBeTruthy());
+});

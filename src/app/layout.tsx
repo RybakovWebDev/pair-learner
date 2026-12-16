@@ -12,7 +12,7 @@ import { RefsProvider } from "@/contexts/RefsContext";
 import Header from "@/components/Header";
 import MotionPreferences from "@/components/MotionPreferences";
 
-import { THEME_CSS, toTheme } from "@/constants";
+import { BAR_COLORS, THEME_CSS, toTheme } from "@/constants";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { UserProvider } from "@/contexts/UserContext";
 
@@ -21,6 +21,7 @@ const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
   display: "swap",
+  preload: false, // Apple's devices use their own font instead
 });
 
 export const metadata = {
@@ -50,18 +51,28 @@ export const metadata = {
   },
 };
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  maximumScale: 5,
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#e0f3f5" },
-    { media: "(prefers-color-scheme: dark)", color: "#072427" },
-  ],
-};
+const readTheme = async () => toTheme((await cookies()).get("color-theme")?.value);
+
+/** The browser's own bar gets the page's colour: that of the chosen theme, which needn't be the device's. */
+export async function generateViewport(): Promise<Viewport> {
+  const theme = await readTheme();
+  return {
+    width: "device-width",
+    initialScale: 1,
+    maximumScale: 5,
+    viewportFit: "cover",
+    themeColor:
+      theme === "auto"
+        ? [
+            { media: "(prefers-color-scheme: light)", color: BAR_COLORS.light },
+            { media: "(prefers-color-scheme: dark)", color: BAR_COLORS.dark },
+          ]
+        : BAR_COLORS[theme],
+  };
+}
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const theme = toTheme((await cookies()).get("color-theme")?.value);
+  const theme = await readTheme();
 
   const supabase = await createClient();
   const {
@@ -69,11 +80,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   } = await supabase.auth.getUser();
 
   return (
-    <html lang='en' data-color-theme={theme}>
+    <html lang='en' className={inter.variable} data-color-theme={theme}>
       <head>
         <style dangerouslySetInnerHTML={{ __html: THEME_CSS }} />
       </head>
-      <body className={inter.className}>
+      <body>
         <UserProvider initialUser={user}>
           <RefsProvider>
             <ThemeProvider initialTheme={theme}>

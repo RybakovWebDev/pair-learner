@@ -1,8 +1,8 @@
 "use client";
-import { createContext, ReactNode, useContext, useState, useSyncExternalStore } from "react";
+import { createContext, ReactNode, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import Cookies from "js-cookie";
 
-import type { Theme } from "@/constants";
+import { BAR_COLORS, type Theme } from "@/constants";
 
 interface ThemeContextType {
   /** What was chosen; "auto" follows the device. */
@@ -31,12 +31,23 @@ export function ThemeProvider({ initialTheme, children }: { initialTheme: Theme;
   );
 
   const setTheme = (next: Theme) => {
+    // Everything takes the new colours at once. Otherwise whatever fades on hover or press would lag behind the page.
+    const root = document.documentElement;
+    root.setAttribute("data-theme-changes", "");
+    requestAnimationFrame(() => requestAnimationFrame(() => root.removeAttribute("data-theme-changes")));
     setThemeState(next);
     Cookies.set("color-theme", next, { expires: 1000 }); // the server reads it on the next load
-    document.documentElement.setAttribute("data-color-theme", next);
+    root.setAttribute("data-color-theme", next);
   };
 
   const shown = theme === "auto" ? (deviceIsLight ? "light" : "dark") : theme;
+
+  // The browser's own bar follows along.
+  useEffect(() => {
+    document
+      .querySelectorAll('meta[name="theme-color"]')
+      .forEach((meta) => meta.setAttribute("content", BAR_COLORS[shown]));
+  }, [shown]);
 
   return <ThemeContext.Provider value={{ theme, shown, setTheme }}>{children}</ThemeContext.Provider>;
 }

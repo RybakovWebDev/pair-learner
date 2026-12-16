@@ -1,16 +1,11 @@
-import dynamic from "next/dynamic";
-
 import styles from "./page.module.css";
 
 import EditWords from "@/components/EditWords";
 
-const Footer = dynamic(() => import("@/components/Footer"));
-
-export default function Home() {
+export default function EditPage() {
   return (
     <main className={styles.main}>
       <EditWords />
-      <Footer />
     </main>
   );
 }

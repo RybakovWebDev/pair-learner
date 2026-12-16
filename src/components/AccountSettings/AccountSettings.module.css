@@ -1,8 +1,7 @@
 .wrapper {
-  margin: 2rem 0 3rem 0;
-  padding: 0 1rem;
+  padding: 1.5rem 1rem 2rem 1rem;
   width: 100%;
-  max-width: 35rem;
+  max-width: 39.5rem;
   display: flex;
   flex-direction: column;
   gap: 2rem;
@@ -12,6 +11,7 @@
   margin: 0 0 -0.5rem 0;
   font-size: 30px;
   font-weight: 800;
+  line-height: 1.2;
 }
 
 .form {
@@ -27,18 +27,18 @@
 
 .input {
   padding: 0 1rem;
-  height: 3.25rem;
+  height: 3rem;
   width: 100%;
   font-size: 16px;
   color: var(--color-text);
   background-color: var(--color-background);
   border: 1px solid var(--color-background-secondary);
-  border-radius: 16px;
+  border-radius: 20px;
 }
 
 .input:focus-visible {
-  outline: 2px solid var(--color-text);
-  outline-offset: 1px;
+  outline: 2px solid var(--color-control);
+  outline-offset: -1px;
 }
 
 .input[data-locked] {
@@ -67,7 +67,6 @@
   border: none;
   border-radius: 16px;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
 }
 
 .passwordVisibility:focus-visible {
@@ -91,14 +90,6 @@
   color: var(--color-text-danger);
 }
 
-/* While loading, take up a full screen (below the fixed 3.5rem header) so the footer starts below the fold instead of
-   showing mid-screen and jumping down when the content arrives. */
 .loadingScreen {
-  min-height: calc(100dvh - 3.5rem);
-}
-
-@media (max-width: 1000px) {
-  .loadingScreen {
-    min-height: 100dvh;
-  }
+  min-height: calc(100dvh - var(--header-height));
 }

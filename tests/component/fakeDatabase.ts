@@ -76,8 +76,9 @@ export function createFakeDatabase() {
         return { data: null, count: null, error: null };
       }
       if (operation === "delete") {
+        const gone = tables[table].filter(matches);
         tables[table] = tables[table].filter((row) => !matches(row));
-        return { data: null, count: null, error: null };
+        return { data: gone, count: null, error: null };
       }
 
       const found = tables[table].filter(matches);
@@ -109,6 +110,8 @@ export function createFakeDatabase() {
         if (column === "id" && String(value).startsWith("temp-")) hasInvalidId = true;
         return filter((row) => row[column] === value);
       },
+      neq: (column: string, value: unknown) =>
+        filter((row) => (value === "{}" ? row[column].length > 0 : row[column] !== value)),
       in: (column: string, list: string[]) => {
         if (column === "id") ids = list;
         return filter((row) => list.includes(row[column]));

@@ -16,6 +16,7 @@
   --z-header: 200;
   --z-modal-backdrop: 900;
   --z-modal: 1000;
+  --header-height: 3.5rem;
 }
 
 html,
@@ -25,7 +26,16 @@ body {
   overflow-x: clip;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
+  /* Apple's own font where there is one, as in the app; Inter, which looks much like it, everywhere else. */
+  font-family: -apple-system, BlinkMacSystemFont, var(--font-inter), sans-serif;
+  /* The page goes under a phone's notch; what's on it doesn't. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   line-height: 1.5;
@@ -38,6 +48,36 @@ body {
 
 body ::selection {
   background-color: var(--color-background-highlight);
+}
+
+/* While the theme changes (ThemeContext): movement goes on, colours don't fade. */
+html[data-theme-changes] *,
+html[data-theme-changes] *::before,
+html[data-theme-changes] *::after {
+  transition-property: transform !important;
+}
+
+button,
+[role="button"],
+input[type="checkbox"],
+input[type="radio"] {
+  touch-action: manipulation;
+}
+
+button {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+main {
+  width: 100%;
+}
+
+/* Room for the tab bar at the bottom of a phone, so what's last on a page can be scrolled clear of it. */
+@media (max-width: 679.98px) {
+  body:has([data-tab-bar]) main:not(:has([data-round])) {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
 }
 
 a {

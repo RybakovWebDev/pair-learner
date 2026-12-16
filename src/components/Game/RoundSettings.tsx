@@ -1,4 +1,6 @@
 "use client";
+import type { CSSProperties } from "react";
+
 import styles from "./Game.module.css";
 
 import { SectionCard, SectionRow } from "../Section";
@@ -62,6 +64,8 @@ function RoundSettings({
             value={rowCount}
             onChange={onRowCountChange}
             disabled={isShort}
+            look='cells'
+            onCard
           />
         </div>
       </SectionRow>
@@ -83,6 +87,7 @@ function RoundSettings({
               max={INFINITE_ROUND}
               step='30'
               value={roundLength}
+              style={{ "--at": (roundLength - 30) / (INFINITE_ROUND - 30) } as CSSProperties}
               aria-valuetext={roundLength === INFINITE_ROUND ? "Infinite" : `${roundLength} seconds`}
               onChange={(e) => dispatch({ type: "roundLength", seconds: Number(e.target.value) })}
               disabled={isShort}

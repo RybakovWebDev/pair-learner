@@ -8,6 +8,7 @@ import {
   matchWords,
   openLeftWords,
   partnerOf,
+  standStill,
   turnOn,
   waitForBoardToSettle,
   wordCells,
@@ -45,12 +46,11 @@ test("plays a full round: wrong match, five correct matches, then a new round", 
 });
 
 test("a round has the screen to itself; stopping brings the page back", async ({ page }) => {
-  const header = page.getByRole("button", { name: "Open menu" });
+  const header = page.getByRole("navigation", { name: "Pages" });
   await expect(header).toBeVisible();
   await page.getByRole("button", { name: "Start" }).click();
   await expect(page.getByText("Matches:")).toBeVisible();
   await expect(header).toBeHidden();
-  await expect(page.getByText("Privacy policy")).toBeHidden();
   await page.getByRole("button", { name: "Stop" }).click();
   await expect(page.getByText("Matches:")).toBeHidden();
   await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
@@ -67,6 +67,7 @@ test("8 rows and Stop fit on a phone without scrolling; on a very low screen the
   expect(await overflow()).toBeLessThanOrEqual(0);
 
   // The words don't overlap however low the window is.
+  await standStill(page);
   await page.setViewportSize({ width: 375, height: 480 });
   expect(await overflow()).toBeGreaterThan(0);
   const boxes = await wordCells(page).evaluateAll((els) => els.slice(0, 8).map((e) => e.getBoundingClientRect()).map((b) => [b.top, b.bottom]));
@@ -114,6 +115,7 @@ test("endless mode fades a lone matched pair out over 5s, then replaces it witho
   await page.getByRole("button", { name: "Start" }).click();
   const columnHeights = () =>
     page.locator("section li").evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
+  await standStill(page);
   const heights = await columnHeights();
 
   const [matched] = await openLeftWords(page);

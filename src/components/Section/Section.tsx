@@ -15,7 +15,12 @@ export function Section({ title, children }: { title?: string; children: ReactNo
 /** A filled card; lines separate its rows (`SectionRow`). */
 export const SectionCard = ({ children }: { children: ReactNode }) => <div className={styles.card}>{children}</div>;
 
-export const SectionRow = ({ children }: { children: ReactNode }) => <div className={styles.row}>{children}</div>;
+/** `dense` is for a row that holds one line, such as a switch. */
+export const SectionRow = ({ children, dense }: { children: ReactNode; dense?: boolean }) => (
+  <div className={styles.row} data-dense={dense || undefined}>
+    {children}
+  </div>
+);
 
 /** Small text under a control, saying what it does. */
 export const SectionNote = ({ children }: { children: ReactNode }) => <p className={styles.note}>{children}</p>;

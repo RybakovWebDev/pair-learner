@@ -12,6 +12,11 @@ interface SegmentSwitchProps<Value extends string | number> {
   disabled?: boolean;
   /** "tabs" when it switches between parts of a page; otherwise it's a choice (radio buttons). */
   kind?: "choice" | "tabs";
+  /** "pill": the fill is a shape of its own. "cells": lines between the options and a fill from edge to edge, for a row of
+   * numbers. "band": the same from side to side, for the top of a panel. */
+  look?: "pill" | "cells" | "band";
+  /** It stands on a card, so it has the page's colour. */
+  onCard?: boolean;
 }
 
 /** Options side by side, with the chosen one filled. The fill slides to a new choice. */
@@ -22,6 +27,8 @@ function SegmentSwitch<Value extends string | number>({
   onChange,
   disabled = false,
   kind = "choice",
+  look = "pill",
+  onCard = false,
 }: SegmentSwitchProps<Value>) {
   const name = useId();
   const position = { "--count": options.length, "--index": options.findIndex((o) => o.value === value) };
@@ -32,6 +39,8 @@ function SegmentSwitch<Value extends string | number>({
       className={styles.track}
       role={isTabs ? "tablist" : "radiogroup"}
       aria-label={label}
+      data-look={look}
+      data-on-card={onCard || undefined}
       style={position as CSSProperties}
     >
       <span className={styles.fill} aria-hidden='true' />

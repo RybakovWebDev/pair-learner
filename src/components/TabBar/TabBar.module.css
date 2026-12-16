@@ -1,0 +1,84 @@
+/* On a phone it floats over the page, clear of the home indicator. The page keeps room for it: see `main` in globals.css. */
+.bar {
+  position: fixed;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  padding: 4px;
+  height: 3.875rem;
+  width: calc(100% - 2rem);
+  max-width: 24rem;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  background-color: color-mix(in srgb, var(--color-card) 85%, transparent);
+  backdrop-filter: blur(20px) saturate(1.6);
+  border: 1px solid var(--color-divider);
+  border-radius: 100px;
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.14);
+  z-index: var(--z-header);
+}
+
+.bar a {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  border-radius: 100px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
+.bar a[aria-current] {
+  background-color: color-mix(in srgb, var(--color-text) 12%, transparent);
+}
+
+.bar a[aria-current="page"] svg {
+  fill: color-mix(in srgb, var(--color-text) 30%, transparent);
+}
+
+.bar a:active {
+  background-color: color-mix(in srgb, var(--color-text) 20%, transparent);
+}
+
+.bar a:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: -2px;
+}
+
+/* In the middle of the header, with words only. */
+@media (min-width: 680px) {
+  .bar {
+    position: static;
+    margin: 0;
+    height: 2.5rem;
+    width: auto;
+    max-width: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    background-color: var(--color-card);
+  }
+
+  .bar a {
+    padding: 0 1.125rem;
+    font-size: 15px;
+  }
+
+  .bar svg {
+    display: none;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .bar a:hover:not([aria-current]) {
+    background-color: color-mix(in srgb, var(--color-text) 6%, transparent);
+  }
+}
