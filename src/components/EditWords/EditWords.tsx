@@ -48,17 +48,24 @@ function Editor({ store, userId }: { store: WordEditorStore; userId: string }) {
   useEffect(() => {
     void store.load();
     const saveWhenHidden = () => document.visibilityState === "hidden" && store.saveComplete();
+    // The browser asks before it closes a page that's still saving, which also gives the save its time.
+    const askBeforeClosing = (e: BeforeUnloadEvent) => {
+      store.saveComplete();
+      if (store.hasUnsaved) e.preventDefault();
+    };
     document.addEventListener("visibilitychange", saveWhenHidden);
+    window.addEventListener("beforeunload", askBeforeClosing);
     return () => {
       document.removeEventListener("visibilitychange", saveWhenHidden);
+      window.removeEventListener("beforeunload", askBeforeClosing);
       store.dispose();
     };
   }, [store]);
 
   const show = useCallback(
-    (next: SectionName) => {
+    (next: SectionName, options?: { keepOpen: boolean }) => {
       (document.activeElement as HTMLElement | null)?.blur();
-      store.switchSection();
+      store.leaveSection(next === "tags" ? "words" : "tags", options);
       setSection(next);
     },
     [store],
@@ -66,7 +73,7 @@ function Editor({ store, userId }: { store: WordEditorStore; userId: string }) {
 
   // Stable, so that the cards (there can be thousands in a search) aren't drawn again with every key press.
   const createTag = useCallback(() => {
-    show("tags");
+    show("tags", { keepOpen: true }); // the pair that wants the tag may be half typed
     setFocusTag(store.addTag());
   }, [show, store]);
 

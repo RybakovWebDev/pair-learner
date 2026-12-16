@@ -17,18 +17,22 @@ function SignOut() {
   const router = useRouter();
   const [isConfirming, setIsConfirming] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [hasFailed, setHasFailed] = useState(false);
 
   const signOut = async () => {
     setIsSigningOut(true);
-    try {
-      await supabase.auth.signOut();
-      setUser(null);
-      router.push("/");
-    } catch (error) {
-      console.error("Error logging out:", error);
+    setHasFailed(false);
+    // Without a connection this fails and the session stays, so the page must not look signed out.
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      console.error("Error signing out:", error);
+      setHasFailed(true);
       setIsSigningOut(false);
       setIsConfirming(false);
+      return;
     }
+    setUser(null);
+    router.push("/");
   };
 
   return (
@@ -50,6 +54,13 @@ function SignOut() {
           Sign out
         </ActionButton>
       )}
+      <div aria-live='polite' className={styles.message}>
+        {hasFailed && (
+          <p className={styles.errorMessage}>
+            You couldn&apos;t be signed out. Please check your connection and try again.
+          </p>
+        )}
+      </div>
     </SectionRow>
   );
 }

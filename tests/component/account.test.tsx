@@ -125,6 +125,18 @@ describe("signing out", () => {
   });
 });
 
+describe("signing out without a connection", () => {
+  it("says so instead of only looking signed out", async () => {
+    auth.signOut.mockResolvedValue({ error: { message: "Failed to fetch" } });
+    await open();
+    click("Sign out");
+    click("Yes, sign out");
+    await screen.findByText("You couldn't be signed out. Please check your connection and try again.");
+    expect(context.setUser).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+});
+
 describe("deleting the account", () => {
   const dialog = () => screen.findByRole("alertdialog");
 
@@ -151,8 +163,7 @@ describe("deleting the account", () => {
     cleanup();
     render(<AccountDeletedNotice />);
     expect(screen.getByText("Your account has been deleted.")).toBeTruthy();
-    click("Close");
-    cleanup();
+    cleanup(); // also without closing it
     render(<AccountDeletedNotice />);
     expect(screen.queryByText("Your account has been deleted.")).toBeNull();
   });

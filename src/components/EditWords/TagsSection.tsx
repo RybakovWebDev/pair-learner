@@ -11,6 +11,7 @@ import LoadFailed from "./LoadFailed";
 import SearchField from "./SearchField";
 import Skeleton from "./Skeleton";
 
+import { useAfterPress } from "@/hooks/useAfterPress";
 import type { EditorState, EditorTag, WordEditorStore } from "@/editor/wordEditorStore";
 
 /** With more tags than this, they can be searched. */
@@ -93,6 +94,7 @@ interface TagCardProps {
 }
 
 function TagCard({ store, tag, number, error, isAskingToDelete }: TagCardProps) {
+  const afterPress = useAfterPress();
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing || (e.key !== "Enter" && e.key !== "Escape")) return;
     e.preventDefault();
@@ -123,7 +125,7 @@ function TagCard({ store, tag, number, error, isAskingToDelete }: TagCardProps) 
           enterKeyHint='done'
           value={tag.name}
           onFocus={store.enterTag}
-          onBlur={() => store.leaveTag(tag.key)}
+          onBlur={() => afterPress(() => store.leaveTag(tag.key))}
           onChange={(e) => store.typeTag(tag.key, e.target.value)}
           onKeyDown={handleKeyDown}
         />

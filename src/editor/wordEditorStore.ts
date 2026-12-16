@@ -140,7 +140,14 @@ export class WordEditorStore {
   private cursor: PageCursor | null = null;
   /** Goes up when the list starts again, so that a page asked for before isn't added to the new one. */
   private listVersion = 0;
+  /** After a large import the list starts again from its first page, as soon as nothing is in the way. */
   private reloadPending = false;
+  private isReloading = false;
+  /** Goes up with everything that changes what the first page is, so that an answer from before isn't shown. */
+  private changes = 0;
+  /** Tag clean-ups that are running, and the pairs whose tags were ticked meanwhile: those are written once more after. */
+  private cleanups = 0;
+  private retag = new Set<string>();
   private isLoading = false;
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private searchVersion = 0;
@@ -185,18 +192,25 @@ export class WordEditorStore {
     this.set({ status: "ready", tags: tags.data!.map(loadedTag) });
   };
 
+  /** Whether a card has something that isn't in the database. */
+  private isUnsaved(pair: EditorPair) {
+    return !sameWords(pair, pair.committed) || !sameWords(pair.committed, pair.saved);
+  }
+
+  /** Shows the first page. Cards with unsaved words stay, above it if they aren't on it. */
   private showFirstPage(rows: Pair[], totalCount: number) {
     this.listVersion++;
-    const pairs = rows.map(loadedPair);
-    const browse = pairs.map((pair) => pair.key);
+    const open = this.state.browse.map((key) => this.state.pairsByKey[key]).filter((pair) => this.isUnsaved(pair));
+    const { pairsByKey, keys } = this.add(rows, Object.fromEntries(open.map((pair) => [pair.key, pair])));
+    const browse = [...open.map((pair) => pair.key).filter((key) => !keys.includes(key)), ...keys];
     this.setCursor(rows);
     this.set({
-      pairsByKey: Object.fromEntries(pairs.map((pair) => [pair.key, pair])),
+      pairsByKey,
       browse,
-      totalCount,
+      totalCount: totalCount + open.filter((pair) => pair.id === null).length,
       hasMore: rows.length === PAGE_SIZE,
       isLoadingMore: false,
-      errors: {},
+      errors: Object.fromEntries(Object.entries(this.state.errors).filter(([key]) => open.some((pair) => pair.key === key))),
       selected: this.state.selected.filter((key) => browse.includes(key)),
     });
   }
@@ -223,7 +237,7 @@ export class WordEditorStore {
     this.setCursor(data);
     this.set({
       pairsByKey: keys.pairsByKey,
-      browse: [...browse, ...keys.keys.filter((key) => !browse.includes(key))],
+      browse: [...browse, ...keys.keys.filter((key) => !browse.includes(key) && !this.deleting.has(key))],
       hasMore: data.length === PAGE_SIZE,
       isLoadingMore: false,
     });
@@ -236,9 +250,7 @@ export class WordEditorStore {
     const keys = rows.map((row) => {
       const key = keyOfId.get(row.id) ?? row.id;
       const pair = pairsByKey[key];
-      const isBusy =
-        pair &&
-        (this.saving.has(key) || !sameWords(pair, pair.committed) || !sameWords(pair.committed, pair.saved));
+      const isBusy = pair && (this.saving.has(key) || this.deleting.has(key) || this.isUnsaved(pair));
       if (!isBusy) pairsByKey[key] = { ...loadedPair(row), key };
       return key;
     });
@@ -257,7 +269,8 @@ export class WordEditorStore {
     this.set({ errors: error ? { ...errors, [key]: error } : errors });
   }
 
-  /** Takes cards off the page. Returns how to bring (some of) them back where they were. */
+  /** Takes cards off the page. Returns how to bring (some of) them back where they were. The pairs themselves stay in
+   * `pairsByKey` meanwhile: one that was still being added gets its id there. */
   private remove(keys: string[]) {
     const { browse, results, pairsByKey, totalCount } = this.state;
     const keep = (key: string) => !keys.includes(key);
@@ -271,7 +284,10 @@ export class WordEditorStore {
     return (back: string[]) => {
       const now = this.state;
       this.set({
-        pairsByKey: { ...now.pairsByKey, ...Object.fromEntries(back.map((key) => [key, pairsByKey[key]])) },
+        pairsByKey: {
+          ...now.pairsByKey,
+          ...Object.fromEntries(back.map((key) => [key, now.pairsByKey[key] ?? pairsByKey[key]])),
+        },
         browse: putBack(now.browse, browse, back),
         results: now.results && results ? putBack(now.results, results, back) : now.results,
         totalCount: now.totalCount + back.length,
@@ -301,6 +317,7 @@ export class WordEditorStore {
   addPair = (): string => {
     const existing = this.draft();
     if (existing) return existing;
+    this.changes++;
     const key = `temp-${Date.now()}-${this.nextKey++}`;
     const pair: EditorPair = { key, id: null, word1: "", word2: "", tag_ids: [], committed: null, saved: null };
     this.set({
@@ -328,7 +345,7 @@ export class WordEditorStore {
   leavePair = (key: string) => {
     if (this.focused === key) this.focused = null;
     this.commitPair(key);
-    this.reloadIfPending();
+    void this.reloadIfPending();
   };
 
   private commitPair(key: string): boolean {
@@ -376,6 +393,7 @@ export class WordEditorStore {
     if (!pair) return;
     const tag_ids = pair.tag_ids.includes(tagId) ? pair.tag_ids.filter((id) => id !== tagId) : [...pair.tag_ids, tagId];
     this.changePair(key, { tag_ids });
+    if (this.cleanups > 0) this.retag.add(key);
     if (this.state.errors[key]?.general) this.setError(key, { ...this.state.errors[key], general: undefined });
     this.savePair(key);
   };
@@ -385,11 +403,13 @@ export class WordEditorStore {
    * last look, so a change can't fall between the two. */
   private saveOnce(key: string, loop: (end: () => void) => Promise<void>) {
     if (this.saving.has(key)) return;
+    this.changes++;
     let resolveEnd = () => {};
     this.saving.set(key, new Promise((resolve) => (resolveEnd = resolve)));
     void loop(() => {
       this.saving.delete(key);
       resolveEnd();
+      void this.reloadIfPending();
     });
   }
 
@@ -410,7 +430,8 @@ export class WordEditorStore {
           if (!error) this.changePair(key, { id: response.data![0].id, saved: { ...committed, tag_ids } });
         } else {
           const words = sameWords(committed, saved) ? {} : committed;
-          const tags = sameIds(tag_ids, saved!.tag_ids) ? {} : { tag_ids };
+          const isRetag = this.cleanups === 0 && this.retag.delete(key);
+          const tags = sameIds(tag_ids, saved!.tag_ids) && !isRetag ? {} : { tag_ids };
           const changes = { ...words, ...tags };
           if (Object.keys(changes).length === 0) return;
           ({ error } = await updatePair(id, changes));
@@ -420,7 +441,7 @@ export class WordEditorStore {
             console.error("Error updating tags:", error);
             this.changePair(key, { tag_ids: saved!.tag_ids });
             this.setError(key, { general: "Failed to update tags. Please try again." });
-            return;
+            continue; // words that were changed meanwhile are still to be saved
           }
         }
 
@@ -455,6 +476,7 @@ export class WordEditorStore {
   deletePair = async (key: string) => {
     if (this.deleting.has(key) || !this.state.pairsByKey[key]) return;
     this.deleting.add(key);
+    this.changes++;
     this.set({ confirmingPair: null });
     const bringBack = this.remove([key]);
     await this.saving.get(key);
@@ -465,9 +487,8 @@ export class WordEditorStore {
       console.error("Error deleting pair:", error);
       bringBack([key]);
       this.setError(key, { general: "Failed to delete pair. Please try again." });
-      return;
-    }
-    this.set({ pairsByKey: without(this.state.pairsByKey, key) });
+    } else this.set({ pairsByKey: without(this.state.pairsByKey, key) });
+    void this.reloadIfPending();
   };
 
   // ---- Selecting several pairs ----
@@ -488,6 +509,7 @@ export class WordEditorStore {
     const keys = this.state.selected;
     if (keys.length === 0) return;
     keys.forEach((key) => this.deleting.add(key));
+    this.changes++;
     const bringBack = this.remove(keys);
     this.set({ isSelecting: false, selected: [] });
     await Promise.all(keys.map((key) => this.saving.get(key)));
@@ -495,6 +517,7 @@ export class WordEditorStore {
     const keyOfId = new Map(keys.flatMap((key) => (pairsByKey[key]?.id ? [[pairsByKey[key].id!, key] as const] : [])));
     const { error, deletedIds } = await deletePairs([...keyOfId.keys()]);
     keys.forEach((key) => this.deleting.delete(key));
+    void this.reloadIfPending();
     if (!error) return;
     console.error("Error deleting pairs:", error);
     const back = [...keyOfId].filter(([id]) => !deletedIds.includes(id)).map(([, key]) => key);
@@ -511,7 +534,7 @@ export class WordEditorStore {
     const version = ++this.searchVersion;
     if (!query.trim()) {
       this.set({ query, results: null, isSearching: false, searchFailed: false });
-      this.reloadIfPending();
+      void this.reloadIfPending();
       return;
     }
     this.set({ query, isSearching: true });
@@ -547,7 +570,8 @@ export class WordEditorStore {
   addImported = (rows: Pair[]) => {
     if (rows.length > PAGE_SIZE) {
       this.reloadPending = true;
-      this.reloadIfPending();
+      this.changes++;
+      void this.reloadIfPending();
       return;
     }
     const { pairsByKey, keys } = this.add(rows, this.state.pairsByKey);
@@ -558,24 +582,29 @@ export class WordEditorStore {
     });
   };
 
-  /** Waits while the cursor is in a card or there's a search: the card may not be on the first page. */
+  /** Waits while the cursor is in a card, there's a search, or something is being saved: each of those calls this again
+   * when it ends. What changes while the page is on its way makes its answer out of date, and it's asked for again. */
   private async reloadIfPending() {
-    if (!this.reloadPending || this.focused || this.state.query) return;
-    this.reloadPending = false;
-    this.finishPairs();
-    await Promise.all(this.saving.values());
-    const [count, page] = await Promise.all([
-      countPairs(this.userId),
-      fetchPairsPage(this.userId, 0, PAGE_SIZE - 1),
-    ]);
-    if (count.error || page.error) {
-      console.error("Error showing the imported pairs:", count.error ?? page.error);
-      this.set({ status: "failed" });
-      return;
+    const isBlocked = () => this.focused !== null || this.state.query !== "" || this.saving.size > 0 || this.deleting.size > 0;
+    if (this.isReloading) return;
+    while (this.reloadPending && !isBlocked()) {
+      this.isReloading = true;
+      const { changes } = this;
+      const [count, page] = await Promise.all([
+        countPairs(this.userId),
+        fetchPairsPage(this.userId, 0, PAGE_SIZE - 1),
+      ]);
+      this.isReloading = false;
+      if (count.error || page.error) {
+        console.error("Error showing the imported pairs:", count.error ?? page.error);
+        this.reloadPending = false;
+        this.set({ status: "failed" });
+        return;
+      }
+      if (changes !== this.changes || isBlocked()) continue;
+      this.reloadPending = false;
+      this.showFirstPage(page.data, count.count ?? 0);
     }
-    // A card was entered meanwhile: wait until it's left.
-    if (this.focused) this.reloadPending = true;
-    else this.showFirstPage(page.data, count.count ?? 0);
   }
 
   // ---- Tags ----
@@ -724,9 +753,12 @@ export class WordEditorStore {
         ]),
       ),
     });
-    removeTagFromAllPairs(this.userId, id).catch((cleanupError) =>
+    this.cleanups++;
+    await removeTagFromAllPairs(this.userId, id).catch((cleanupError) =>
       console.error("Error updating pairs after tag deletion:", cleanupError),
     );
+    // It wrote the tags as they were when it started.
+    if (--this.cleanups === 0) this.retag.forEach((pairKey) => this.savePair(pairKey));
   };
 
   // ---- Finishing what's open ----
@@ -748,22 +780,31 @@ export class WordEditorStore {
     }
   }
 
-  /** Switching between Words and Tags, so no empty card is left behind. */
-  switchSection = () => {
-    this.finishPairs();
-    this.finishTags();
+  /** Leaving the Words or the Tags section: its open cards are finished, so no empty one is left behind. `keepOpen` leaves
+   * unfinished ones as they are. */
+  leaveSection = (section: "words" | "tags", { keepOpen = false } = {}) => {
+    if (keepOpen) this.saveComplete();
+    else if (section === "words") this.finishPairs();
+    else this.finishTags();
     this.set({ confirmingPair: null, confirmingTag: null, isSelecting: false, selected: [] });
   };
 
   /** The page is being left or hidden: what's complete is saved, the rest stays as it is. */
   saveComplete = () => {
     for (const pair of Object.values(this.state.pairsByKey)) {
-      if (pair.word1.trim() && pair.word2.trim() && !sameWords(pair, pair.committed)) this.commitPair(pair.key);
+      const isOpen = !sameWords(pair, pair.committed) || this.state.errors[pair.key]?.canRetry;
+      if (isOpen && !this.deleting.has(pair.key) && pair.word1.trim() && pair.word2.trim()) this.commitPair(pair.key);
     }
     for (const tag of this.state.tags) {
-      if (tag.name.trim() && tag.name !== tag.committed) this.commitTag(tag.key);
+      const isOpen = tag.name !== tag.committed || this.state.tagErrors[tag.key]?.canRetry;
+      if (isOpen && tag.name.trim()) this.commitTag(tag.key);
     }
   };
+
+  /** Whether closing the page now would lose something. */
+  get hasUnsaved() {
+    return this.saving.size > 0 || this.deleting.size > 0 || this.cleanups > 0;
+  }
 
   dispose = () => {
     clearTimeout(this.searchTimer);

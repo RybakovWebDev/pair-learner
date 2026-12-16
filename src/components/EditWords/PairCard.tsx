@@ -8,6 +8,7 @@ import styles from "./EditWords.module.css";
 import TickMenu from "../TickMenu";
 import DeleteControl from "./DeleteControl";
 
+import { useAfterPress } from "@/hooks/useAfterPress";
 import type { EditorPair, EditorTag, PairErrors, WordEditorStore } from "@/editor/wordEditorStore";
 
 interface PairCardProps {
@@ -37,13 +38,14 @@ function PairCard({
   onCreateTag,
 }: PairCardProps) {
   const { key } = pair;
+  const afterPress = useAfterPress();
   const wordsRef = useRef<HTMLDivElement>(null);
   const [isChoosingTags, setIsChoosingTags] = useState(false);
   const savedTags = tags.filter((tag) => tag.id !== null);
   const chosen = savedTags.filter((tag) => pair.tag_ids.includes(tag.id!));
 
   const handleBlur = (e: FocusEvent) => {
-    if (!wordsRef.current?.contains(e.relatedTarget)) store.leavePair(key);
+    if (!wordsRef.current?.contains(e.relatedTarget)) afterPress(() => store.leavePair(key));
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>, isFirst: boolean) => {

@@ -39,7 +39,7 @@ export function createFakeDatabase() {
       if (operation === "insert") {
         const rows = (Array.isArray(values) ? values : [values]).map((value) => ({
           id: `db-${nextId++}`,
-          created_at: new Date(Date.UTC(2026, 0, 1) + nextId * 1000).toISOString(),
+          created_at: new Date(Date.now() + nextId).toISOString(),
           ...value,
         })) as Row[];
         if (rows.some((row) => [row.word1, row.word2].some((word) => word?.length > 35))) {

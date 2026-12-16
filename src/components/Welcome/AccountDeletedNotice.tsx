@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { X } from "react-feather";
 
 import styles from "./Welcome.module.css";
@@ -24,22 +24,25 @@ function wasAnnounced() {
 }
 
 function AccountDeletedNotice() {
-  const hydrated = useHydrated();
-  const [closed, setClosed] = useState(false);
+  return useHydrated() ? <Notice /> : null;
+}
 
-  if (!hydrated || closed || !wasAnnounced()) return null;
+function Notice() {
+  const [isShown, setIsShown] = useState(wasAnnounced);
+
+  // Said once: it mustn't come back for the next account in this tab.
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem(KEY);
+    } catch {}
+  }, []);
+
+  if (!isShown) return null;
 
   return (
     <div className={styles.notice} role='status'>
       <p>Your account has been deleted.</p>
-      <button
-        type='button'
-        aria-label='Close'
-        onClick={() => {
-          sessionStorage.removeItem(KEY);
-          setClosed(true);
-        }}
-      >
+      <button type='button' aria-label='Close' onClick={() => setIsShown(false)}>
         <X size={20} />
       </button>
     </div>
