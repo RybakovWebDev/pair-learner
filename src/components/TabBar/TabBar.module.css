@@ -37,12 +37,63 @@
   touch-action: manipulation;
 }
 
-.bar a[aria-current] {
+.bar a[data-here] {
   background-color: color-mix(in srgb, var(--color-text) 12%, transparent);
 }
 
-.bar a[aria-current="page"] svg {
+.bar a[data-here] svg {
   fill: color-mix(in srgb, var(--color-text) 30%, transparent);
+}
+
+/* When a page takes longer than a moment, its symbol turns into a spinner, and back once it's there. */
+.icon {
+  position: relative;
+}
+
+.icon svg,
+.spinner {
+  transition:
+    opacity 180ms ease-out,
+    transform 180ms ease-out;
+}
+
+.spinner {
+  position: absolute;
+  inset: 1px;
+  opacity: 0;
+}
+
+.spinner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid color-mix(in srgb, var(--color-text) 25%, transparent);
+  border-top-color: var(--color-text);
+  border-radius: 50%;
+}
+
+.bar a[data-loading] .icon svg,
+.bar a[data-loading] .spinner {
+  transition-delay: 200ms;
+}
+
+.bar a[data-loading] .icon svg {
+  opacity: 0;
+  transform: scale(0.6);
+}
+
+.bar a[data-loading] .spinner {
+  opacity: 1;
+}
+
+.bar a[data-loading] .spinner::before {
+  animation: turn 700ms linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .bar a:active {
@@ -80,13 +131,24 @@
     inset: -7px 0;
   }
 
-  .bar svg {
+  .icon {
     display: none;
+  }
+
+  /* Without a symbol, the word breathes. */
+  .bar a[data-loading] .title {
+    animation: breathe 600ms ease-in-out 200ms infinite alternate;
+  }
+
+  @keyframes breathe {
+    to {
+      opacity: 0.4;
+    }
   }
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .bar a:hover:not([aria-current]) {
+  .bar a:hover:not([data-here]) {
     background-color: color-mix(in srgb, var(--color-text) 6%, transparent);
   }
 }

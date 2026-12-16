@@ -1,5 +1,5 @@
 "use client";
-import { FocusEvent, KeyboardEvent, memo, useRef, useState, useSyncExternalStore } from "react";
+import { FocusEvent, KeyboardEvent, memo, Ref, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { Check, Tag } from "react-feather";
 
@@ -10,6 +10,7 @@ import DeleteControl from "./DeleteControl";
 import SaveError from "./SaveError";
 
 import { useAfterPress } from "@/hooks/useAfterPress";
+import { useLeaveEmpty } from "@/hooks/useLeaveEmpty";
 import type { EditorTag, PairErrors, WordEditorStore } from "@/editor/wordEditorStore";
 
 interface PairCardProps {
@@ -25,6 +26,7 @@ interface PairCardProps {
   /** Highlighted with the keyboard. */
   isCurrent: boolean;
   onCreateTag: () => void;
+  ref?: Ref<HTMLLIElement>;
 }
 
 /** One word pair: two fields, its tags, and the Delete button with the pair's number. Words are saved when the focus
@@ -40,6 +42,7 @@ function PairCard({
   isSelected,
   isCurrent,
   onCreateTag,
+  ref,
 }: PairCardProps) {
   // The card follows its own pair, so typing in it draws only this one again, and not the list.
   const [readPair] = useState(() => store.pairReader(key));
@@ -47,6 +50,7 @@ function PairCard({
   const afterPress = useAfterPress();
   const wordsRef = useRef<HTMLDivElement>(null);
   const [isChoosingTags, setIsChoosingTags] = useState(false);
+  useLeaveEmpty(key, !pair.committed && !pair.word1.trim() && !pair.word2.trim(), () => store.discardIfEmpty(key));
   const savedTags = tags.filter((tag) => tag.id !== null);
   const chosen = savedTags.filter((tag) => pair.tag_ids.includes(tag.id!));
   // "No tags" comes only once the last tag has faded out: beside it, it would push it away.
@@ -76,8 +80,7 @@ function PairCard({
 
   return (
     <m.li
-      layout='position'
-      layoutDependency={number}
+      ref={ref}
       className={styles.card}
       data-card={key}
       data-current={isCurrent || undefined}

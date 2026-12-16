@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import styles from "./AccountSettings.module.css";
 
 import { Section, SectionCard } from "../Section";
-import Spinner from "../Spinner";
 import AccountDetailsForm from "./AccountDetailsForm";
 import DeleteAccount from "./DeleteAccount";
 import DeleteAllData from "./DeleteAllData";
@@ -26,13 +25,8 @@ function AccountSettings() {
     }
   }, [user, loading, router]);
 
-  if (loading || !user) {
-    return (
-      <div className={styles.loadingScreen}>
-        <Spinner />
-      </div>
-    );
-  }
+  // The server knows who is signed in, so this is only for someone who isn't, on their way to the home page.
+  if (!user) return <div className={styles.loadingScreen} />;
 
   return (
     <LazyMotion features={loadFeatures}>

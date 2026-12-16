@@ -321,6 +321,98 @@ describe("adding a pair", () => {
   });
 });
 
+describe("leaving a new card that's still empty", () => {
+  /** A whole press, as a mouse or a finger makes it. `to` is where it comes up, for a swipe. */
+  const tap = (target: Element, to = { clientX: 10, clientY: 10 }) => {
+    fireEvent.pointerDown(target, { clientX: 10, clientY: 10 });
+    const field = document.activeElement as HTMLElement;
+    if (target !== field) act(() => field.blur());
+    fireEvent.pointerUp(target, to);
+  };
+  const newCard = () => word1s()[0].closest("li")!;
+
+  async function openNewCard() {
+    db.reset([DOG, CAT]);
+    await openEditor();
+    fireEvent.click(button("Add word pair"));
+    expect(word1s()).toHaveLength(3);
+  }
+
+  it("cancels it: with a click elsewhere", async () => {
+    await openNewCard();
+    tap(screen.getByRole("heading", { name: "Word Editor" }));
+    await waitFor(() => expect(shown()).toEqual(["2 Dog/Perro", "1 Cat/Gato"]));
+    expect(button("Add word pair").disabled).toBe(false);
+    expect(saved()).toEqual(["Dog/Perro", "Cat/Gato"]);
+  });
+
+  it("cancels it: with the Tab key", async () => {
+    await openNewCard();
+    act(() => word1Of(rowOf("Dog")).focus());
+    await waitFor(() => expect(word1s()).toHaveLength(2));
+  });
+
+  it("keeps it while something in it is used, and cancels it after that", async () => {
+    db.reset([DOG], [tag("t", "Animals")]);
+    await openEditor();
+    fireEvent.click(button("Add word pair"));
+    tap(within(newCard()).getByRole("button", { name: /^Tags/ }));
+    fireEvent.click(within(newCard()).getByRole("button", { name: /^Tags/ }));
+    tap(within(newCard()).getByRole("checkbox", { name: "Animals" }));
+    await pause(50);
+    expect(word1s()).toHaveLength(2);
+    tap(document.body);
+    await waitFor(() => expect(word1s()).toHaveLength(1));
+  });
+
+  it("keeps it during a swipe, when the keyboard is put away, and in another window", async () => {
+    await openNewCard();
+    tap(document.body, { clientX: 10, clientY: 80 });
+    await pause(50);
+    expect(word1s()).toHaveLength(3);
+    act(() => word1s()[0].focus());
+    leave(); // "Done" on a phone's keyboard, or another window in front: nothing else takes the focus
+    await pause(50);
+    expect(word1s()).toHaveLength(3);
+  });
+
+  it("keeps one that has a word", async () => {
+    await openNewCard();
+    type(word1Of(newCard()), "Bird");
+    tap(document.body);
+    await screen.findByText("Word 2 cannot be empty");
+    expect(word1s()).toHaveLength(3);
+  });
+
+  it("does the same for a new tag without a name", async () => {
+    db.reset([DOG], [tag("t", "Animals")]);
+    await openEditor();
+    openTags();
+    fireEvent.click(button("Add tag"));
+    expect(tagInputs()).toHaveLength(2);
+    tap(document.body);
+    await waitFor(() => expect(shownTags()).toEqual(["1 Animals"]));
+  });
+
+  it("'Create a tag' keeps the pair that wants it, until Words is back and left", async () => {
+    db.reset([DOG]);
+    await openEditor();
+    fireEvent.click(button("Add word pair"));
+    press(newCard(), "Tags: none");
+    press(newCard(), "Create a tag");
+    type(tagInputs()[0], "Animals");
+    tap(document.body);
+    await waitFor(() => expect(db.rows("tags")).toHaveLength(1));
+    expect(word1s()).toHaveLength(2);
+    tap(screen.getByRole("tab", { name: "Words" }));
+    openWords();
+    await pause(50);
+    expect(word1s()).toHaveLength(2);
+    tap(document.body);
+    await waitFor(() => expect(word1s()).toHaveLength(1));
+  });
+});
+
 describe("when a save fails", () => {
   it("keeps the words of a changed pair, says so once, and can try again", async () => {
     await openEditor();

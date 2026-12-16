@@ -1,7 +1,7 @@
 "use client";
 import { CSSProperties, ReactNode, useEffect, useRef, useState } from "react";
 import WordCell from "../WordCell";
-import Spinner from "../Spinner";
+import Shimmer from "../Shimmer";
 import styles from "./PairListColumns.module.css";
 
 import type { Side } from "@/game/engine";
@@ -18,7 +18,7 @@ export type SlotView = {
   /** When this word leaves the board: with its batch in endless mode, with the whole board at the end of a round. It fades
    * out until then. */
   leavesAt: number | null;
-  /** A placeholder shown with a spinner until the first board is dealt (homepage demo). */
+  /** A placeholder until the first board is dealt. */
   loading?: boolean;
 };
 
@@ -47,7 +47,7 @@ interface BoardSlotProps {
 }
 
 const contentOf = (slot: SlotView): ReactNode =>
-  slot.loading ? <Spinner height='25px' width='25px' borderWidth='1px' margin='0' /> : slot.word;
+  slot.loading ? <Shimmer /> : slot.word;
 
 // One permanent slot on the board, holding a button. When its word is replaced, either the button stays and only the word
 // changes, or a new button rises in. The game never waits for these animations, so a stalled one can't freeze it.

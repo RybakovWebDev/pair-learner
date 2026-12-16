@@ -336,6 +336,11 @@
   transform: rotate(45deg);
 }
 
+/* A field whose word is still loading. */
+div.field {
+  position: relative;
+}
+
 /* ---- Cards ---- */
 .list {
   display: grid;
@@ -680,33 +685,6 @@
   align-self: center;
 }
 
-/* ---- Loading ---- */
-/* A soft band sweeps across each field. */
-.shimmer {
-  position: relative;
-  overflow: hidden;
-}
-
-.shimmer::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--color-text) 12%, transparent) 50%,
-    transparent
-  );
-  transform: translateX(-100%);
-  animation: sweep 1.5s linear infinite;
-}
-
-@keyframes sweep {
-  to {
-    transform: translateX(100%);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .section,
   .section[data-hidden],
@@ -717,10 +695,6 @@
 
   .pills span {
     transform: none;
-  }
-
-  .shimmer::after {
-    display: none;
   }
 
   .card[data-current]::after {

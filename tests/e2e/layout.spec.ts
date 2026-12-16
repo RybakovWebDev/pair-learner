@@ -620,3 +620,92 @@ test("the theme's selector slides like the others, though everything else change
   expect(positions).toBeGreaterThan(5);
   expect(await left()).toBeLessThan(start);
 });
+
+/** Every place something is drawn at, frame by frame, from pressing a button on. */
+const placesAfter = (button: Locator, target: Locator, side: "top" | "left") =>
+  target.evaluateHandle((el) => el).then(async (handle) =>
+    button.evaluate(
+      async (pressed: HTMLElement, { el, side }) => {
+        const places: number[] = [];
+        pressed.click();
+        for (const end = performance.now() + 700; performance.now() < end; ) {
+          await new Promise(requestAnimationFrame);
+          const place = Math.round((el as Element).getBoundingClientRect()[side]);
+          if (place !== places.at(-1)) places.push(place);
+        }
+        return places;
+      },
+      { el: handle, side },
+    ),
+  );
+
+test("the cards below a deleted pair glide up, and down again when it comes back", async ({ page }) => {
+  const { supabase, userId } = await testAccountClient();
+  await supabase.from("word-pairs").insert({ word1: `${E2E_PREFIX}glide`, word2: "x", tag_ids: [], user_id: userId });
+  try {
+    await page.setViewportSize(PHONE);
+    await page.goto("/edit");
+    const cards = page.locator("main li[data-card]");
+    await expect(cards.first().getByLabel("Word 1")).toHaveValue(`${E2E_PREFIX}glide`);
+    const below = cards.nth(1);
+    await cards.first().getByRole("button", { name: "Delete", exact: true }).click();
+    await page.waitForTimeout(400);
+    const up = await placesAfter(cards.first().getByRole("button", { name: "Confirm delete" }), below, "top");
+    expect(up.length).toBeGreaterThan(5);
+    expect(up.at(-1)).toBeLessThan(up[0] - 200);
+    const down = await placesAfter(page.getByRole("button", { name: "Undo" }), page.locator("main li[data-card]").first(), "top");
+    expect(down.length).toBeGreaterThan(5);
+    await expect(cards.first().getByLabel("Word 1")).toHaveValue(`${E2E_PREFIX}glide`);
+  } finally {
+    await cleanupE2EData(supabase);
+  }
+});
+
+test("a tapped tab answers at once, and turns into a spinner only when its page takes a while", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto("/learn");
+  await expectBoardReady(page);
+  let open = () => {};
+  const held = new Promise<void>((resolve) => (open = resolve));
+  await page.route(/\/settings/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const settings = tabs(page).getByRole("link", { name: "Settings" });
+  const spinner = settings.locator("[data-spinner]");
+  await settings.click({ noWaitAfter: true });
+  await expect(settings).toHaveAttribute("data-here", "true", { timeout: 300 });
+  await expect(tabs(page).locator("[data-here]")).toHaveCount(1);
+  await expect(settings).not.toHaveAttribute("aria-current", "page"); // it isn't there yet
+  await expect(spinner).toHaveCSS("opacity", "1");
+  open();
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await expect(settings).toHaveAttribute("aria-current", "page");
+  await expect(spinner).toHaveCSS("opacity", "0");
+});
+
+test("Learn is there at once while the words are loading, and nothing moves when they come", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto("/learn"); // once before, so it knows whether there are tags
+  await expectBoardReady(page);
+  let open = () => {};
+  const held = new Promise<void>((resolve) => (open = resolve));
+  await page.route(/rest\/v1\/word-pairs/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.reload();
+  const start = page.getByRole("button", { name: /^Start/ });
+  await expect(page.getByRole("heading", { name: "Learn", level: 1 })).toBeVisible();
+  await expect(start).toBeDisabled();
+  const all = page.locator("main button[aria-pressed]"); // the placeholders, and later the words
+  await expect(all).toHaveCount(10);
+  await expect(wordCells(page)).toHaveCount(0);
+  const places = async () => [await start.boundingBox(), await all.first().boundingBox(), await all.last().boundingBox()];
+  const before = await places();
+  open();
+  await expect(start).toBeEnabled();
+  await expectBoardReady(page);
+  await page.waitForTimeout(300);
+  expect(await places()).toEqual(before);
+});

@@ -15,6 +15,10 @@
   line-height: 1.2;
 }
 
+.page[data-bare] > :not(h1) {
+  visibility: hidden;
+}
+
 /* On a laptop or wider: what's chosen on the left, the board beside it. */
 @media (min-width: 1000px) {
   .page {
@@ -78,7 +82,7 @@
     opacity: 0.75;
   }
 
-  .startButton:hover {
+  .startButton:hover:not(:disabled) {
     background-color: var(--color-hover);
   }
 }
@@ -107,7 +111,12 @@
     background-color 150ms ease-out;
 }
 
-.startButton:active {
+.startButton:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.startButton:active:not(:disabled) {
   background-color: var(--color-background-highlight);
   transform: translateY(3px);
   box-shadow: 0 0 0 var(--color-text);

@@ -61,6 +61,9 @@ export async function generateViewport(): Promise<Viewport> {
     initialScale: 1,
     maximumScale: 5,
     viewportFit: "cover",
+    // Says that the site has both. Safari's "Auto dark mode" (27.3) then shouldn't recolour the light theme of someone who chose
+    // it here. Which one shows is up to THEME_CSS.
+    colorScheme: "light dark",
     themeColor:
       theme === "auto"
         ? [

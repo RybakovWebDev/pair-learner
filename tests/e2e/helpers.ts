@@ -46,8 +46,9 @@ export async function cleanupE2EData(supabase: SupabaseClient) {
   await supabase.from("tags").delete().ilike("name", `%${E2E_PREFIX}%`);
 }
 
-// Game board helpers. Word cells are the only buttons with aria-pressed; left column first, then right.
-export const wordCells = (page: Page) => page.locator("main button[aria-pressed]");
+// Game board helpers. Word cells are the only buttons with aria-pressed; left column first, then right. While the words are
+// loading there are placeholders in their places, which don't count.
+export const wordCells = (page: Page) => page.locator("main button[aria-pressed]:not([aria-label^='Loading'])");
 
 export async function boardWords(page: Page) {
   const words = (await wordCells(page).allInnerTexts()).map((w) => w.trim());

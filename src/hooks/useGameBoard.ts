@@ -5,7 +5,7 @@ import * as engine from "@/game/engine";
 import type { BoardState, Side } from "@/game/engine";
 
 interface UseGameBoardOptions {
-  pairs: Pair[];
+  pairs: Pair[] | null;
   numPairs: number;
   isGameRunning: boolean;
   endlessMode: boolean;
@@ -58,6 +58,7 @@ export function useGameBoard({
 
   // Deal a fresh board whenever the pairs or the board settings change, or on Refresh.
   useEffect(() => {
+    if (!pairs) return;
     dispatch({
       type: "deal",
       config: { pairs, rows: numPairs, mixColumns, endless: endlessMode, fastAnimations: fastRef.current },
@@ -73,7 +74,7 @@ export function useGameBoard({
   const wasRunning = useRef(isGameRunning);
   useEffect(() => {
     if (wasRunning.current && !isGameRunning) {
-      if (stateRef.current && engine.hasMatches(stateRef.current)) {
+      if (pairs && stateRef.current && engine.hasMatches(stateRef.current)) {
         dispatch({
           type: "deal",
           config: { pairs, rows: numPairs, mixColumns, endless: endlessMode, fastAnimations: fastRef.current },

@@ -17,6 +17,8 @@ interface RoundSettingsProps {
   onRowCountChange: (rows: number) => void;
   /** Too few pairs to play: only the tags can change that. */
   isShort: boolean;
+  /** The tags are still loading, and there are some: their row keeps its place. */
+  expectsTags: boolean;
   isChoosingTags: boolean;
   onChoosingTagsChange: (isOpen: boolean) => void;
 }
@@ -29,6 +31,7 @@ function RoundSettings({
   rowOptions,
   onRowCountChange,
   isShort,
+  expectsTags,
   isChoosingTags,
   onChoosingTagsChange,
 }: RoundSettingsProps) {
@@ -36,7 +39,7 @@ function RoundSettings({
 
   return (
     <SectionCard>
-      {tags.length > 0 && (
+      {(tags.length > 0 || expectsTags) && (
         <SectionRow>
           <TickMenu
             label='Tags to play with'
@@ -48,6 +51,7 @@ function RoundSettings({
             }
             items={tags.map((tag) => ({ id: tag.id, name: tag.name, isOn: !untickedTags.includes(tag.id) }))}
             isOpen={isChoosingTags}
+            disabled={expectsTags}
             onOpenChange={onChoosingTagsChange}
             onToggle={(id) => dispatch({ type: "toggleTag", id })}
             all={{ name: "All tags", onToggle: (ticked) => dispatch({ type: "allTags", ticked }) }}

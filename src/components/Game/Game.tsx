@@ -10,7 +10,6 @@ import ActionButton from "../ActionButton";
 import Key from "../Key";
 import PairList from "../PairList";
 import { SectionCard, SectionNote, SectionRow } from "../Section";
-import Spinner from "../Spinner";
 import RoundSettings from "./RoundSettings";
 
 import { useUserContext } from "@/contexts/UserContext";
@@ -19,6 +18,7 @@ import { fetchTags } from "@/data/tags";
 import { INFINITE_ROUND, initialLearnState, learnReducer, playablePairs, rows, shortage } from "@/game/learnScreen";
 import { useGlide } from "@/hooks/useGlide";
 import { useGameOptions } from "@/hooks/useGameOptions";
+import { useHydrated } from "@/hooks/useHydrated";
 import { readPersisted, writePersisted } from "@/hooks/usePersistentState";
 import { hasModifier, isTyping, keyName } from "@/utils/keyboard";
 import { formatTime } from "@/utils/helpers";
@@ -38,7 +38,9 @@ function Game() {
 
   const playable = useMemo(() => playablePairs(pairs, tags, untickedTags), [pairs, tags, untickedTags]);
   const { options: rowOptions, count: rowCount } = rows(state.rowCount, playable.length, endlessMode);
-  const short = shortage(pairs, playable, tags, untickedTags);
+  const isWaiting = userLoading || state.isLoading;
+  const short = isWaiting ? null : shortage(pairs, playable, tags, untickedTags);
+  const hydrated = useHydrated();
 
   const userId = user?.id;
   const load = useCallback(async () => {
@@ -52,6 +54,7 @@ function Game() {
     // tag_ids is nullable in the database; treat null as "no tags" so the tag filter can't crash.
     const loaded = pairsResponse.data.map((pair) => ({ ...pair, tag_ids: pair.tag_ids ?? [] }));
     dispatch({ type: "loaded", pairs: loaded, tags: tagsResponse.data });
+    writePersisted("pl-has-tags", tagsResponse.data.length > 0); // so the next visit keeps room for their row meanwhile
   }, [userId]);
 
   const hasStartedLoading = useRef(false);
@@ -98,7 +101,7 @@ function Game() {
   };
 
   // Space starts a round, Escape stops it and R brings other words, unless the key means something to what has the focus.
-  const canStart = !state.isLoading && !short;
+  const canStart = !isWaiting && !short;
   const toggleRound = useRef(handleStart);
   useEffect(() => {
     toggleRound.current = handleStart;
@@ -125,12 +128,11 @@ function Game() {
     setKeysFor(isGameRunning);
     setShowsKeys(true);
   }
-  const isLoaded = !userLoading && !state.isLoading;
   useEffect(() => {
-    if (!isLoaded || !showsKeys) return;
+    if (isWaiting || !showsKeys) return;
     const timer = setTimeout(() => setShowsKeys(false), 3000);
     return () => clearTimeout(timer);
-  }, [isLoaded, showsKeys, isGameRunning]);
+  }, [isWaiting, showsKeys, isGameRunning]);
 
   // The last result fades out before it goes, and what's below glides up.
   const [isClearing, setIsClearing] = useState(false);
@@ -150,29 +152,26 @@ function Game() {
   const handlePairSolved = useCallback(() => dispatch({ type: "solved" }), []);
   const handlePairMistake = useCallback(() => dispatch({ type: "mistake" }), []);
 
-  if (userLoading || state.isLoading) {
+  if (loadFailed) {
     return (
       <div className={styles.loadingScreen}>
-        {loadFailed ? (
-          <div className={styles.loadFailed}>
-            <p>Your word pairs could not be loaded.</p>
-            <ActionButton
-              icon={<RefreshCw size={20} />}
-              onClick={() => {
-                setLoadFailed(false);
-                load();
-              }}
-            >
-              Try again
-            </ActionButton>
-          </div>
-        ) : (
-          <Spinner margin='5vh 0 0 0' borderWidth='3px' />
-        )}
+        <div className={styles.loadFailed}>
+          <p>Your word pairs could not be loaded.</p>
+          <ActionButton
+            icon={<RefreshCw size={20} />}
+            onClick={() => {
+              setLoadFailed(false);
+              load();
+            }}
+          >
+            Try again
+          </ActionButton>
+        </div>
       </div>
     );
   }
 
+  // While the words are loading, the page is there already: the round can be set up, and the board has placeholders.
   // On a wide screen the second card takes the board's place.
   const settings = (
     <div key='settings' className={`${styles.part} ${short && !short.tagsHelp ? styles.beside : ""}`}>
@@ -186,6 +185,7 @@ function Game() {
           writePersisted("pl-row-count", count);
         }}
         isShort={short !== null}
+        expectsTags={isWaiting && hydrated && readPersisted("pl-has-tags", false)}
         isChoosingTags={isChoosingTags}
         onChoosingTagsChange={setIsChoosingTags}
       />
@@ -223,6 +223,7 @@ function Game() {
       type='button'
       className={styles.startButton}
       onClick={handleStart}
+      disabled={isWaiting}
       aria-keyshortcuts={isGameRunning ? "Escape" : "Space"}
       data-glides
     >
@@ -239,7 +240,7 @@ function Game() {
         numPairs={rowCount}
         isGameRunning={isGameRunning}
         refreshTrigger={state.refreshTrigger}
-        pairs={playable}
+        pairs={isWaiting ? null : playable}
         onPairSolved={handlePairSolved}
         onPairMistake={handlePairMistake}
         endlessMode={endlessMode}
@@ -315,7 +316,8 @@ function Game() {
   );
 
   return (
-    <section ref={pageRef} className={styles.page}>
+    // The chosen number of rows is only known in the browser: until then the server's page shows just its title.
+    <section ref={pageRef} className={styles.page} data-bare={!hydrated || undefined} aria-busy={isWaiting || undefined}>
       {[
         <h1 key='title'>Learn</h1>,
         // When only the tags leave too few pairs, the settings stay where they are: that's where the tags are ticked.
@@ -327,6 +329,7 @@ function Game() {
                 <ActionButton
                   icon={<RefreshCw size={20} />}
                   onClick={() => dispatch({ type: "refresh" })}
+                  disabled={isWaiting}
                   aria-keyshortcuts='R'
                 >
                   Refresh list

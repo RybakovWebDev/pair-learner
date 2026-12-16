@@ -3,7 +3,6 @@ import { useMemo, useState } from "react";
 
 import styles from "./PairList.module.css";
 
-import Spinner from "../Spinner";
 import PairListColumns, { type SlotView } from "../PairListColumns";
 
 import { Pair } from "@/constants";
@@ -19,7 +18,8 @@ interface PairListProps {
   endlessMode: boolean;
   mixColumns?: boolean;
   fastAnimations?: boolean;
-  pairs: Pair[];
+  /** Null while they're loading: the board then shows placeholders. */
+  pairs: Pair[] | null;
   onPairSolved?: () => void;
   onPairMistake?: () => void;
 }
@@ -40,7 +40,7 @@ function slotViews(state: BoardState, side: Side): SlotView[] {
   });
 }
 
-/** Spinner placeholders in the shape of the board, until the first deal (the homepage renders them on the server). */
+/** Placeholders in the shape of the board, until the first deal (the homepage renders them on the server). */
 function loadingViews(side: Side, rows: number): SlotView[] {
   return Array.from({ length: rows }, (_, i) => ({
     key: `loading-${side}-${i}`,
@@ -93,10 +93,6 @@ function PairList({
       firstDealId: last.firstDealId ?? state?.dealId ?? null,
       arrival: isNewDeal ? (roundEnded ? "rise" : "words") : last.arrival,
     });
-  }
-
-  if (!state && !emojis) {
-    return <Spinner margin='5vh 0 0 0' />;
   }
 
   if (left.length === 0) {

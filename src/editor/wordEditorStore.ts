@@ -402,8 +402,8 @@ export class WordEditorStore {
     if (error?.[field]) this.setError(key, { ...error, [field]: undefined });
   };
 
-  /** The cursor left the card: a complete change is saved. An emptied word gets a message, and a new card that's still
-   * empty just waits. */
+  /** The cursor left the card: a complete change is saved. An emptied word gets a message. (A new card that's still
+   * empty goes away: `useLeaveEmpty`.) */
   leavePair = (key: string) => {
     if (this.focused === key) this.focused = null;
     this.commitPair(key);
@@ -440,7 +440,7 @@ export class WordEditorStore {
     }
   };
 
-  /** Enter in the second word of a card that's still empty. */
+  /** Enter in the second word of a card that's still empty, or leaving that card. */
   discardIfEmpty = (key: string) => {
     const pair = this.state.pairsByKey[key];
     if (pair && !pair.committed && !pair.word1.trim() && !pair.word2.trim()) this.discard(key);

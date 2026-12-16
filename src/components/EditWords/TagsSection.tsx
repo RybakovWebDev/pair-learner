@@ -1,5 +1,5 @@
 "use client";
-import { KeyboardEvent, memo, useEffect, useState } from "react";
+import { KeyboardEvent, memo, Ref, useEffect, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { AlertCircle, Layers, Plus } from "react-feather";
 
@@ -13,6 +13,8 @@ import SearchField from "./SearchField";
 import Skeleton from "./Skeleton";
 
 import { useAfterPress } from "@/hooks/useAfterPress";
+import { useLeaveEmpty } from "@/hooks/useLeaveEmpty";
+import { useListGlide } from "@/hooks/useListGlide";
 import type { EditorState, EditorTag, TagError, WordEditorStore } from "@/editor/wordEditorStore";
 
 /** With more tags than this, they can be searched. */
@@ -42,7 +44,9 @@ function TagsSection({ store, state, focusKey, onFocusKeyChange, currentKey }: T
   // A tag that's being named stays in view whatever the search says.
   const isShown = (tag: EditorTag) =>
     !text || tag.name.toLowerCase().includes(text) || tag.name !== tag.committed;
+  const listRef = useRef<HTMLUListElement>(null);
   const shown = tags.map((tag, i) => ({ tag, number: tags.length - i })).filter(({ tag }) => isShown(tag));
+  useListGlide(listRef, shown.map(({ tag }) => tag.key).join());
 
   return (
     <>
@@ -68,8 +72,8 @@ function TagsSection({ store, state, focusKey, onFocusKeyChange, currentKey }: T
       ) : !isReady ? (
         <Skeleton kind='tags' />
       ) : shown.length > 0 ? (
-        <ul className={styles.list}>
-          <AnimatePresence initial={false}>
+        <ul ref={listRef} className={styles.list}>
+          <AnimatePresence initial={false} mode='popLayout'>
             {shown.map(({ tag, number }) => (
               <TagCard
                 key={tag.key}
@@ -102,10 +106,12 @@ interface TagCardProps {
   isCurrent: boolean;
   /** How many pairs have the tag. Null while that isn't known. */
   uses: number | null;
+  ref?: Ref<HTMLLIElement>;
 }
 
-const TagCard = memo(function TagCard({ store, tag, number, error, isAskingToDelete, isCurrent, uses }: TagCardProps) {
+const TagCard = memo(function TagCard({ store, tag, number, error, isAskingToDelete, isCurrent, uses, ref }: TagCardProps) {
   const afterPress = useAfterPress();
+  useLeaveEmpty(tag.key, tag.committed === null && !tag.name.trim(), () => store.cancelTag(tag.key));
   const isWrongName = Boolean(error?.isName);
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing || (e.key !== "Enter" && e.key !== "Escape")) return;
@@ -117,8 +123,7 @@ const TagCard = memo(function TagCard({ store, tag, number, error, isAskingToDel
 
   return (
     <m.li
-      layout='position'
-      layoutDependency={number}
+      ref={ref}
       className={styles.card}
       data-card={tag.key}
       data-current={isCurrent || undefined}

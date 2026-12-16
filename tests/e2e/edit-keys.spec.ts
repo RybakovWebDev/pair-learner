@@ -162,3 +162,24 @@ test("N adds, S searches, a Russian layout works too, and the mouse ends it", as
   await expect(page.locator('input[id^="tag-temp-"]')).toBeFocused();
   await page.keyboard.press("Escape");
 });
+
+test("a click outside a new card that's still empty cancels it, but not one on its own tags", async ({ page }) => {
+  await page.goto("/edit");
+  const drafts = page.locator('main input[id^="word1-temp-"]');
+  await expect(page.locator('main input[id^="word1-"]').first()).toBeVisible();
+  await page.keyboard.press("n");
+  await expect(drafts).toBeFocused();
+  await page.locator("main li[data-card]").first().getByRole("button", { name: /^Tags/ }).click();
+  await page.waitForTimeout(300);
+  await expect(drafts).toHaveCount(1);
+  await page.getByRole("heading", { name: "Word Editor" }).click();
+  await expect(drafts).toHaveCount(0);
+
+  // The button does the same, and a click on another card arrives there.
+  await page.getByRole("button", { name: "Add word pair" }).click();
+  await expect(drafts).toBeFocused();
+  const other = page.locator('main input[id^="word2-"]:not([id*="temp"])').first();
+  await other.click();
+  await expect(drafts).toHaveCount(0);
+  await expect(other).toBeFocused();
+});

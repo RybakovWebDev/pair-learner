@@ -3,6 +3,8 @@ import { Layers, Tag, Trash2 } from "react-feather";
 import styles from "./EditWords.module.css";
 import control from "./DeleteControl.module.css";
 
+import Shimmer from "../Shimmer";
+
 /** Placeholder cards while the Word Editor loads. They're built from the real cards' styles, so the real ones can replace
  * them without moving anything. */
 function Skeleton({ kind }: { kind: "pairs" | "tags" }) {
@@ -13,7 +15,9 @@ function Skeleton({ kind }: { kind: "pairs" | "tags" }) {
           <li key={row} className={styles.card}>
             <div className={styles.fields}>
               {Array.from({ length: kind === "pairs" ? 2 : 1 }, (_, i) => (
-                <div key={i} className={`${styles.field} ${styles.shimmer}`} />
+                <div key={i} className={styles.field}>
+                  <Shimmer />
+                </div>
               ))}
             </div>
             {kind === "pairs" && (

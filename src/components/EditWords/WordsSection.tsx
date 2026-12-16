@@ -13,6 +13,7 @@ import PairCard from "./PairCard";
 import SearchField from "./SearchField";
 import Skeleton from "./Skeleton";
 
+import { useListGlide } from "@/hooks/useListGlide";
 import type { EditorState, EditorTag, WordEditorStore } from "@/editor/wordEditorStore";
 
 interface WordsSectionProps {
@@ -166,6 +167,8 @@ const Cards = memo(function Cards({
   const [drawn, setDrawn] = useState({ query, count: CARDS_AT_ONCE });
   if (drawn.query !== query) setDrawn({ query, count: CARDS_AT_ONCE });
   const endRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  useListGlide(listRef, keys);
   const isCutOff = keys.length > drawn.count;
 
   useEffect(() => {
@@ -180,8 +183,9 @@ const Cards = memo(function Cards({
 
   return (
     <>
-      <ul className={styles.list} aria-busy={isBusy || undefined}>
-        <AnimatePresence initial={false}>
+      <ul ref={listRef} className={styles.list} aria-busy={isBusy || undefined}>
+        {/* A card that fades out gives up its place at once, so the ones below glide up meanwhile. */}
+        <AnimatePresence initial={false} mode='popLayout'>
           {keys.slice(0, drawn.count).map((key, index) => (
             <PairCard
               key={key}

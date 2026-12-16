@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import styles from "./EditWords.module.css";
 
 import SegmentSwitch from "../SegmentSwitch";
-import Spinner from "../Spinner";
 import Corner from "./Corner";
 import HelpAndImport from "./HelpAndImport";
 import TagsSection from "./TagsSection";
@@ -36,7 +35,7 @@ function EditWords() {
   const userId = user?.id;
   const store = useMemo(() => (userId ? new WordEditorStore(userId) : null), [userId]);
 
-  return store ? <Editor store={store} userId={userId!} /> : <Spinner />;
+  return store && <Editor store={store} userId={userId!} />; // nothing for someone on their way to the home page
 }
 
 /** The Word Editor: help and import, then the Words and Tags sections, of which one shows. */

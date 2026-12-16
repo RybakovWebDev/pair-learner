@@ -1,4 +1,5 @@
 "use client";
+import { MouseEvent, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -10,14 +11,34 @@ import { MENU_ITEMS } from "@/constants";
  * wider screen. */
 function TabBar() {
   const pathname = usePathname();
+  // The tab that was tapped takes the highlight at once, like in an app, not when its page is there.
+  const [tapped, setTapped] = useState<{ href: string; from: string } | null>(null);
+  if (tapped && tapped.from !== pathname) setTapped(null);
+  const current = tapped?.href ?? pathname;
+
+  const handleClick = (e: MouseEvent, href: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // opens in another tab or window
+    setTapped(href === pathname ? null : { href, from: pathname });
+  };
 
   return (
     <nav className={styles.bar} aria-label='Pages' data-tab-bar>
       {MENU_ITEMS.map((item) => (
         // Loaded ahead, so a tap answers at once on a slow connection too. The pages hold nothing personal.
-        <Link key={item.slug} href={item.href} prefetch aria-current={pathname === item.href ? "page" : undefined}>
-          {item.icon}
-          {item.title}
+        <Link
+          key={item.slug}
+          href={item.href}
+          prefetch
+          onClick={(e) => handleClick(e, item.href)}
+          aria-current={pathname === item.href ? "page" : undefined}
+          data-here={current === item.href || undefined}
+          data-loading={tapped?.href === item.href || undefined}
+        >
+          <span className={styles.icon}>
+            {item.icon}
+            <span className={styles.spinner} data-spinner />
+          </span>
+          <span className={styles.title}>{item.title}</span>
         </Link>
       ))}
     </nav>

@@ -46,6 +46,7 @@ interface AuthProps {
 function Auth({ openButtonText, look = "small" }: AuthProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isWindow, setIsWindow] = useState(false);
+  const [isStill, setIsStill] = useState(false); // for people who ask for less motion it only fades
   const [authOption, setAuthOption] = useState<AuthOption>("login");
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
@@ -64,6 +65,7 @@ function Auth({ openButtonText, look = "small" }: AuthProps) {
 
   const open = () => {
     setIsWindow(window.matchMedia("(min-width: 680px)").matches);
+    setIsStill(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     setIsOpen(true);
   };
   const close = () => setIsOpen(false);
@@ -213,9 +215,17 @@ function Auth({ openButtonText, look = "small" }: AuthProps) {
                   aria-modal='true'
                   aria-label='Sign in or register'
                   // A sheet slides up from the edge of a phone; a window grows a little where it is.
-                  initial={isWindow ? { scale: 0.96 } : { y: "100%" }}
-                  animate={{ scale: 1, y: 0, transition: { duration: isWindow ? 0.2 : 0.3, ease: EASE_OUT } }}
-                  exit={{ ...(isWindow ? { scale: 0.98 } : { y: "100%" }), transition: { duration: isWindow ? 0.15 : 0.22, ease: EASE_OUT } }}
+                  // As one `transform`, which the graphics chip moves by itself: Google's code loads at the same moment, and
+                  // framer would move `y` and `scale` by script, which then stutters. (Not to "none": it takes that for zero.)
+                  initial={{ transform: isStill ? "none" : isWindow ? "scale(0.96)" : "translateY(100%)" }}
+                  animate={{
+                    transform: isStill ? "none" : isWindow ? "scale(1)" : "translateY(0%)",
+                    transition: { duration: isWindow ? 0.2 : 0.3, ease: EASE_OUT },
+                  }}
+                  exit={{
+                    transform: isStill ? "none" : isWindow ? "scale(0.98)" : "translateY(100%)",
+                    transition: { duration: isWindow ? 0.15 : 0.22, ease: EASE_OUT },
+                  }}
                   onClick={handleModalClick}
                 >
                   <SegmentSwitch
