@@ -290,7 +290,8 @@ test.describe("signed out", () => {
     await expect(demo.getByRole("radio", { name: "Emoji" })).toBeChecked();
     await expect.poll(size).toBe(32); // once the board is dealt
 
-    for (const [topic, words] of [["German", /Käse|Löffel|Hund|Baum/], ["Capitals", /France|Japan|Italy|Spain/], ["Science", /Gold|Iron|Silver|Water/]] as const) {
+    // Five of a topic's ten pairs are dealt, so one of any six is always there.
+    for (const [topic, words] of [["German", /Käse|Löffel|Hund|Baum|Wasser|Brot/], ["Capitals", /France|Japan|Italy|Spain|Egypt|Peru/], ["Science", /Gold|Iron|Silver|Water|Salt|Lead/]] as const) {
       await demo.getByText(topic, { exact: true }).click();
       await expect(demo.getByRole("radio", { name: topic })).toBeChecked();
       await expect(cells.filter({ hasText: words }).first()).toBeVisible();
@@ -472,4 +473,56 @@ test.describe("signed out", () => {
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
   });
+});
+
+/** Starts a round with eight rows, on the test account's pairs but with other words. Nothing is written. */
+async function startEightRows(page: Page, words?: [string, string]) {
+  if (words)
+    await page.route(/rest\/v1\/word-pairs/, async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const response = await route.fetch();
+      const pairs = (await response.json()) as object[];
+      await route.fulfill({ response, json: pairs.map((pair, i) => ({ ...pair, word1: `${words[0]}${i}`, word2: `${words[1]}${i}` })) });
+    });
+  await page.goto("/learn");
+  await expect(wordCells(page).first()).toBeVisible();
+  await page.getByRole("radio", { name: "8", exact: true }).check();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await page.waitForTimeout(500); // the words and the button have glided to their places
+}
+
+const stop = async (page: Page) => (await page.getByRole("button", { name: "Stop" }).boundingBox())!;
+
+test("eight rows fit a small laptop's window and an iPhone with Safari's own bars", async ({ page }) => {
+  await startEightRows(page);
+  for (const viewport of [{ width: 1366, height: 650 }, { width: 1280, height: 720 }, { width: 390, height: 664 }, { width: 375, height: 667 }]) {
+    await page.setViewportSize(viewport);
+    expect(await overflow(page), `${viewport.width}x${viewport.height}`).toBeLessThanOrEqual(0);
+    const { y, height } = await stop(page);
+    expect(y + height).toBeLessThanOrEqual(viewport.height);
+    expect((await box(page)).height).toBeGreaterThanOrEqual(41); // plus the 3px edge: 44, large enough for a thumb
+  }
+});
+
+test("long words push Stop down instead of ending up under it", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await startEightRows(page, ["to look forward to something nice", "sich auf etwas Schönes wirklich fr"]);
+  for (const width of [320, 375, 390]) {
+    await page.setViewportSize({ width, height: 667 });
+    const last = await box(page, 7);
+    const { y, height } = await stop(page);
+    expect(y - (last.y + last.height), `${width}px`).toBeGreaterThan(20);
+    // And all of Stop can be reached.
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThanOrEqual(y + height + (await page.evaluate(() => scrollY)));
+  }
+});
+
+test("the header lines up with the page below it, also between a tablet and a laptop", async ({ page }) => {
+  await page.goto("/learn");
+  for (const width of [700, 844, 950, 1000, 1180, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const left = async (name: string) => (await page.getByText(name, { exact: true }).first().boundingBox())!.x;
+    const title = (await page.getByRole("heading", { level: 1 }).boundingBox())!.x;
+    expect(Math.abs((await left("Pair Learner")) - title), `${width}px`).toBeLessThanOrEqual(1);
+  }
 });

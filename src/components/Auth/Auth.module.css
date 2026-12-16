@@ -49,10 +49,9 @@
   z-index: var(--z-modal-backdrop);
 }
 
-/* A sheet from the bottom of a phone, as tall as signing in needs, so it keeps its size when the tabs are switched, and
-   while Google's button loads, which is a little higher at first. */
+/* A sheet from the bottom of a phone, as tall as signing in needs, so it keeps its size when the tabs are switched. */
 .panel {
-  min-height: min(41.5rem, 100dvh - 2rem);
+  min-height: min(44.75rem, 100dvh - 2rem);
   max-height: calc(100dvh - 2rem);
   width: 100%;
   display: flex;
@@ -69,6 +68,7 @@
   }
 
   .panel {
+    min-height: min(41.5rem, 100dvh - 2rem);
     max-width: 36.25rem;
     border-radius: 38px;
   }
@@ -171,14 +171,17 @@
   cursor: default;
 }
 
-.google {
-  min-height: 2.75rem;
+/* Below each other on a phone, beside each other where there's room. */
+.providers {
+  padding: 2px 0;
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
+  gap: 0.75rem;
 }
 
-.google[data-off] {
+.providers[data-off] {
   opacity: 0.5;
 }
 

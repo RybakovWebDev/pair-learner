@@ -23,7 +23,7 @@ function DeleteAccount({ user }: { user: User }) {
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // The app disconnects Apple itself; the website has no Apple sign-in to do it with.
+  // The app disconnects Apple itself. The website explains how to do it by hand.
   const usesApple = user.identities?.some((identity) => identity.provider === "apple");
 
   const confirm = async () => {

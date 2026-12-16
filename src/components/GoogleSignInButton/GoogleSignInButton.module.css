@@ -1,16 +1,14 @@
+/* Google draws the plain button first, then puts the one with your profile under it, and only then takes the first away.
+   The fixed height hides the second one until it has moved up, and its place is kept while it loads, so the panel doesn't jump. */
 .wrapper {
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
+  height: 40px;
+  min-width: 240px;
   background: transparent !important;
-  border-radius: inherit;
-  overflow: hidden;
   border-radius: 9999px !important;
-  /* visibility: hidden; */
+  overflow: hidden;
 }
 
 .wrapper iframe {
-  /* visibility: visible; */
   background: transparent !important;
   border-radius: 9999px !important;
 }

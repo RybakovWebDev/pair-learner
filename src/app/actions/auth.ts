@@ -51,6 +51,23 @@ export async function signInWithGoogle(credential: string): Promise<{ error?: st
   return { user: data.user };
 }
 
+/** `nonce` is the original of the fingerprint Apple put in the token. Supabase compares them, so a token works only once. */
+export async function signInWithApple(token: string, nonce: string): Promise<{ error?: string; user: User | null }> {
+  const supabase = await createClient();
+
+  const { data, error } = await supabase.auth.signInWithIdToken({
+    provider: "apple",
+    token,
+    nonce,
+  });
+
+  if (error) {
+    return { error: error.message, user: null };
+  }
+
+  return { user: data.user };
+}
+
 export async function register(email: string, password: string) {
   const validationError = validateInput(email, password);
   if (validationError) {

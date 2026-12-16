@@ -68,8 +68,16 @@
   }
 
   .bar a {
+    position: relative;
     padding: 0 1.125rem;
     font-size: 15px;
+  }
+
+  /* Easier to hit with a finger: 44px high, though it looks lower. */
+  .bar a::before {
+    content: "";
+    position: absolute;
+    inset: -7px 0;
   }
 
   .bar svg {

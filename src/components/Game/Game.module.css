@@ -278,12 +278,13 @@
      their words grow with it (`--face` and `--grow`, see WordCell). The same sums as in the app (`tallestRow`). */
   --tallest-row: calc(89.6px + clamp(0px, (100vw - 500px) * 0.2323, 60.4px));
   --row: min(var(--tallest-row), (100dvh - var(--around)) / var(--rows));
-  --face: max(64px, var(--row) * 0.71429);
+  /* In a low window the buttons get lower too, down to 44px, with 8px between them. */
+  --face: max(44px, min(64px, var(--row) - 8px), var(--row) * 0.71429);
   --grow: max(1px, var(--row) / 89.6);
   padding: 0.5rem 1rem calc(1rem + env(safe-area-inset-bottom)) 1rem;
-  /* As high as the window, so the rows move closer together when they don't fit. Never lower than the rows at their
-     closest, though: then the page scrolls. */
-  height: max(100dvh, calc(var(--rows) * 72px + var(--around)));
+  /* As high as the window, so the rows move closer together when they don't fit. With the rows at their closest it can
+     get higher: then the page scrolls. */
+  min-height: 100dvh;
   width: 100%;
   max-width: 50rem;
   display: flex;
@@ -298,8 +299,11 @@
 .round .board {
   --row-gap: 8px;
   margin: 1rem 0 0 0;
-  /* The buttons and the usual space between them (25.6px, growing along), or less. */
-  flex: 0 1 calc(var(--rows) * var(--face) + (var(--rows) - 1) * max(25.6px, var(--row) * 0.28571));
+  /* From the rows at their closest up to the buttons with the usual space between them (25.6px, growing along), before
+     anything else gets the space that's left. Long words make their rows higher, so it's never less than its content. */
+  flex: 1000 0 auto;
+  min-height: min-content;
+  max-height: calc(var(--rows) * var(--face) + (var(--rows) - 1) * max(25.6px, var(--row) * 0.28571));
 }
 
 .board {

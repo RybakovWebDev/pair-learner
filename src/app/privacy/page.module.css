@@ -16,6 +16,10 @@
   color: var(--color-text);
 }
 
+.article p {
+  text-wrap: pretty; /* no single word on the last line */
+}
+
 .article h1 {
   font-size: 30px;
   font-weight: 800;

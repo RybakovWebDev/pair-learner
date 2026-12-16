@@ -55,3 +55,34 @@ test("the demo's endless mode replaces a matched pair after it fades out", async
   await expect(cell(page, w)).toHaveCount(0);
   await expect(cells(page)).toHaveCount(10);
 });
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 720 }])
+  test(`at ${viewport.width}px the sign-in panel keeps still while Google swaps its button for the one with your profile`, async ({ page }) => {
+  await page.setViewportSize(viewport);
+  // Google first draws a plain button, then puts the one with the profile under it, and only then takes the first away.
+  await page.route("https://accounts.google.com/gsi/client", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `window.google = { accounts: { id: { initialize() {}, renderButton(el) {
+        window.emptyHeight = el.parentElement.offsetHeight;
+        const add = (name) => { const b = document.createElement("div"); b.style.height = "40px"; b.style.width = "240px"; b.textContent = name; el.append(b); return b; };
+        const plain = add("plain");
+        window.showProfile = () => add("profile");
+        window.removePlain = () => plain.remove();
+      } } } };`,
+    })
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Sign in", exact: true }).first().click();
+  const button = page.locator("#g_id_signin");
+  await expect(button).toContainText("plain");
+  const card = button.locator("xpath=..");
+  const heights = async () => [(await button.boundingBox())!.height, (await card.boundingBox())!.height];
+  await page.waitForTimeout(400); // the panel has opened
+  const before = await heights();
+  expect(await page.evaluate("window.emptyHeight")).toBe(before[1]); // nor while the first one loads
+  await page.evaluate("window.showProfile()");
+  expect(await heights()).toEqual(before);
+  await page.evaluate("window.removePlain()");
+  expect(await heights()).toEqual(before);
+});

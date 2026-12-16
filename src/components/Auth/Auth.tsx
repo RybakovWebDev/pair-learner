@@ -9,6 +9,7 @@ import { Eye, EyeOff, LogIn, Mail, UserPlus } from "react-feather";
 import styles from "./Auth.module.css";
 
 import ActionButton from "../ActionButton";
+import AppleSignInButton from "../AppleSignInButton";
 import GoogleSignInButton from "../GoogleSignInButton";
 import { Section, SectionCard, SectionNote, SectionRow } from "../Section";
 import SegmentSwitch from "../SegmentSwitch";
@@ -140,6 +141,18 @@ function Auth({ openButtonText, look = "small" }: AuthProps) {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  // For the Apple and Google buttons.
+  const handleProviderStart = () => {
+    setError(null);
+    setSuccessMessage(null);
+    setIsLoading(true);
+  };
+
+  const handleProviderError = (message: string) => {
+    setIsLoading(false);
+    setError(message);
   };
 
   const handleForgotPassword = async () => {
@@ -288,13 +301,15 @@ function Auth({ openButtonText, look = "small" }: AuthProps) {
                       <Section title='Or continue with'>
                         <SectionCard>
                           <SectionRow>
-                            <div className={styles.google} inert={isLoading} data-off={isLoading || undefined}>
+                            <div className={styles.providers} inert={isLoading} data-off={isLoading || undefined}>
+                              <AppleSignInButton
+                                onStart={handleProviderStart}
+                                onError={handleProviderError}
+                                onSuccess={close}
+                              />
                               <GoogleSignInButton
-                                onStart={() => setIsLoading(true)}
-                                onError={(message) => {
-                                  setIsLoading(false);
-                                  setError(message);
-                                }}
+                                onStart={handleProviderStart}
+                                onError={handleProviderError}
                                 onSuccess={close}
                               />
                             </div>

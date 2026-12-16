@@ -1,0 +1,51 @@
+/* Apple's rules for its button: plain black or white, its own logo, and no smaller than other ways to sign in.
+   The size is that of Google's button. */
+.button {
+  height: 40px;
+  width: 240px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  color: #000;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  background-color: #fff;
+  border: none;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: opacity 150ms ease-out;
+}
+
+.button svg {
+  margin-top: -3px; /* the leaf makes the logo look low */
+}
+
+:global(html[data-color-theme="light"]) .button {
+  color: #fff;
+  background-color: #000;
+}
+
+@media (prefers-color-scheme: light) {
+  :global(html[data-color-theme="auto"]) .button {
+    color: #fff;
+    background-color: #000;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .button:hover {
+    opacity: 0.85;
+  }
+}
+
+.button:active {
+  opacity: 0.7;
+  transition-duration: 0s;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
