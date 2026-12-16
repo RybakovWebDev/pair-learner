@@ -1,137 +1,516 @@
-.wrapperMain {
-  margin: 0 0 3rem 0;
+.page {
+  margin: 2rem 0 3rem 0;
   padding: 0 1rem;
-  min-height: 90vh;
   width: 100%;
-  max-width: 50rem;
+  max-width: 42rem;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  overflow: hidden;
+  gap: 1rem;
 }
 
-.introWrapper {
-  margin: 1rem 0 0 0;
-  padding: 0.5rem 2.5rem 0.5rem 2.5rem;
-  min-width: 20rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.introWrapper h1 {
-  text-align: center;
+.page h1 {
+  margin: 0 0 0.5rem 0;
   font-size: 30px;
   font-weight: 800;
 }
 
-.sectionWrapper {
-  min-height: 70vh;
+/* ---- Help and import ---- */
+.helpButton {
+  min-height: 2.75rem;
   width: 100%;
   display: flex;
-  flex-direction: column;
   align-items: center;
-}
-
-.mainControlsWrapper {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.loadMoreButton,
-.retryButton {
-  margin: 1rem 0 0 0;
-  height: 3rem;
-  width: 12rem;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 0.5rem;
+  gap: 0.75rem;
+  font-size: 16px;
+  font-weight: 600;
   color: var(--color-text);
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.helpButton:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.helpButton svg:last-child {
+  margin-left: auto;
+  opacity: 0.7;
+  transition: transform 200ms ease-out;
+}
+
+.helpButton svg[data-open] {
+  transform: rotate(180deg);
+}
+
+.helpFold {
+  margin-top: -0.75rem;
+  overflow: hidden;
+}
+
+.help {
+  padding-top: 0.75rem;
+  font-size: 15px;
+  text-wrap: pretty;
+}
+
+.help > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.help > div + div {
+  margin-top: 0.875rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--color-background-secondary);
+}
+
+.help h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.importText {
+  text-wrap: pretty;
+}
+
+.importLabel {
+  font-variant-numeric: tabular-nums;
+}
+
+.message:empty {
+  display: none;
+}
+
+.error {
+  color: var(--color-text-danger);
+}
+
+/* ---- The two sections, side by side ---- */
+.sections {
+  position: relative;
+  min-height: 30rem;
+  overflow-x: clip;
+  overflow-clip-margin: 1rem;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  transition: transform 240ms cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+/* Out of view on its own side. It takes up no room, and disappears once it has slid away. */
+.section[data-hidden] {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  visibility: hidden;
+  transition:
+    transform 240ms cubic-bezier(0.3, 0, 0.2, 1),
+    visibility 0s 240ms;
+}
+
+.section[data-hidden][data-side="left"] {
+  transform: translateX(calc(-100% - 2rem));
+}
+
+.section[data-hidden][data-side="right"] {
+  transform: translateX(calc(100% + 2rem));
+}
+
+/* ---- Search and buttons ---- */
+.controls {
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  background-color: var(--color-card);
+  border-radius: 26px;
+  scroll-margin-top: 4.5rem;
+  z-index: 10;
+}
+
+/* While selecting, the buttons stay at the top of the window, under the header. The search field above them may scroll
+   away: it's 48px high with 16px above and below, and 12px stay above the buttons. */
+.controls[data-selecting] {
+  --header: 3.5rem;
+  position: sticky;
+  top: calc(var(--header) - 68px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+}
+
+@media (max-width: 1000px) {
+  .controls {
+    scroll-margin-top: 1rem;
+  }
+
+  .controls[data-selecting] {
+    --header: 0px;
+  }
+}
+
+.search {
+  position: relative;
+  height: 3rem;
+  display: flex;
+  align-items: center;
   background-color: var(--color-background);
   border: 1px solid var(--color-background-secondary);
   border-radius: 20px;
-  cursor: pointer;
-  overflow: hidden;
-  -webkit-tap-highlight-color: transparent;
 }
 
-.addButton:focus-visible {
+.search[data-off] {
+  opacity: 0.5;
+}
+
+.search:focus-within {
   outline: 2px solid var(--color-text);
+  outline-offset: 1px;
 }
 
-/* Holds the skeleton and the list; positioned so the skeleton can fade out in place (AnimatePresence popLayout). */
-.listArea {
-  position: relative;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+.search > svg {
+  position: absolute;
+  left: 1rem;
+  color: var(--color-placeholder);
+  pointer-events: none;
 }
 
-.skeletonWrapper {
-  width: 100%;
-}
-
-.list {
-  width: 100%;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-}
-.errorWrapper {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-.errorMessage,
-.successMessage {
-  margin-top: 1rem;
-  color: var(--color-text-danger);
-  font-size: 12px;
-  text-align: center;
-}
-
-.successMessage {
+.search input {
+  padding: 0 0 0 2.75rem;
+  height: 100%;
+  flex: 1;
+  min-width: 0;
+  appearance: none;
+  font-size: 16px;
   color: var(--color-text);
+  background: none;
+  border: none;
+  outline: none;
 }
 
-.controlsWrapper {
-  position: relative;
-  margin: 1rem 0 1rem 0;
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+.search input::-webkit-search-cancel-button,
+.search input::-webkit-search-decoration {
+  appearance: none;
+}
+
+.search button {
+  height: 100%;
+  width: 3rem;
+  display: grid;
+  place-items: center;
+  color: var(--color-placeholder);
+  background: none;
+  border: none;
+  border-radius: 20px;
+  cursor: pointer;
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 1rem;
 }
 
-.controlsWrapper button {
+.selectedCount {
+  font-variant-numeric: tabular-nums;
+}
+
+.plus {
+  transition: transform 200ms ease-out;
+}
+
+.plus[data-cross] {
+  transform: rotate(45deg);
+}
+
+/* ---- Cards ---- */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  list-style: none;
+  transition: opacity 150ms ease-out;
+}
+
+.list[aria-busy] {
+  opacity: 0.5;
+}
+
+.card {
+  position: relative;
+  background-color: var(--color-card);
+  border-radius: 26px;
+}
+
+/* An open list of tags lies over the cards below. */
+.card:has([aria-expanded="true"]) {
+  z-index: 5;
+}
+
+.card[data-selected] {
+  outline: 2px solid var(--color-segment);
+}
+
+.selectCard {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  background: none;
+  border: none;
+  border-radius: 26px;
+  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  user-select: none;
+}
+
+.selectCard:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.fields {
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.field {
+  padding: 0 1rem;
+  height: 3.25rem;
+  width: 100%;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text);
+  background-color: var(--color-background);
+  border: 1px solid var(--color-background-secondary);
+  border-radius: 10px;
+}
+
+.field::placeholder {
+  font-weight: 400;
+}
+
+.field:focus {
+  outline: 2px solid var(--color-segment);
+  outline-offset: -1px;
+}
+
+.field[aria-invalid] {
+  border-color: var(--color-text-danger);
+}
+
+.fields .error,
+.saveError {
+  font-size: 14px;
+}
+
+.saveError {
+  padding: 0.75rem 1rem 0 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+}
+
+.saveError[data-inside] {
+  padding: 0;
+}
+
+.saveError button,
+.noTagsYet button {
+  min-height: 2.75rem;
+  font-weight: 600;
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.tagsRow {
+  padding: 0.25rem 0.75rem 0.25rem 1rem;
+  border-top: 1px solid var(--color-background-secondary);
+  border-bottom: 1px solid var(--color-background-secondary);
+}
+
+.tags {
+  min-height: 2.75rem;
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.tags > svg {
+  flex-shrink: 0;
+}
+
+.tagCount {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.noTags {
+  padding-left: 0.5rem;
+  opacity: 0.7;
+}
+
+/* On one line that scrolls sideways, fading at both ends. */
+.pills {
+  padding: 0.25rem 1rem 0.25rem 0.5rem;
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, transparent, black 8px, black calc(100% - 20px), transparent);
+}
+
+.pills[data-empty] {
+  padding: 0;
+}
+
+.pills::-webkit-scrollbar {
+  display: none;
+}
+
+.pills span {
+  padding: 0.3rem 0.625rem;
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  background-color: var(--color-background);
+  border-radius: 20px;
+}
+
+.noTagsYet {
+  padding: 0.5rem 1rem;
+  text-align: center;
+}
+
+.footer {
+  padding: 0.75rem 1rem;
+  min-height: 4.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.fields + .footer {
+  border-top: 1px solid var(--color-background-secondary);
+}
+
+.number {
+  padding: 0 0.5rem;
+  height: 30px;
+  min-width: 30px;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background-color: var(--color-background);
+  border: 1px solid var(--color-background-secondary);
+  border-radius: 15px;
+}
+
+.mark {
+  height: 3rem;
+  width: 6rem;
+  display: grid;
+  place-items: center;
+  background-color: var(--color-background);
+  border: 1px solid var(--color-background-secondary);
+  border-radius: 20px;
+}
+
+.mark > span {
+  height: 22px;
+  width: 22px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--color-text);
+  border-radius: 6px;
+}
+
+.mark[data-on] > span {
+  color: var(--color-on-segment);
+  background-color: var(--color-segment);
+  border-color: var(--color-segment);
+}
+
+.nothing,
+.loadFailed {
+  padding: 1rem;
+  min-height: 11rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+  text-align: center;
+  background-color: var(--color-card);
+  border-radius: 26px;
+}
+
+.loadFailed button {
+  max-width: 14rem;
+}
+
+.loadMore {
+  width: 14rem;
+  max-width: 100%;
+  align-self: center;
+}
+
+/* ---- Loading ---- */
+/* A soft band sweeps across each field. */
+.shimmer {
+  position: relative;
   overflow: hidden;
 }
 
-.noResultsMessage,
-.noPairsMessage {
-  text-align: center;
-  padding: 2rem;
-  font-style: italic;
-  color: var(--color-text);
+.shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--color-text) 12%, transparent) 50%,
+    transparent
+  );
+  transform: translateX(-100%);
+  animation: sweep 1.5s linear infinite;
 }
 
-.noPairsMessage {
-  font-style: normal;
+@keyframes sweep {
+  to {
+    transform: translateX(100%);
+  }
 }
 
-@media (max-width: 530px) {
-  .introWrapper {
-    padding: 0.5rem 0 0.5rem 0;
-    width: 100%;
-    min-width: 0;
+@media (prefers-reduced-motion: reduce) {
+  .section,
+  .section[data-hidden],
+  .plus,
+  .helpButton svg:last-child {
+    transition: none;
+  }
+
+  .shimmer::after {
+    display: none;
   }
 }

@@ -1,0 +1,772 @@
+// The Word Editor's data and rules, apart from how the page is drawn. There's no Edit button: what's typed is kept here as
+// it's typed, and saved when the focus leaves the card. Every card knows three things: what it shows, what was last
+// handed over for saving (`committed`), and what the database has (`saved`). One loop per card brings the database up to
+// what was committed, so it doesn't matter in which order cards are left and entered, or how fast.
+import type { PostgrestError } from "@supabase/supabase-js";
+
+import type { Pair, Tag } from "@/constants";
+import { isAccountFull } from "@/data/limits";
+import {
+  countPairs,
+  deletePair,
+  deletePairs,
+  fetchPairsAfter,
+  fetchPairsPage,
+  insertPair,
+  type PageCursor,
+  removeTagFromAllPairs,
+  searchPairs,
+  updatePair,
+} from "@/data/pairs";
+import { deleteTag, fetchTagsNewestFirst, findTagIdsByName, insertTag, renameTag } from "@/data/tags";
+
+type Words = Pick<Pair, "word1" | "word2">;
+
+/** A pair in the editor. `key` is its identity on the page: the database id for a loaded pair, or `temp-…` for one added
+ * here, kept after it's saved so that its card stays the same. `id` is the database id, or null until it's saved. */
+export interface EditorPair extends Words {
+  key: string;
+  id: string | null;
+  tag_ids: string[];
+  committed: Words | null;
+  saved: (Words & { tag_ids: string[] }) | null;
+}
+
+export interface EditorTag {
+  key: string;
+  id: string | null;
+  name: string;
+  committed: string | null;
+  saved: string | null;
+}
+
+export interface PairErrors {
+  word1?: string;
+  word2?: string;
+  general?: string;
+  /** The general message is about a save that can be tried again. */
+  canRetry?: boolean;
+}
+
+export interface EditorState {
+  status: "loading" | "ready" | "failed";
+  /** Every pair the page knows, by key. The two lists below hold keys, so a change shows in both. */
+  pairsByKey: Record<string, EditorPair>;
+  /** The loaded part of the library, newest first. */
+  browse: string[];
+  /** What a search found, or null when there's no search. */
+  results: string[] | null;
+  totalCount: number;
+  hasMore: boolean;
+  isLoadingMore: boolean;
+  errors: Record<string, PairErrors>;
+  confirmingPair: string | null;
+  isSelecting: boolean;
+  selected: string[];
+  query: string;
+  isSearching: boolean;
+  searchFailed: boolean;
+  tags: EditorTag[];
+  tagErrors: Record<string, { text: string; canRetry?: boolean }>;
+  confirmingTag: string | null;
+}
+
+export const PAGE_SIZE = 30;
+const SEARCH_DELAY = 300;
+
+const INITIAL: EditorState = {
+  status: "loading",
+  pairsByKey: {},
+  browse: [],
+  results: null,
+  totalCount: 0,
+  hasMore: false,
+  isLoadingMore: false,
+  errors: {},
+  confirmingPair: null,
+  isSelecting: false,
+  selected: [],
+  query: "",
+  isSearching: false,
+  searchFailed: false,
+  tags: [],
+  tagErrors: {},
+  confirmingTag: null,
+};
+
+const loadedPair = (pair: Pair): EditorPair => {
+  const tag_ids = pair.tag_ids ?? [];
+  const words = { word1: pair.word1, word2: pair.word2 };
+  return { key: pair.id, id: pair.id, ...words, tag_ids, committed: words, saved: { ...words, tag_ids } };
+};
+const loadedTag = (tag: Tag): EditorTag => ({
+  key: tag.id,
+  id: tag.id,
+  name: tag.name,
+  committed: tag.name,
+  saved: tag.name,
+});
+
+const sameWords = (a: Words | null, b: Words | null) => a?.word1 === b?.word1 && a?.word2 === b?.word2;
+const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => id === b[i]);
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const without = <T>(record: Record<string, T>, ...keys: string[]) =>
+  Object.fromEntries(Object.entries(record).filter(([key]) => !keys.includes(key)));
+
+/** `list` with the `removed` keys back where they were in `before`: each after the one it used to follow, or else before
+ * the one it used to precede. Keys that weren't in `before` are left out. */
+export function putBack(list: string[], before: string[], removed: string[]): string[] {
+  const result = [...list];
+  before.forEach((key, i) => {
+    if (!removed.includes(key) || result.includes(key)) return;
+    const previous = before.slice(0, i).findLast((k) => result.includes(k));
+    const next = before.slice(i + 1).find((k) => result.includes(k));
+    const position = previous ? result.indexOf(previous) + 1 : next ? result.indexOf(next) : result.length;
+    result.splice(position, 0, key);
+  });
+  return result;
+}
+
+export class WordEditorStore {
+  private state = INITIAL;
+  private listeners = new Set<() => void>();
+  private nextKey = 1;
+  /** Cards whose saving loop is running, with its end. */
+  private saving = new Map<string, Promise<void>>();
+  private deleting = new Set<string>();
+  /** The card the cursor is in. */
+  private focused: string | null = null;
+  /** The last loaded pair: the next page starts after it. */
+  private cursor: PageCursor | null = null;
+  /** Goes up when the list starts again, so that a page asked for before isn't added to the new one. */
+  private listVersion = 0;
+  private reloadPending = false;
+  private isLoading = false;
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
+  private searchVersion = 0;
+
+  constructor(private userId: string) {}
+
+  getState = () => this.state;
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  private set(changes: Partial<EditorState>) {
+    this.state = { ...this.state, ...changes };
+    this.listeners.forEach((listener) => listener());
+  }
+
+  // ---- Loading ----
+
+  /** Loads the first page and the tags, once: a second answer would replace what has been added meanwhile. (In development
+   * React starts every page twice.) After a failure it can be called again. */
+  load = async () => {
+    if (this.isLoading || this.state.status === "ready") return;
+    this.isLoading = true;
+    this.set({ status: "loading" });
+    const [count, page, tags] = await Promise.all([
+      countPairs(this.userId),
+      fetchPairsPage(this.userId, 0, PAGE_SIZE - 1),
+      fetchTagsNewestFirst(this.userId),
+    ]);
+    this.isLoading = false;
+    const error = count.error ?? page.error ?? tags.error;
+    if (error) {
+      console.error("Error loading the Word Editor:", error);
+      this.set({ status: "failed" });
+      return;
+    }
+    this.showFirstPage(page.data!, count.count ?? 0);
+    this.set({ status: "ready", tags: tags.data!.map(loadedTag) });
+  };
+
+  private showFirstPage(rows: Pair[], totalCount: number) {
+    this.listVersion++;
+    const pairs = rows.map(loadedPair);
+    const browse = pairs.map((pair) => pair.key);
+    this.setCursor(rows);
+    this.set({
+      pairsByKey: Object.fromEntries(pairs.map((pair) => [pair.key, pair])),
+      browse,
+      totalCount,
+      hasMore: rows.length === PAGE_SIZE,
+      isLoadingMore: false,
+      errors: {},
+      selected: this.state.selected.filter((key) => browse.includes(key)),
+    });
+  }
+
+  private setCursor(rows: Pair[]) {
+    const last = rows.at(-1);
+    if (last) this.cursor = { created_at: last.created_at!, id: last.id };
+  }
+
+  loadMore = async () => {
+    const { isLoadingMore, query } = this.state;
+    if (isLoadingMore || query || !this.cursor) return;
+    const version = this.listVersion;
+    this.set({ isLoadingMore: true });
+    const { data, error } = await fetchPairsAfter(this.userId, this.cursor, PAGE_SIZE);
+    if (version !== this.listVersion) return;
+    if (error) {
+      console.error("Error fetching more pairs:", error);
+      this.set({ isLoadingMore: false });
+      return;
+    }
+    const { pairsByKey, browse } = this.state;
+    const keys = this.add(data, pairsByKey);
+    this.setCursor(data);
+    this.set({
+      pairsByKey: keys.pairsByKey,
+      browse: [...browse, ...keys.keys.filter((key) => !browse.includes(key))],
+      hasMore: data.length === PAGE_SIZE,
+      isLoadingMore: false,
+    });
+  };
+
+  /** Adds rows to the known pairs. One that's known already keeps its key, and what's typed in it. */
+  private add(rows: Pair[], known: Record<string, EditorPair>) {
+    const keyOfId = new Map(Object.values(known).map((pair) => [pair.id, pair.key]));
+    const pairsByKey = { ...known };
+    const keys = rows.map((row) => {
+      const key = keyOfId.get(row.id) ?? row.id;
+      const pair = pairsByKey[key];
+      const isBusy =
+        pair &&
+        (this.saving.has(key) || !sameWords(pair, pair.committed) || !sameWords(pair.committed, pair.saved));
+      if (!isBusy) pairsByKey[key] = { ...loadedPair(row), key };
+      return key;
+    });
+    return { pairsByKey, keys };
+  }
+
+  // ---- Pairs ----
+
+  private changePair(key: string, changes: Partial<EditorPair>) {
+    const pair = this.state.pairsByKey[key];
+    if (pair) this.set({ pairsByKey: { ...this.state.pairsByKey, [key]: { ...pair, ...changes } } });
+  }
+
+  private setError(key: string, error: PairErrors | null) {
+    const errors = without(this.state.errors, key);
+    this.set({ errors: error ? { ...errors, [key]: error } : errors });
+  }
+
+  /** Takes cards off the page. Returns how to bring (some of) them back where they were. */
+  private remove(keys: string[]) {
+    const { browse, results, pairsByKey, totalCount } = this.state;
+    const keep = (key: string) => !keys.includes(key);
+    this.set({
+      browse: browse.filter(keep),
+      results: results?.filter(keep) ?? null,
+      selected: this.state.selected.filter(keep),
+      errors: without(this.state.errors, ...keys),
+      totalCount: totalCount - keys.length,
+    });
+    return (back: string[]) => {
+      const now = this.state;
+      this.set({
+        pairsByKey: { ...now.pairsByKey, ...Object.fromEntries(back.map((key) => [key, pairsByKey[key]])) },
+        browse: putBack(now.browse, browse, back),
+        results: now.results && results ? putBack(now.results, results, back) : now.results,
+        totalCount: now.totalCount + back.length,
+      });
+    };
+  }
+
+  /** Takes away a card that was never saved. */
+  private discard(key: string) {
+    this.remove([key]);
+    this.set({ pairsByKey: without(this.state.pairsByKey, key) });
+  }
+
+  /** The new card that isn't complete yet, if there is one. */
+  private draft() {
+    return this.state.browse.find((key) => {
+      const pair = this.state.pairsByKey[key];
+      return pair.id === null && pair.committed === null;
+    });
+  }
+
+  get isAdding() {
+    return this.draft() !== undefined;
+  }
+
+  /** Puts an empty card at the top and returns its key. */
+  addPair = (): string => {
+    const existing = this.draft();
+    if (existing) return existing;
+    const key = `temp-${Date.now()}-${this.nextKey++}`;
+    const pair: EditorPair = { key, id: null, word1: "", word2: "", tag_ids: [], committed: null, saved: null };
+    this.set({
+      pairsByKey: { ...this.state.pairsByKey, [key]: pair },
+      browse: [key, ...this.state.browse],
+      totalCount: this.state.totalCount + 1,
+      confirmingPair: null,
+    });
+    return key;
+  };
+
+  enterPair = (key: string) => {
+    this.focused = key;
+    if (this.state.confirmingPair) this.set({ confirmingPair: null });
+  };
+
+  typeWord = (key: string, field: keyof Words, value: string) => {
+    this.changePair(key, { [field]: value });
+    const error = this.state.errors[key];
+    if (error?.[field]) this.setError(key, { ...error, [field]: undefined });
+  };
+
+  /** The cursor left the card: a complete change is saved. An emptied word gets a message, and a new card that's still
+   * empty just waits. */
+  leavePair = (key: string) => {
+    if (this.focused === key) this.focused = null;
+    this.commitPair(key);
+    this.reloadIfPending();
+  };
+
+  private commitPair(key: string): boolean {
+    const pair = this.state.pairsByKey[key];
+    if (!pair) return true;
+    const words = { word1: pair.word1.trim(), word2: pair.word2.trim() };
+    if (!words.word1 && !words.word2 && pair.id === null) return false;
+    if (!words.word1 || !words.word2) {
+      this.setError(key, {
+        word1: words.word1 ? undefined : "Word 1 cannot be empty",
+        word2: words.word2 ? undefined : "Word 2 cannot be empty",
+      });
+      return false;
+    }
+    this.changePair(key, { ...words, committed: words });
+    this.setError(key, null);
+    this.savePair(key);
+    return true;
+  }
+
+  /** Escape: back to what was there before. A new card goes away. */
+  cancelPair = (key: string) => {
+    const pair = this.state.pairsByKey[key];
+    if (!pair) return;
+    if (!pair.committed) this.discard(key);
+    else {
+      this.changePair(key, pair.committed);
+      this.setError(key, null);
+    }
+  };
+
+  /** Enter in the second word of a card that's still empty. */
+  discardIfEmpty = (key: string) => {
+    const pair = this.state.pairsByKey[key];
+    if (pair && !pair.committed && !pair.word1.trim() && !pair.word2.trim()) this.discard(key);
+  };
+
+  retryPair = (key: string) => {
+    this.commitPair(key);
+  };
+
+  /** Ticks or unticks a tag, and saves that at once. A new card takes its tags along when it's saved. */
+  toggleTag = (key: string, tagId: string) => {
+    const pair = this.state.pairsByKey[key];
+    if (!pair) return;
+    const tag_ids = pair.tag_ids.includes(tagId) ? pair.tag_ids.filter((id) => id !== tagId) : [...pair.tag_ids, tagId];
+    this.changePair(key, { tag_ids });
+    if (this.state.errors[key]?.general) this.setError(key, { ...this.state.errors[key], general: undefined });
+    this.savePair(key);
+  };
+
+  /** Runs a card's saving loop, one at a time: a new pair is added once, and a later change never overtakes an earlier
+   * one. A loop that's running looks for further changes before it ends. Its end is marked in the same moment as that
+   * last look, so a change can't fall between the two. */
+  private saveOnce(key: string, loop: (end: () => void) => Promise<void>) {
+    if (this.saving.has(key)) return;
+    let resolveEnd = () => {};
+    this.saving.set(key, new Promise((resolve) => (resolveEnd = resolve)));
+    void loop(() => {
+      this.saving.delete(key);
+      resolveEnd();
+    });
+  }
+
+  private savePair = (key: string) => this.saveOnce(key, (end) => this.runPairSaves(key, end));
+
+  /** Brings the database up to what was committed. */
+  private async runPairSaves(key: string, end: () => void) {
+    try {
+      for (;;) {
+        const pair = this.state.pairsByKey[key];
+        if (!pair?.committed || this.deleting.has(key)) return;
+        const { committed, saved, tag_ids, id } = pair;
+
+        let error: PostgrestError | null;
+        if (id === null) {
+          const response = await insertPair({ ...committed, tag_ids, user_id: this.userId });
+          error = response.error;
+          if (!error) this.changePair(key, { id: response.data![0].id, saved: { ...committed, tag_ids } });
+        } else {
+          const words = sameWords(committed, saved) ? {} : committed;
+          const tags = sameIds(tag_ids, saved!.tag_ids) ? {} : { tag_ids };
+          const changes = { ...words, ...tags };
+          if (Object.keys(changes).length === 0) return;
+          ({ error } = await updatePair(id, changes));
+          if (!error) this.changePair(key, { saved: { ...committed, tag_ids } });
+          else if ("tag_ids" in changes && !("word1" in changes)) {
+            // A tick that couldn't be saved goes back.
+            console.error("Error updating tags:", error);
+            this.changePair(key, { tag_ids: saved!.tag_ids });
+            this.setError(key, { general: "Failed to update tags. Please try again." });
+            return;
+          }
+        }
+
+        if (error) {
+          console.error("Error saving pair:", error);
+          this.setError(key, {
+            canRetry: true,
+            general: isAccountFull(error)
+              ? "Your library is full. It can hold 25,000 pairs."
+              : id === null
+                ? "Failed to add new pair. Please try again."
+                : "Failed to update pair. Please try again.",
+          });
+          return;
+        }
+      }
+    } finally {
+      end();
+    }
+  }
+
+  askToDeletePair = (key: string) => {
+    const pair = this.state.pairsByKey[key];
+    if (!pair) return;
+    // A card that was never saved has nothing to confirm.
+    if (pair.id === null && !this.saving.has(key)) this.discard(key);
+    else this.set({ confirmingPair: key });
+  };
+
+  cancelDelete = () => this.set({ confirmingPair: null, confirmingTag: null });
+
+  deletePair = async (key: string) => {
+    if (this.deleting.has(key) || !this.state.pairsByKey[key]) return;
+    this.deleting.add(key);
+    this.set({ confirmingPair: null });
+    const bringBack = this.remove([key]);
+    await this.saving.get(key);
+    const id = this.state.pairsByKey[key]?.id;
+    const { error } = id ? await deletePair(id) : { error: null };
+    this.deleting.delete(key);
+    if (error) {
+      console.error("Error deleting pair:", error);
+      bringBack([key]);
+      this.setError(key, { general: "Failed to delete pair. Please try again." });
+      return;
+    }
+    this.set({ pairsByKey: without(this.state.pairsByKey, key) });
+  };
+
+  // ---- Selecting several pairs ----
+
+  startSelecting = () => {
+    this.finishPairs();
+    this.set({ isSelecting: true, selected: [], confirmingPair: null });
+  };
+
+  stopSelecting = () => this.set({ isSelecting: false, selected: [] });
+
+  toggleSelected = (key: string) => {
+    const { selected } = this.state;
+    this.set({ selected: selected.includes(key) ? selected.filter((k) => k !== key) : [...selected, key] });
+  };
+
+  deleteSelected = async () => {
+    const keys = this.state.selected;
+    if (keys.length === 0) return;
+    keys.forEach((key) => this.deleting.add(key));
+    const bringBack = this.remove(keys);
+    this.set({ isSelecting: false, selected: [] });
+    await Promise.all(keys.map((key) => this.saving.get(key)));
+    const { pairsByKey } = this.state;
+    const keyOfId = new Map(keys.flatMap((key) => (pairsByKey[key]?.id ? [[pairsByKey[key].id!, key] as const] : [])));
+    const { error, deletedIds } = await deletePairs([...keyOfId.keys()]);
+    keys.forEach((key) => this.deleting.delete(key));
+    if (!error) return;
+    console.error("Error deleting pairs:", error);
+    const back = [...keyOfId].filter(([id]) => !deletedIds.includes(id)).map(([, key]) => key);
+    bringBack(back);
+    const failed = { general: "Failed to delete pair. Please try again." };
+    this.set({ errors: { ...this.state.errors, ...Object.fromEntries(back.map((key) => [key, failed])) } });
+  };
+
+  // ---- Search ----
+
+  /** The last results stay until the new ones are there. */
+  search = (query: string) => {
+    clearTimeout(this.searchTimer);
+    const version = ++this.searchVersion;
+    if (!query.trim()) {
+      this.set({ query, results: null, isSearching: false, searchFailed: false });
+      this.reloadIfPending();
+      return;
+    }
+    this.set({ query, isSearching: true });
+    this.searchTimer = setTimeout(async () => {
+      const tags = await findTagIdsByName(this.userId, query);
+      const found = tags.error
+        ? tags
+        : await searchPairs(
+            this.userId,
+            query,
+            tags.data.map((tag) => tag.id),
+          );
+      if (version !== this.searchVersion) return;
+      if (found.error) {
+        console.error("Error searching:", found.error);
+        this.set({ results: [], isSearching: false, searchFailed: true });
+        return;
+      }
+      const { pairsByKey, keys } = this.add(found.data as Pair[], this.state.pairsByKey);
+      // One whose delete is on its way isn't shown again.
+      this.set({
+        pairsByKey,
+        results: keys.filter((key) => !this.deleting.has(key)),
+        isSearching: false,
+        searchFailed: false,
+      });
+    }, SEARCH_DELAY);
+  };
+
+  // ---- Import ----
+
+  /** Shows imported pairs. More than a page of them isn't added to the list; it starts again from its first page. */
+  addImported = (rows: Pair[]) => {
+    if (rows.length > PAGE_SIZE) {
+      this.reloadPending = true;
+      this.reloadIfPending();
+      return;
+    }
+    const { pairsByKey, keys } = this.add(rows, this.state.pairsByKey);
+    this.set({
+      pairsByKey,
+      browse: [...keys, ...this.state.browse],
+      totalCount: this.state.totalCount + rows.length,
+    });
+  };
+
+  /** Waits while the cursor is in a card or there's a search: the card may not be on the first page. */
+  private async reloadIfPending() {
+    if (!this.reloadPending || this.focused || this.state.query) return;
+    this.reloadPending = false;
+    this.finishPairs();
+    await Promise.all(this.saving.values());
+    const [count, page] = await Promise.all([
+      countPairs(this.userId),
+      fetchPairsPage(this.userId, 0, PAGE_SIZE - 1),
+    ]);
+    if (count.error || page.error) {
+      console.error("Error showing the imported pairs:", count.error ?? page.error);
+      this.set({ status: "failed" });
+      return;
+    }
+    // A card was entered meanwhile: wait until it's left.
+    if (this.focused) this.reloadPending = true;
+    else this.showFirstPage(page.data, count.count ?? 0);
+  }
+
+  // ---- Tags ----
+
+  private changeTag(key: string, changes: Partial<EditorTag>) {
+    this.set({ tags: this.state.tags.map((tag) => (tag.key === key ? { ...tag, ...changes } : tag)) });
+  }
+
+  private setTagError(key: string, text: string | null, canRetry = false) {
+    const tagErrors = without(this.state.tagErrors, key);
+    this.set({ tagErrors: text ? { ...tagErrors, [key]: { text, canRetry } } : tagErrors });
+  }
+
+  get isAddingTag() {
+    return this.state.tags.some((tag) => tag.committed === null);
+  }
+
+  addTag = (): string => {
+    const existing = this.state.tags.find((tag) => tag.committed === null);
+    if (existing) return existing.key;
+    const key = `temp-${Date.now()}-${this.nextKey++}`;
+    this.set({
+      tags: [{ key, id: null, name: "", committed: null, saved: null }, ...this.state.tags],
+      confirmingTag: null,
+    });
+    return key;
+  };
+
+  enterTag = () => {
+    if (this.state.confirmingTag) this.set({ confirmingTag: null });
+  };
+
+  typeTag = (key: string, name: string) => {
+    this.changeTag(key, { name });
+    this.setTagError(key, null);
+  };
+
+  leaveTag = (key: string) => {
+    this.commitTag(key);
+  };
+
+  private commitTag(key: string): boolean {
+    const tag = this.state.tags.find((t) => t.key === key);
+    if (!tag) return true;
+    // Names are saved trimmed, and compared trimmed and ignoring case, so "Verbs " can't sit next to "Verbs".
+    const name = tag.name.trim();
+    if (!name) {
+      if (tag.committed !== null) this.setTagError(key, "Tag name cannot be empty.");
+      return false;
+    }
+    if (this.state.tags.some((other) => other.key !== key && sameName(other.name, name))) {
+      this.setTagError(key, "A tag with this name already exists.");
+      return false;
+    }
+    this.changeTag(key, { name, committed: name });
+    this.setTagError(key, null);
+    this.saveTag(key);
+    return true;
+  }
+
+  cancelTag = (key: string) => {
+    const tag = this.state.tags.find((t) => t.key === key);
+    if (!tag) return;
+    if (tag.committed === null) this.set({ tags: this.state.tags.filter((t) => t.key !== key) });
+    else this.changeTag(key, { name: tag.committed });
+    this.setTagError(key, null);
+  };
+
+  private saveTag = (key: string) => this.saveOnce(key, (end) => this.runTagSaves(key, end));
+
+  private async runTagSaves(key: string, end: () => void) {
+    try {
+      for (;;) {
+        const tag = this.state.tags.find((t) => t.key === key);
+        if (!tag || tag.committed === null || tag.committed === tag.saved || this.deleting.has(key)) return;
+        const { id, committed } = tag;
+        let error: PostgrestError | null;
+        if (id === null) {
+          const response = await insertTag(this.userId, committed);
+          error = response.error;
+          if (!error) this.changeTag(key, { id: response.data![0].id, saved: committed });
+        } else {
+          ({ error } = await renameTag(id, committed));
+          if (!error) this.changeTag(key, { saved: committed });
+        }
+        if (error) {
+          console.error("Error saving tag:", error);
+          this.setTagError(
+            key,
+            isAccountFull(error)
+              ? "You can't add more tags. The limit is 200."
+              : id === null
+                ? "Failed to add new tag. Please try again."
+                : "Failed to update tag. Please try again.",
+            true,
+          );
+          return;
+        }
+      }
+    } finally {
+      end();
+    }
+  }
+
+  askToDeleteTag = (key: string) => {
+    const tag = this.state.tags.find((t) => t.key === key);
+    if (!tag) return;
+    if (tag.id === null && !this.saving.has(key)) {
+      this.set({ tags: this.state.tags.filter((t) => t.key !== key) });
+      this.setTagError(key, null);
+    } else this.set({ confirmingTag: key });
+  };
+
+  deleteTag = async (key: string) => {
+    if (this.deleting.has(key)) return;
+    const before = this.state.tags;
+    this.deleting.add(key);
+    this.set({ confirmingTag: null });
+    await this.saving.get(key);
+    const tag = this.state.tags.find((t) => t.key === key);
+    this.set({ tags: this.state.tags.filter((t) => t.key !== key) });
+    const id = tag?.id;
+    const { error } = id ? await deleteTag(id) : { error: null };
+    this.deleting.delete(key);
+    if (error) {
+      console.error("Error deleting tag:", error);
+      const keys = putBack(
+        this.state.tags.map((t) => t.key),
+        before.map((t) => t.key),
+        [key],
+      );
+      const byKey = new Map([...this.state.tags, tag!].map((t) => [t.key, t]));
+      this.set({ tags: keys.map((k) => byKey.get(k)!) });
+      this.setTagError(key, "Failed to delete tag. Please try again.");
+      return;
+    }
+    if (!id) return;
+    const drop = (ids: string[]) => ids.filter((tagId) => tagId !== id);
+    this.set({
+      pairsByKey: Object.fromEntries(
+        Object.entries(this.state.pairsByKey).map(([pairKey, pair]) => [
+          pairKey,
+          pair.tag_ids.includes(id)
+            ? { ...pair, tag_ids: drop(pair.tag_ids), saved: pair.saved && { ...pair.saved, tag_ids: drop(pair.saved.tag_ids) } }
+            : pair,
+        ]),
+      ),
+    });
+    removeTagFromAllPairs(this.userId, id).catch((cleanupError) =>
+      console.error("Error updating pairs after tag deletion:", cleanupError),
+    );
+  };
+
+  // ---- Finishing what's open ----
+
+  /** Saves every complete change, puts emptied words back, and takes away a new card that isn't complete. */
+  private finishPairs() {
+    this.focused = null;
+    for (const pair of Object.values(this.state.pairsByKey)) {
+      if (this.deleting.has(pair.key)) continue;
+      const isOpen = !pair.committed || !sameWords(pair, pair.committed) || this.state.errors[pair.key]?.canRetry;
+      if (isOpen && !this.commitPair(pair.key)) this.cancelPair(pair.key);
+    }
+  }
+
+  private finishTags() {
+    for (const tag of this.state.tags) {
+      const isOpen = tag.name !== tag.committed || this.state.tagErrors[tag.key]?.canRetry;
+      if (isOpen && !this.commitTag(tag.key)) this.cancelTag(tag.key);
+    }
+  }
+
+  /** Switching between Words and Tags, so no empty card is left behind. */
+  switchSection = () => {
+    this.finishPairs();
+    this.finishTags();
+    this.set({ confirmingPair: null, confirmingTag: null, isSelecting: false, selected: [] });
+  };
+
+  /** The page is being left or hidden: what's complete is saved, the rest stays as it is. */
+  saveComplete = () => {
+    for (const pair of Object.values(this.state.pairsByKey)) {
+      if (pair.word1.trim() && pair.word2.trim() && !sameWords(pair, pair.committed)) this.commitPair(pair.key);
+    }
+    for (const tag of this.state.tags) {
+      if (tag.name.trim() && tag.name !== tag.committed) this.commitTag(tag.key);
+    }
+  };
+
+  dispose = () => {
+    clearTimeout(this.searchTimer);
+    this.saveComplete();
+  };
+}

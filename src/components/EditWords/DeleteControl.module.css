@@ -1,0 +1,138 @@
+/* Two 96 × 48 buttons, 12px apart. The second slides out from behind the first. */
+.control {
+  --travel: 108px;
+  position: relative;
+  height: 48px;
+  width: 96px;
+  flex-shrink: 0;
+}
+
+.control[data-asking] {
+  width: calc(96px + var(--travel));
+}
+
+.control button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 48px;
+  width: 96px;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text);
+  background-color: var(--color-background);
+  border: 1px solid var(--color-background-secondary);
+  border-radius: 20px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.control button:active {
+  background-color: var(--color-background-highlight);
+}
+
+.control button:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+  z-index: 1;
+}
+
+/* The two symbols change in place, as if coming into focus. */
+.control button svg {
+  grid-area: 1 / 1;
+  transition:
+    opacity 180ms ease-out,
+    transform 180ms ease-out,
+    filter 180ms ease-out;
+}
+
+.control:not([data-asking]) button svg:last-child,
+.control[data-asking] button svg:first-child {
+  opacity: 0;
+  transform: scale(0.9);
+  filter: blur(5px);
+}
+
+.control .confirm {
+  left: var(--travel);
+  color: var(--color-text-danger);
+  animation: appear 200ms ease-out 80ms backwards;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* While they move, the buttons are see-through and the drops show behind them. */
+.control[data-moving] button {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.drops {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.control[data-moving] .drops {
+  visibility: visible;
+}
+
+/* The blur needs room around the drops. Colours are solid here: the filter cuts by how solid something is. */
+.layer {
+  position: absolute;
+  inset: -24px auto -24px -24px;
+  width: calc(96px + var(--travel) + 60px);
+  filter: url(#drops);
+}
+
+.layer span {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  height: 48px;
+  width: 96px;
+  background-color: color-mix(in srgb, var(--color-text) 45%, var(--color-card));
+  border-radius: 20px;
+}
+
+.layer[data-layer="face"] span {
+  top: 25px;
+  left: 25px;
+  height: 46px;
+  width: 94px;
+  background-color: var(--color-background);
+  border-radius: 19px;
+}
+
+.layer span + span {
+  transition: transform 180ms ease-out;
+}
+
+.control[data-asking] .layer span + span {
+  transform: translateX(var(--travel));
+  transition: transform 320ms cubic-bezier(0.3, 1.25, 0.6, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .control[data-moving] .drops {
+    visibility: hidden;
+  }
+
+  .control[data-moving] button {
+    background-color: var(--color-background);
+    border-color: var(--color-background-secondary);
+  }
+
+  .control button svg,
+  .control .confirm {
+    transition: none;
+    animation: none;
+  }
+}

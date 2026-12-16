@@ -102,8 +102,9 @@ async function openTags(page: Page) {
 }
 const tagRow = (page: Page, name: string) =>
   page.locator("main li").filter({ has: page.locator(`input[value="${name}"]`) });
-// Only the tag being edited has an enabled input.
-const editingTagInput = (page: Page) => page.locator('main li input[placeholder="Tag names must be unique"]:enabled');
+const tagInput = (page: Page, id: string) => page.locator(`[id="tag-${id}"]`);
+// A new tag's card is at the top until it's saved and the page is loaded again.
+const newTagInput = (page: Page) => page.locator('input[id^="tag-temp-"]');
 
 // Search is debounced, so wait for its pairs request; until then the list still shows the unfiltered page.
 async function search(page: Page, query: string) {
@@ -135,9 +136,8 @@ test.describe("pairs", () => {
     const [pair] = await seedPairs([{ word1: uid("empty"), word2: "uno" }]);
     await openEditor(page);
     const row = pairRow(page, pair.id);
-    await row.getByRole("button", { name: "Edit", exact: true }).click();
     await row.locator('input[id^="word2-"]').fill("   ");
-    await row.getByRole("button", { name: "Confirm edit" }).click();
+    await row.locator('input[id^="word2-"]').blur();
 
     await expect(row.getByText("Word 2 cannot be empty")).toBeVisible();
     await settle(page);
@@ -148,32 +148,32 @@ test.describe("pairs", () => {
     const [pair] = await seedPairs([{ word1: uid("edit"), word2: "uno" }]);
     await openEditor(page);
     const row = pairRow(page, pair.id);
-    await row.getByRole("button", { name: "Edit", exact: true }).click();
     await row.locator('input[id^="word1-"]').fill(`${pair.word1}x`);
     await row.locator('input[id^="word2-"]').fill("dos");
-    await row.getByRole("button", { name: "Confirm edit" }).click();
+    await page.getByRole("heading", { name: "Word Editor" }).click(); // a click anywhere else saves
 
     await expect.poll(async () => (await pairById(pair.id))?.word2).toBe("dos");
     expect(await pairById(pair.id)).toEqual({ ...pair, word1: `${pair.word1}x`, word2: "dos" });
   });
 
-  test("cancelling an edit (button or Escape) leaves the row unchanged", async ({ page }) => {
+  test("Escape leaves the row unchanged", async ({ page }) => {
     const [pair] = await seedPairs([{ word1: uid("cancel"), word2: "uno" }]);
     await openEditor(page);
-    const row = pairRow(page, pair.id);
-
-    await row.getByRole("button", { name: "Edit", exact: true }).click();
-    await row.locator('input[id^="word2-"]').fill("changed");
-    await row.getByRole("button", { name: "Cancel edit" }).click();
-    await expect(row.locator('input[id^="word2-"]')).toHaveValue("uno");
-
-    await row.getByRole("button", { name: "Edit", exact: true }).click();
-    await row.locator('input[id^="word2-"]').fill("changed");
-    await row.locator('input[id^="word2-"]').press("Escape");
-    await expect(row.locator('input[id^="word2-"]')).toHaveValue("uno");
-
+    const input = pairRow(page, pair.id).locator('input[id^="word2-"]');
+    await input.fill("changed");
+    await input.press("Escape");
+    await expect(input).toHaveValue("uno");
     await settle(page);
     expect(await pairById(pair.id)).toEqual(pair);
+  });
+
+  test("going straight from one pair to the next saves both", async ({ page }) => {
+    const [a, b] = await seedPairs([{ word1: uid("a") }, { word1: uid("b") }]);
+    await openEditor(page);
+    await pairRow(page, a.id).locator('input[id^="word2-"]').fill("dos");
+    await pairRow(page, b.id).locator('input[id^="word2-"]').fill("tres");
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => [(await pairById(a.id))?.word2, (await pairById(b.id))?.word2]).toEqual(["dos", "tres"]);
   });
 
   test("deleting a pair removes its row", async ({ page }) => {
@@ -187,28 +187,32 @@ test.describe("pairs", () => {
     expect(await pairById(other.id)).toEqual(other);
   });
 
-  test("removing an unsaved new pair (delete, cancel, Escape, editing another) leaves the pair numbers right", async ({
+  test("taking away a new pair (Delete, Escape, Enter while empty, switching to Tags) leaves the numbers right", async ({
     page,
   }) => {
     const [first] = await seedPairs([{ word1: uid("num") }]);
     await openEditor(page);
-    const numberOf = (id: string) => pairRow(page, id).locator('p[class*="pairCount"]').innerText();
+    const numberOf = (id: string) => pairRow(page, id).locator('[class*="number"]').innerText();
     const before = await numberOf(first.id);
     const newRow = page.locator("main li").filter({ has: page.locator('input[id^="word1-temp-"]') });
 
     const removals: [string, () => Promise<void>][] = [
       ["delete", async () => { await newRow.getByRole("button", { name: "Delete", exact: true }).click(); }],
-      ["cancel", async () => { await newRow.getByRole("button", { name: "Cancel edit" }).click(); }],
       ["escape", async () => { await page.locator('input[id^="word1-temp-"]').press("Escape"); }],
-      ["edit another", async () => { await pairRow(page, first.id).getByRole("button", { name: "Edit", exact: true }).click(); }],
+      ["enter", async () => { await page.locator('input[id^="word2-temp-"]').press("Enter"); }],
+      ["tags", async () => {
+        await page.locator('input[id^="word1-temp-"]').fill("half a pair");
+        await page.getByRole("tab", { name: "Tags" }).click();
+        await page.getByRole("tab", { name: "Words" }).click();
+      }],
     ];
     for (const [how, remove] of removals) {
       await page.getByRole("button", { name: "Add word pair" }).click();
       await expect(newRow).toHaveCount(1);
+      await expect(page.locator('input[id^="word1-temp-"]')).toBeFocused();
       await remove();
       await expect(newRow, how).toHaveCount(0);
       expect(await numberOf(first.id), how).toBe(before);
-      if (how === "edit another") await pairRow(page, first.id).getByRole("button", { name: "Cancel edit" }).click();
     }
   });
 
@@ -216,18 +220,18 @@ test.describe("pairs", () => {
     const [a, b, c] = await seedPairs([{ word1: uid("bulk") }, { word1: uid("bulk") }, { word1: uid("bulk") }]);
     await openEditor(page);
     await page.getByRole("button", { name: "Select multiple" }).click();
-    await pairRow(page, a.id).getByRole("button", { name: "Select", exact: true }).click();
-    await pairRow(page, b.id).getByRole("button", { name: "Select", exact: true }).click();
+    await pairRow(page, a.id).click(); // anywhere on the card
+    await pairRow(page, b.id).getByRole("button", { name: `Select ${b.word1}` }).click();
 
-    await page.getByRole("button", { name: "Delete (2)" }).click();
+    await page.getByRole("button", { name: "Delete 2 selected" }).click();
     await expect(page.getByRole("heading", { name: "Delete 2 word pairs?" })).toBeVisible();
-    await page.locator("button", { hasText: /^Cancel$/ }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
     await settle(page);
     expect(await pairById(a.id)).not.toBeNull();
     expect(await pairById(b.id)).not.toBeNull();
 
-    await page.getByRole("button", { name: "Delete (2)" }).click();
-    await page.locator("button", { hasText: /^Delete$/ }).click();
+    await page.getByRole("button", { name: "Delete 2 selected" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
     await expect.poll(async () => [await pairById(a.id), await pairById(b.id)]).toEqual([null, null]);
     expect(await pairById(c.id)).toEqual(c);
   });
@@ -238,12 +242,11 @@ test.describe("35-character word limit", () => {
     const [pair] = await seedPairs([{ word1: uid("long"), word2: "uno" }]);
     await openEditor(page);
     const row = pairRow(page, pair.id);
-    await row.getByRole("button", { name: "Edit", exact: true }).click();
     const input = row.locator('input[id^="word2-"]');
     await input.fill("");
     await input.pressSequentially("a".repeat(36));
     await expect(input).toHaveValue("a".repeat(35));
-    await row.getByRole("button", { name: "Confirm edit" }).click();
+    await input.press("Enter");
 
     await expect.poll(async () => (await pairById(pair.id))?.word2).toBe("a".repeat(35));
   });
@@ -263,8 +266,8 @@ test.describe("tags", () => {
     await openEditor(page);
     await openTags(page);
     await page.getByRole("button", { name: "Add tag" }).click();
-    await editingTagInput(page).fill(name);
-    await editingTagInput(page).press("Enter");
+    await newTagInput(page).fill(name);
+    await newTagInput(page).press("Enter");
 
     await expect.poll(() => tagsNamed(name)).toHaveLength(1);
     expect((await tagsNamed(name))[0]).toMatchObject({ name, user_id: userId });
@@ -274,9 +277,8 @@ test.describe("tags", () => {
     const tag = await seedTag(uid("t"));
     await openEditor(page);
     await openTags(page);
-    await tagRow(page, tag.name).getByRole("button", { name: "Edit", exact: true }).click();
-    await editingTagInput(page).fill(`${tag.name}r`);
-    await editingTagInput(page).press("Enter");
+    await tagInput(page, tag.id).fill(`${tag.name}r`);
+    await tagInput(page, tag.id).press("Enter");
 
     await expect.poll(() => tagsNamed(`${tag.name}r`)).toEqual([{ ...tag, name: `${tag.name}r` }]);
   });
@@ -286,26 +288,30 @@ test.describe("tags", () => {
     await openEditor(page);
     await openTags(page);
     await page.getByRole("button", { name: "Add tag" }).click();
-    await editingTagInput(page).fill(tag.name.toUpperCase());
-    await editingTagInput(page).press("Enter");
+    await newTagInput(page).fill(tag.name.toUpperCase());
+    await newTagInput(page).press("Enter");
 
     await expect(page.getByText("A tag with this name already exists.")).toBeVisible();
     await settle(page);
     expect(await tagsNamed(tag.name, { ignoreCase: true })).toEqual([tag]);
   });
 
-  test("an empty name shows an error and writes nothing", async ({ page }) => {
-    const { count: before } = await supabase.from("tags").select("*", { count: "exact", head: true });
+  test("an emptied name shows an error and writes nothing; a new tag without a name goes away", async ({ page }) => {
+    const tag = await seedTag(uid("t"));
+    const count = async () => (await supabase.from("tags").select("*", { count: "exact", head: true })).count;
+    const before = await count();
     await openEditor(page);
     await openTags(page);
-    await page.getByRole("button", { name: "Add tag" }).click();
-    await editingTagInput(page).fill("   ");
-    await editingTagInput(page).press("Enter");
-
+    await tagInput(page, tag.id).fill("   ");
+    await tagInput(page, tag.id).press("Enter");
     await expect(page.getByText("Tag name cannot be empty.")).toBeVisible();
+    await page.getByRole("button", { name: "Add tag" }).click();
+    await newTagInput(page).press("Enter");
+    await expect(newTagInput(page)).toHaveCount(0);
+
     await settle(page);
-    const { count: after } = await supabase.from("tags").select("*", { count: "exact", head: true });
-    expect(after).toBe(before);
+    expect(await count()).toBe(before);
+    expect(await tagsNamed(tag.name)).toEqual([tag]);
   });
 
   test("the name input stops at 15 characters", async ({ page }) => {
@@ -313,9 +319,9 @@ test.describe("tags", () => {
     await openEditor(page);
     await openTags(page);
     await page.getByRole("button", { name: "Add tag" }).click();
-    await editingTagInput(page).pressSequentially(`${name}y`);
-    await expect(editingTagInput(page)).toHaveValue(name);
-    await editingTagInput(page).press("Enter");
+    await newTagInput(page).pressSequentially(`${name}y`);
+    await expect(newTagInput(page)).toHaveValue(name);
+    await newTagInput(page).press("Enter");
 
     await expect.poll(() => tagsNamed(name)).toHaveLength(1);
   });
@@ -327,15 +333,14 @@ test.describe("tags", () => {
     await openEditor(page);
     await openTags(page);
     await page.getByRole("button", { name: "Add tag" }).click();
-    await editingTagInput(page).fill(`${name}  `);
-    await editingTagInput(page).press("Enter");
+    await newTagInput(page).fill(`${name}  `);
+    await newTagInput(page).press("Enter");
     await expect.poll(() => tagsNamed(name)).toHaveLength(1);
 
     // The new name with its spaces stays within the 15-character limit, so nothing is cut off before saving.
     const renamed = `${E2E_PREFIX}${run}r`;
-    await tagRow(page, existing.name).getByRole("button", { name: "Edit", exact: true }).click();
-    await editingTagInput(page).fill(` ${renamed} `);
-    await editingTagInput(page).press("Enter");
+    await tagInput(page, existing.id).fill(` ${renamed} `);
+    await tagInput(page, existing.id).press("Enter");
     await expect.poll(async () => (await supabase.from("tags").select("name").eq("id", existing.id).single()).data?.name).toBe(
       renamed,
     );
@@ -346,8 +351,8 @@ test.describe("tags", () => {
     await openEditor(page);
     await openTags(page);
     await page.getByRole("button", { name: "Add tag" }).click();
-    await editingTagInput(page).fill(` ${tag.name} `);
-    await editingTagInput(page).press("Enter");
+    await newTagInput(page).fill(` ${tag.name} `);
+    await newTagInput(page).press("Enter");
 
     await expect(page.getByText("A tag with this name already exists.")).toBeVisible();
     await settle(page);
@@ -360,15 +365,15 @@ test.describe("tags", () => {
     await openEditor(page);
     const row = pairRow(page, pair.id);
 
-    await row.getByRole("button", { name: "Edit", exact: true }).click(); // editing also opens the pair's tag list
-    await row.getByText(tag.name).click();
-    await row.getByRole("button", { name: "Confirm edit" }).click();
-    await expect.poll(async () => (await pairById(pair.id))?.tag_ids).toEqual([tag.id]);
+    await row.getByRole("button", { name: "Tags: none" }).click();
+    await row.getByRole("checkbox", { name: tag.name }).check();
+    await expect.poll(async () => (await pairById(pair.id))?.tag_ids).toEqual([tag.id]); // at once, with the list open
+    expect(await pairById(pair.id)).toEqual({ ...pair, tag_ids: [tag.id] });
 
-    await row.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await row.getByRole("button", { name: `Tags: ${tag.name}` }).click();
     await expect(row.getByRole("checkbox", { name: tag.name })).toBeChecked();
-    await row.getByText(tag.name).click();
-    await row.getByRole("button", { name: "Confirm edit" }).click();
+    await row.getByRole("checkbox", { name: tag.name }).uncheck();
     await expect.poll(async () => (await pairById(pair.id))?.tag_ids).toEqual([]);
   });
 });
@@ -418,11 +423,12 @@ test.describe("deleting a tag", () => {
     const consoleErrors = collectConsoleErrors(page);
 
     await openEditor(page);
-    await page.getByRole("button", { name: "Add word pair" }).click(); // a new pair opens its tag list
+    await page.getByRole("button", { name: "Add word pair" }).click();
     await page.locator('input[id^="word1-temp-"]').fill(word);
     await page.locator('input[id^="word2-temp-"]').fill("uno");
-    await page.locator("main li").filter({ has: page.locator('input[id^="word1-temp-"]') }).getByText(tag.name).click();
-    await page.getByRole("button", { name: "Confirm edit" }).click();
+    const newRow = page.locator("main li").filter({ has: page.locator('input[id^="word1-temp-"]') });
+    await newRow.getByRole("button", { name: "Tags: none" }).click();
+    await newRow.getByRole("checkbox", { name: tag.name }).check();
     await expect.poll(async () => (await pairsWhere("word1", word))[0]?.tag_ids).toEqual([tag.id]);
 
     await deleteTagInEditor(page, tag.name);
@@ -630,9 +636,8 @@ test.describe("search", () => {
     await openEditor(page);
 
     const editedRow = pairRow(page, edited.id);
-    await editedRow.getByRole("button", { name: "Edit", exact: true }).click();
     await editedRow.locator('input[id^="word2-"]').fill("dos");
-    await editedRow.getByRole("button", { name: "Confirm edit" }).click();
+    await editedRow.locator('input[id^="word2-"]').press("Enter");
     await expect.poll(async () => (await pairById(edited.id))?.word2).toBe("dos");
 
     const deletedRow = pairRow(page, deleted.id);

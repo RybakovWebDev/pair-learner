@@ -3,6 +3,19 @@
   min-width: 0;
 }
 
+.contentRow {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.contentRow .trigger {
+  width: 2.75rem;
+  flex-shrink: 0;
+  justify-content: center;
+}
+
 .trigger {
   min-height: 2.75rem;
   width: 100%;

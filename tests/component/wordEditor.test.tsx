@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 //
-// The Word Editor page against an in-memory database: what it shows and saves when requests fail, and the pair numbers.
-// The E2E tests cover the same page against the real database; failures can only be staged here.
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+// The Word Editor page against an in-memory database: what it shows and what it saves, also when requests are slow or
+// fail. The E2E tests cover the same page against the real database; failures can only be staged here.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { db } = await vi.hoisted(async () => {
@@ -23,8 +24,6 @@ import EditWords from "@/components/EditWords";
 
 // --- helpers ---
 
-const LOAD_ERROR = /Failed to load your data/;
-
 const pair = (n: number, word1: string, word2: string, tag_ids: string[] = []) => ({
   id: `pair-${n}`,
   user_id: "u",
@@ -33,38 +32,38 @@ const pair = (n: number, word1: string, word2: string, tag_ids: string[] = []) =
   tag_ids,
   created_at: new Date(Date.UTC(2025, 0, n)).toISOString(),
 });
-const tag = (id: string, name: string) => ({ id, name, user_id: "u", created_at: "2025-01-01T00:00:00Z" });
+const tag = (id: string, name: string, n = 1) => ({ id, name, user_id: "u", created_at: new Date(Date.UTC(2025, 0, n)).toISOString() });
 // Newest first on the page: Dog (2), Cat (1).
 const CAT = pair(1, "Cat", "Gato");
 const DOG = pair(2, "Dog", "Perro");
 
-const wordInputs = () => [...document.querySelectorAll<HTMLInputElement>('input[id^="word1-"]')];
+const word1s = () => [...document.querySelectorAll<HTMLInputElement>('input[id^="word1-"]')];
+const word2Of = (row: Element) => row.querySelector<HTMLInputElement>('input[id^="word2-"]')!;
+const word1Of = (row: Element) => row.querySelector<HTMLInputElement>('input[id^="word1-"]')!;
+const numberOf = (row: Element) => row.querySelector('[class*="number"]')!.textContent;
 /** Every pair on the page as "number word1/word2". */
-const shownPairs = () =>
-  wordInputs().map((input) => {
+const shown = () =>
+  word1s().map((input) => {
     const row = input.closest("li")!;
-    const number = [...row.querySelectorAll("p")].at(-1)!.textContent;
-    return `${number} ${input.value}/${row.querySelector<HTMLInputElement>('input[id^="word2-"]')!.value}`;
+    return `${numberOf(row)} ${input.value}/${word2Of(row).value}`;
   });
-const shownTags = () => screen.queryAllByPlaceholderText("Tag names must be unique").map((i) => (i as HTMLInputElement).value);
-const rowOf = (word1: string) => wordInputs().find((input) => input.value === word1)!.closest("li")!;
-const tagRowOf = (name: string) =>
-  (screen.getAllByPlaceholderText("Tag names must be unique") as HTMLInputElement[])
-    .find((input) => input.value === name)!
-    .closest("li")!;
+const rowOf = (word1: string) => word1s().find((input) => input.value === word1)!.closest("li")!;
+const tagInputs = () => screen.queryAllByLabelText("Tag name") as HTMLInputElement[];
+const shownTags = () => tagInputs().map((input) => `${numberOf(input.closest("li")!)} ${input.value}`);
+const tagRow = (name: string) => tagInputs().find((input) => input.value === name)!.closest("li")!;
 const press = (row: HTMLElement, name: string) => fireEvent.click(within(row).getByRole("button", { name }));
-const type = (row: HTMLElement, field: "word1" | "word2", value: string) =>
-  fireEvent.change(row.querySelector(`input[id^="${field}-"]`)!, { target: { value } });
-const typeTag = (row: HTMLElement, value: string) =>
-  fireEvent.change(within(row).getByPlaceholderText("Tag names must be unique"), { target: { value } });
-const isEditing = (row: HTMLElement) => within(row).queryByRole("button", { name: "Confirm edit" }) !== null;
-const mainButton = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
-
-async function openEditor() {
-  render(<EditWords />);
-  await waitFor(() => expect(wordInputs().length).toBeGreaterThan(0));
-  await waitFor(() => expect(mainButton("Add word pair").disabled).toBe(false));
-}
+const button = (name: string | RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
+const type = (input: HTMLInputElement, value: string) => {
+  act(() => input.focus());
+  fireEvent.change(input, { target: { value } });
+};
+const leave = () => act(() => (document.activeElement as HTMLElement).blur());
+const saved = () => db.rows("word-pairs").map((r) => `${r.word1}/${r.word2}`);
+const updates = () => db.requests("update").map((request) => request.rows[0]);
+const deletePair = (word1: string) => {
+  press(rowOf(word1), "Delete");
+  press(rowOf(word1), "Confirm delete");
+};
 
 /** Lets real time pass. Through waitFor, so React keeps updating the page meanwhile (inside `act` it would wait). */
 async function pause(ms: number) {
@@ -72,31 +71,36 @@ async function pause(ms: number) {
   await waitFor(() => expect(Date.now()).toBeGreaterThan(end), { timeout: ms + 1000 });
 }
 
-/** Switches to the other section and waits until the switch has finished (clicks on the tabs are ignored until then). */
-async function openSection(name: "Words" | "Tags") {
-  fireEvent.click(screen.getByRole("tab", { name }));
-  await pause(800);
+async function openEditor() {
+  render(<EditWords />);
+  await waitFor(() => expect(word1s().length).toBeGreaterThan(0));
+}
+const openTags = () => fireEvent.click(screen.getByRole("tab", { name: "Tags" }));
+const openWords = () => fireEvent.click(screen.getByRole("tab", { name: "Words" }));
+
+/** Types a new pair and leaves its card. */
+function addPair(word1: string, word2: string) {
+  fireEvent.click(button("Add word pair"));
+  const row = word1s()[0].closest("li")!;
+  type(word1Of(row), word1);
+  type(word2Of(row), word2);
+  leave();
 }
 
-async function openTags() {
-  await openSection("Tags");
-  expect(shownTags().length).toBeGreaterThan(0);
+function addTag(name: string) {
+  fireEvent.click(button("Add tag"));
+  type(tagInputs()[0], name);
+  leave();
 }
 
-function startNewPair(word1: string, word2: string) {
-  fireEvent.click(mainButton("Add word pair"));
-  return waitFor(() => {
-    const row = rowOf("");
-    type(row, "word1", word1);
-    type(row, "word2", word2);
-    return row;
-  });
-}
-
-/** Types in the search field and waits for the page to show exactly `expected`. */
-async function search(query: string, expected: string[]) {
+const search = (query: string) =>
   fireEvent.change(document.querySelector("#search-input")!, { target: { value: query } });
-  await waitFor(() => expect(shownPairs()).toEqual(expected), { timeout: 3000 });
+
+/** Imports a file of `count` pairs: w0/v0, w1/v1 and so on. */
+function importFile(count: number) {
+  const rows = Array.from({ length: count }, (_, i) => `w${i},v${i}`).join("\n");
+  const file = new File([rows], "words.csv");
+  fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
 }
 
 beforeEach(() => {
@@ -116,70 +120,482 @@ describe("loading", () => {
     ["the number of pairs", "word-pairs", "count"],
     ["the pairs", "word-pairs", "select"],
     ["the tags", "tags", "select"],
-  ] as const)("shows an error with Retry when %s can't be loaded", async (_what, table, operation) => {
+  ] as const)("shows an error with Retry in both sections when %s can't be loaded", async (_what, table, operation) => {
     db.failNext(table, operation);
     render(<EditWords />);
-    await waitFor(() => expect(screen.queryByText(LOAD_ERROR)).not.toBeNull());
-    expect(screen.queryByText(/Loading word pairs/)).toBeNull();
+    expect(screen.getByLabelText("Loading word pairs")).toBeTruthy();
+    expect(button("Add word pair").disabled).toBe(true);
+    await waitFor(() => expect(screen.queryAllByText(/Failed to load your data/)).toHaveLength(2));
+    expect(screen.queryByLabelText("Loading word pairs")).toBeNull();
 
-    fireEvent.click(mainButton("Retry"));
-    await waitFor(() => expect(shownPairs()).toEqual(["2 Dog/Perro", "1 Cat/Gato"]));
-    expect(screen.queryByText(LOAD_ERROR)).toBeNull();
-    expect(mainButton("Add word pair").disabled).toBe(false);
-  });
-
-  it("shows the error in the Tags section too", async () => {
-    db.failNext("tags", "select");
-    render(<EditWords />);
-    await waitFor(() => expect(screen.queryByText(LOAD_ERROR)).not.toBeNull());
-    await openSection("Tags");
-    expect(document.querySelector("#search-input")).toBeNull();
-    expect(screen.queryByText(LOAD_ERROR)).not.toBeNull();
-
-    fireEvent.click(mainButton("Retry"));
-    await waitFor(() => expect(shownTags()).toEqual(["Verbs"]));
+    fireEvent.click(screen.getAllByRole("button", { name: "Retry" })[0]);
+    await waitFor(() => expect(shown()).toEqual(["2 Dog/Perro", "1 Cat/Gato"]));
+    expect(shownTags()).toEqual(["1 Verbs"]);
+    expect(button("Add word pair").disabled).toBe(false);
   });
 });
 
-/** Imports a file of `count` pairs: w0/v0, w1/v1 and so on. */
-function importFile(count: number) {
-  const rows = Array.from({ length: count }, (_, i) => `w${i},v${i}`).join("\n");
-  const file = new File([rows], "words.csv");
-  fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
-}
+describe("in React's strict mode (development)", () => {
+  it("loads once, so a pair added right away isn't lost", async () => {
+    render(
+      <StrictMode>
+        <EditWords />
+      </StrictMode>,
+    );
+    await waitFor(() => expect(word1s().length).toBeGreaterThan(0));
+    fireEvent.click(button("Add word pair"));
+    await pause(50);
+    expect(shown()[0]).toBe("3 /");
+    // React also creates a second store, which it throws away.
+    expect(db.requests("count").length).toBeLessThanOrEqual(2);
+  });
+});
+
+describe("changing a pair", () => {
+  it("saves when the focus leaves the card, trimmed, and not while it moves between the two words", async () => {
+    await openEditor();
+    type(word1Of(rowOf("Dog")), " Hound ");
+    type(word2Of(rowOf(" Hound ")), "Sabueso");
+    expect(db.requests("update")).toHaveLength(0);
+    leave();
+    expect(shown()[0]).toBe("2 Hound/Sabueso"); // at once
+    await waitFor(() => expect(saved()).toContain("Hound/Sabueso"));
+    expect(updates()).toEqual([{ word1: "Hound", word2: "Sabueso" }]); // only the words
+  });
+
+  it("sends nothing when nothing changed", async () => {
+    await openEditor();
+    act(() => word1Of(rowOf("Dog")).focus());
+    leave();
+    type(word1Of(rowOf("Dog")), "Dog ");
+    leave();
+    await pause(30);
+    expect(shown()[0]).toBe("2 Dog/Perro");
+    expect(db.requests("update")).toHaveLength(0);
+  });
+
+  it("moves on with Enter: to the second word, then saves", async () => {
+    await openEditor();
+    const row = rowOf("Dog");
+    type(word1Of(row), "Hound");
+    fireEvent.keyDown(word1Of(row), { key: "Enter" });
+    expect(document.activeElement).toBe(word2Of(row));
+    act(() => void fireEvent.keyDown(word2Of(row), { key: "Enter" }));
+    await waitFor(() => expect(saved()).toContain("Hound/Perro"));
+  });
+
+  it("undoes with Escape", async () => {
+    await openEditor();
+    const row = rowOf("Dog");
+    type(word2Of(row), "Chien");
+    act(() => void fireEvent.keyDown(word2Of(row), { key: "Escape" }));
+    await pause(30);
+    expect(shown()[0]).toBe("2 Dog/Perro");
+    expect(db.requests("update")).toHaveLength(0);
+  });
+
+  it("refuses an emptied word with a message, and puts it back when the section is switched", async () => {
+    await openEditor();
+    type(word1Of(rowOf("Dog")), " ");
+    leave();
+    expect(screen.getByText("Word 1 cannot be empty")).toBeTruthy();
+    openTags();
+    openWords();
+    expect(shown()[0]).toBe("2 Dog/Perro");
+    expect(screen.queryByText("Word 1 cannot be empty")).toBeNull();
+    expect(db.requests("update")).toHaveLength(0);
+  });
+
+  it("saves one pair after the other when going straight from card to card", async () => {
+    await openEditor();
+    type(word2Of(rowOf("Dog")), "Chien");
+    type(word2Of(rowOf("Cat")), "Chat");
+    leave();
+    expect(shown()).toEqual(["2 Dog/Chien", "1 Cat/Chat"]);
+    await waitFor(() => expect(saved()).toEqual(["Cat/Chat", "Dog/Chien"]));
+  });
+
+  it("ends with the last change when several are made while a save is slow", async () => {
+    await openEditor();
+    const release = db.hold("word-pairs", "update");
+    for (const word of ["Chien", "Cane", "Hund"]) {
+      type(word2Of(rowOf("Dog")), word);
+      leave();
+    }
+    release();
+    await waitFor(() => expect(saved()).toContain("Dog/Hund"));
+    expect(updates().map((row) => row.word2)).toEqual(["Chien", "Hund"]); // one at a time, in order
+  });
+
+  it("saves what's complete when the page is hidden or left", async () => {
+    await openEditor();
+    type(word2Of(rowOf("Dog")), "Chien");
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => expect(saved()).toContain("Dog/Chien"));
+    type(word2Of(rowOf("Dog")), "Hund");
+    cleanup();
+    await waitFor(() => expect(saved()).toContain("Dog/Hund"));
+  });
+});
+
+describe("adding a pair", () => {
+  it("puts an empty card on top with the cursor in it, and adds it once both words are there", async () => {
+    await openEditor();
+    fireEvent.click(button("Add word pair"));
+    expect(shown()).toEqual(["3 /", "2 Dog/Perro", "1 Cat/Gato"]);
+    const row = word1s()[0].closest("li")!;
+    expect(document.activeElement).toBe(word1Of(row));
+    expect(button("Add word pair").disabled).toBe(true);
+
+    type(word1Of(row), "Sun");
+    leave();
+    expect(screen.getByText("Word 2 cannot be empty")).toBeTruthy();
+    expect(db.requests("insert")).toHaveLength(0);
+    type(word2Of(row), "Sol");
+    leave();
+    expect(screen.queryByText("Word 2 cannot be empty")).toBeNull();
+    expect(button("Add word pair").disabled).toBe(false);
+    await waitFor(() => expect(db.rows("word-pairs").at(-1)).toMatchObject({ word1: "Sun", word2: "Sol", user_id: "u", tag_ids: [] }));
+    expect(shown()).toEqual(["3 Sun/Sol", "2 Dog/Perro", "1 Cat/Gato"]);
+    expect(word1s()[0].closest("li")).toBe(row); // the same card
+  });
+
+  it("adds it once, however often it's confirmed or changed while that's slow", async () => {
+    await openEditor();
+    const release = db.hold("word-pairs", "insert");
+    addPair("Sun", "Sol");
+    const row = rowOf("Sun");
+    for (let i = 0; i < 2; i++) act(() => void fireEvent.keyDown(word2Of(row), { key: "Enter" }));
+    type(word2Of(row), "Soleil");
+    leave();
+    release();
+    await waitFor(() => expect(saved()).toEqual(["Cat/Gato", "Dog/Perro", "Sun/Soleil"]));
+    expect(db.requests("insert")).toHaveLength(1);
+  });
+
+  it.each(["Escape", "Delete", "Enter", "switch"])("takes an empty card away: %s", async (how) => {
+    await openEditor();
+    fireEvent.click(button("Add word pair"));
+    const row = word1s()[0].closest("li")!;
+    if (how === "Delete") press(row, "Delete");
+    else if (how === "switch") openTags();
+    else act(() => void fireEvent.keyDown(how === "Enter" ? word2Of(row) : word1Of(row), { key: how }));
+    await waitFor(() => expect(shown()).toEqual(["2 Dog/Perro", "1 Cat/Gato"]));
+    expect(button("Add word pair").disabled).toBe(false);
+    expect(db.requests("insert")).toHaveLength(0);
+  });
+
+  it("can be deleted while it's still being added", async () => {
+    await openEditor();
+    const release = db.hold("word-pairs", "insert");
+    addPair("Sun", "Sol");
+    deletePair("Sun");
+    release();
+    await waitFor(() => expect(db.requests("delete")).toHaveLength(1));
+    expect(saved()).toEqual(["Cat/Gato", "Dog/Perro"]);
+    await waitFor(() => expect(shown()).toEqual(["2 Dog/Perro", "1 Cat/Gato"]));
+  });
+});
+
+describe("when a save fails", () => {
+  it("keeps the words of a changed pair, says so once, and can try again", async () => {
+    await openEditor();
+    db.failNext("word-pairs", "update");
+    type(word2Of(rowOf("Dog")), "Chien");
+    leave();
+    await waitFor(() => expect(screen.queryAllByText(/Failed to update pair/)).toHaveLength(1));
+    expect(shown()[0]).toBe("2 Dog/Chien");
+    expect(saved()).toContain("Dog/Perro");
+    press(rowOf("Dog"), "Try again");
+    await waitFor(() => expect(saved()).toContain("Dog/Chien"));
+    expect(screen.queryByText(/Failed to update pair/)).toBeNull();
+  });
+
+  it("keeps a new pair, and adds it on the next try", async () => {
+    await openEditor();
+    db.failNext("word-pairs", "insert");
+    addPair("Sun", "Sol");
+    await waitFor(() => expect(screen.queryAllByText(/Failed to add new pair/)).toHaveLength(1));
+    expect(shown()[0]).toBe("3 Sun/Sol");
+    press(rowOf("Sun"), "Try again");
+    await waitFor(() => expect(saved()).toContain("Sun/Sol"));
+    expect(shown()).toEqual(["3 Sun/Sol", "2 Dog/Perro", "1 Cat/Gato"]);
+  });
+
+  it("lets a new pair be deleted without asking", async () => {
+    await openEditor();
+    db.failNext("word-pairs", "insert");
+    addPair("Sun", "Sol");
+    await waitFor(() => expect(screen.queryAllByText(/Failed to add new pair/)).toHaveLength(1));
+    press(rowOf("Sun"), "Delete");
+    await waitFor(() => expect(shown()).toEqual(["2 Dog/Perro", "1 Cat/Gato"]));
+  });
+
+  it("says so when the account is full", async () => {
+    await openEditor();
+    db.limitRows("word-pairs", 2);
+    addPair("Sun", "Sol");
+    await screen.findByText("Your library is full. It can hold 25,000 pairs.");
+    expect(shown()[0]).toBe("3 Sun/Sol");
+  });
+});
+
+describe("a pair's tags", () => {
+  const tagsButton = (row: HTMLElement) => within(row).getByRole("button", { name: /^Tags:/ });
+  const tick = (row: HTMLElement, name: string) => fireEvent.click(within(row).getByRole("checkbox", { name }));
+
+  it("are saved as they're ticked, and shown on the card", async () => {
+    await openEditor();
+    const row = rowOf("Dog");
+    expect(tagsButton(row).getAttribute("aria-label")).toBe("Tags: none");
+    fireEvent.click(tagsButton(row));
+    tick(row, "Verbs");
+    expect(tagsButton(row).getAttribute("aria-label")).toBe("Tags: Verbs");
+    await waitFor(() => expect(updates()).toEqual([{ tag_ids: ["t1"] }]));
+    tick(row, "Verbs");
+    await waitFor(() => expect(updates()).toEqual([{ tag_ids: ["t1"] }, { tag_ids: [] }]));
+  });
+
+  it("go back when saving them fails", async () => {
+    await openEditor();
+    db.failNext("word-pairs", "update");
+    const row = rowOf("Dog");
+    fireEvent.click(tagsButton(row));
+    tick(row, "Verbs");
+    await within(row).findByText("Failed to update tags. Please try again.");
+    expect(tagsButton(row).getAttribute("aria-label")).toBe("Tags: none");
+  });
+
+  it("go along with a new pair", async () => {
+    await openEditor();
+    fireEvent.click(button("Add word pair"));
+    const row = word1s()[0].closest("li")!;
+    fireEvent.click(tagsButton(row));
+    tick(row, "Verbs");
+    type(word1Of(row), "Sun");
+    type(word2Of(row), "Sol");
+    leave();
+    await waitFor(() => expect(db.rows("word-pairs").at(-1)).toMatchObject({ word1: "Sun", tag_ids: ["t1"] }));
+  });
+
+  it("without any tags, offer to create one", async () => {
+    db.reset([CAT, DOG]);
+    await openEditor();
+    const row = rowOf("Dog");
+    fireEvent.click(tagsButton(row));
+    press(row, "Create a tag");
+    expect(screen.getByRole("tab", { name: "Tags" }).getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(tagInputs()[0]);
+  });
+});
+
+describe("deleting a pair", () => {
+  it("asks first; Cancel takes the place of the Delete button", async () => {
+    await openEditor();
+    press(rowOf("Dog"), "Delete");
+    press(rowOf("Dog"), "Cancel delete");
+    expect(within(rowOf("Dog")).queryByRole("button", { name: "Confirm delete" })).toBeNull();
+    expect(db.requests("delete")).toHaveLength(0);
+  });
+
+  it("lowers the numbers together with the pair, once, also when it's confirmed twice", async () => {
+    await openEditor();
+    const release = db.hold("word-pairs", "delete");
+    press(rowOf("Dog"), "Delete");
+    const confirm = within(rowOf("Dog")).getByRole("button", { name: "Confirm delete" });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(shown()).toEqual(["1 Cat/Gato"])); // before the database answers
+    release();
+    await waitFor(() => expect(saved()).toEqual(["Cat/Gato"]));
+    expect(db.requests("delete")).toHaveLength(1);
+  });
+
+  it.each(["House", "Dog", "Cat"])("brings it back in its old place when that fails (%s)", async (word1) => {
+    db.reset([CAT, DOG, pair(3, "House", "Casa")]);
+    await openEditor();
+    db.failNext("word-pairs", "delete");
+    deletePair(word1);
+    await waitFor(() => expect(screen.queryAllByText(/Failed to delete pair/)).toHaveLength(1));
+    expect(shown()).toEqual(["3 House/Casa", "2 Dog/Perro", "1 Cat/Gato"]);
+    deletePair(word1);
+    await waitFor(() => expect(db.rows("word-pairs")).toHaveLength(2));
+  });
+
+  it("works on a pair with an emptied word", async () => {
+    await openEditor();
+    const row = rowOf("Dog");
+    type(word2Of(row), "");
+    leave();
+    press(row, "Delete");
+    press(row, "Confirm delete");
+    await waitFor(() => expect(saved()).toEqual(["Cat/Gato"]));
+  });
+});
+
+describe("selecting several pairs", () => {
+  it("turns whole cards into buttons and the two main buttons into Delete and Cancel", async () => {
+    await openEditor();
+    type(word2Of(rowOf("Dog")), "Chien"); // an open change is saved first
+    fireEvent.click(button("Select multiple"));
+    await waitFor(() => expect(saved()).toContain("Dog/Chien"));
+    expect(button("Delete 0 selected").disabled).toBe(true);
+    const card = button("Select Dog, Chien");
+    fireEvent.click(card);
+    expect(card.getAttribute("aria-pressed")).toBe("true");
+    expect(button("Delete 1 selected").disabled).toBe(false);
+    fireEvent.click(button("Cancel selection"));
+    expect(screen.queryByRole("button", { name: /^Select Dog/ })).toBeNull();
+    expect(button("Select multiple")).toBeTruthy();
+  });
+
+  async function selectAll(count: number) {
+    db.reset(Array.from({ length: count }, (_, i) => pair(i + 1, `w${i}`, `v${i}`)));
+    await openEditor();
+    while (word1s().length < count) {
+      const before = word1s().length;
+      fireEvent.click(button("Load more pairs"));
+      await waitFor(() => expect(word1s().length).toBeGreaterThan(before));
+    }
+    fireEvent.click(button("Select multiple"));
+    for (const card of screen.getAllByRole("button", { name: /^Select w/ })) fireEvent.click(card);
+    fireEvent.click(button(`Delete ${count} selected`));
+  }
+  const confirm = async () => fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+
+  it("deletes them 50 at a time", async () => {
+    await selectAll(60);
+    expect(await screen.findByText("Delete 60 word pairs?")).toBeTruthy();
+    await confirm();
+    await waitFor(() => expect(db.rows("word-pairs")).toHaveLength(0));
+    expect(db.requests("delete").map((request) => request.ids.length)).toEqual([50, 10]);
+    expect(screen.getByText("No word pairs yet.")).toBeTruthy();
+  });
+
+  it("brings back only those that weren't deleted when it breaks off", async () => {
+    await selectAll(60);
+    db.failNext("word-pairs", "delete", 1);
+    await confirm();
+    await waitFor(() => expect(db.rows("word-pairs")).toHaveLength(10));
+    await waitFor(() => expect(shown()).toHaveLength(10));
+    expect(shown()[0]).toBe("10 w9/v9");
+    expect(screen.getAllByText(/Failed to delete pair/)).toHaveLength(10);
+  });
+});
+
+describe("searching", () => {
+  const settled = (expected: string[]) => waitFor(() => expect(shown()).toEqual(expected), { timeout: 2000 });
+
+  it("finds pairs, numbers them from 1, and goes back to the list with the cross", async () => {
+    await openEditor();
+    search("gat");
+    expect(shown()).toEqual(["2 Dog/Perro", "1 Cat/Gato"]); // the old list stays until the results are there
+    await settled(["1 Cat/Gato"]);
+    fireEvent.click(button("Clear search"));
+    await settled(["2 Dog/Perro", "1 Cat/Gato"]);
+    expect(document.activeElement).toBe(document.querySelector("#search-input"));
+  });
+
+  it("shows a pair added just now under the same card, and keeps what's changed there", async () => {
+    await openEditor();
+    addPair("Sun", "Sol");
+    await waitFor(() => expect(saved()).toContain("Sun/Sol"));
+    search("sun");
+    await settled(["1 Sun/Sol"]);
+    type(word2Of(rowOf("Sun")), "Soleil");
+    leave();
+    search("");
+    await settled(["3 Sun/Soleil", "2 Dog/Perro", "1 Cat/Gato"]);
+    search("sun");
+    await settled(["1 Sun/Soleil"]);
+    deletePair("Sun");
+    search("");
+    await settled(["2 Dog/Perro", "1 Cat/Gato"]);
+  });
+
+  it("doesn't put a pair in the list that the list hadn't loaded yet", async () => {
+    // 31 pairs: the oldest is on the second page.
+    db.reset([pair(1, "Oldest", "Viejo"), ...Array.from({ length: 30 }, (_, i) => pair(i + 2, `w${i}`, `v${i}`))]);
+    await openEditor();
+    search("oldest");
+    await settled(["1 Oldest/Viejo"]);
+    db.failNext("word-pairs", "delete");
+    deletePair("Oldest");
+    await waitFor(() => expect(screen.queryAllByText(/Failed to delete pair/)).toHaveLength(1));
+    search("");
+    await waitFor(() => expect(shown()).toHaveLength(30));
+    fireEvent.click(button("Load more pairs"));
+    await waitFor(() => expect(shown()).toHaveLength(31));
+    expect(shown().at(-1)).toBe("1 Oldest/Viejo");
+  });
+
+  it("says when nothing is found, and when it didn't work", async () => {
+    await openEditor();
+    search("zzz");
+    await screen.findByText("No word pairs match your search.", undefined, { timeout: 2000 });
+    db.failNext("word-pairs", "select");
+    search("cat");
+    await screen.findByText("The search didn't work. Please try again.", undefined, { timeout: 2000 });
+  });
+
+  it("ignores an answer that comes after the search was changed", async () => {
+    await openEditor();
+    const release = db.hold("word-pairs", "select");
+    search("cat");
+    await pause(400);
+    search("");
+    release();
+    await pause(50);
+    expect(shown()).toEqual(["2 Dog/Perro", "1 Cat/Gato"]);
+  });
+});
 
 describe("importing", () => {
-  it("doesn't drop what's being typed: the list waits until that pair is closed", async () => {
+  it("adds a small import to the list and the numbers", async () => {
     await openEditor();
-    press(rowOf("Dog"), "Edit");
-    await waitFor(() => expect(isEditing(rowOf("Dog"))).toBe(true));
-    type(rowOf("Dog"), "word2", "Chien");
-    importFile(40);
-    await waitFor(() => expect(screen.queryByText("Success! Imported 40 pairs.")).not.toBeNull());
-    await pause(100);
-    expect(shownPairs()).toEqual(["2 Dog/Chien", "1 Cat/Gato"]);
+    importFile(2);
+    await screen.findByText("Success! Imported 2 pairs.");
+    await waitFor(() => expect(shown()).toEqual(["4 W0/V0", "3 W1/V1", "2 Dog/Perro", "1 Cat/Gato"]));
+  });
 
-    press(rowOf("Dog"), "Confirm edit");
-    await waitFor(() => expect(shownPairs()).toHaveLength(30));
-    expect(shownPairs()[0]).toBe("42 W0/V0");
-    expect(db.rows("word-pairs").find((r) => r.word1 === "Dog")!.word2).toBe("Chien");
+  it("starts the list again from the first page after more than a page", async () => {
+    await openEditor();
+    importFile(40);
+    await screen.findByText("Success! Imported 40 pairs.");
+    await waitFor(() => expect(shown()).toHaveLength(30));
+    expect(shown()[0]).toBe("42 W0/V0");
+    fireEvent.click(button("Load more pairs"));
+    await waitFor(() => expect(shown()).toHaveLength(42));
+    expect(shown().slice(-3)).toEqual(["3 W39/V39", "2 Dog/Perro", "1 Cat/Gato"]);
+  });
+
+  it("doesn't drop what's being typed: the list waits until that card is left", async () => {
+    await openEditor();
+    type(word2Of(rowOf("Dog")), "Chien");
+    importFile(40);
+    await screen.findByText("Success! Imported 40 pairs.");
+    await pause(50);
+    expect(shown()).toEqual(["2 Dog/Chien", "1 Cat/Gato"]);
+    leave();
+    await waitFor(() => expect(shown()).toHaveLength(30));
+    expect(saved()).toContain("Dog/Chien");
   });
 
   it("shows the pairs that were saved when it breaks off halfway", async () => {
     await openEditor();
     db.failNext("word-pairs", "insert", 1);
     importFile(600);
-    await waitFor(() => expect(screen.queryByText(/Only 500 of 600 pairs were imported/)).not.toBeNull());
-    await waitFor(() => expect(shownPairs()[0]).toBe("502 W0/V0"));
+    await screen.findByText(/Only 500 of 600 pairs were imported/);
+    await waitFor(() => expect(shown()[0]).toBe("502 W0/V0"));
   });
 
   it("offers Retry when the list can't be shown again afterwards", async () => {
     await openEditor();
     db.failNext("word-pairs", "count");
     importFile(40);
-    await waitFor(() => expect(screen.queryByText(LOAD_ERROR)).not.toBeNull());
-    fireEvent.click(mainButton("Retry"));
-    await waitFor(() => expect(shownPairs()[0]).toBe("42 W0/V0"));
+    fireEvent.click((await screen.findAllByRole("button", { name: "Retry" }))[0]);
+    await waitFor(() => expect(shown()[0]).toBe("42 W0/V0"));
   });
 
   it("scrolls to the list, but not away from a report that says more than how many", async () => {
@@ -188,360 +604,104 @@ describe("importing", () => {
     importFile(2);
     await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
     importFile(3);
-    await waitFor(() => expect(screen.queryByText("Success! Imported 1 pair. Duplicates skipped: 2.")).not.toBeNull());
-    await pause(600);
+    await screen.findByText("Success! Imported 1 pair. Duplicates skipped: 2.");
     expect(scroll).toHaveBeenCalledTimes(1);
   });
-});
 
-describe("when the account is full", () => {
-  it("adding a pair says so and keeps the words", async () => {
+  it("is off while a new pair is open or a search is on", async () => {
     await openEditor();
-    db.limitRows("word-pairs", 2);
-    press(await startNewPair("Sun", "Sol"), "Confirm edit");
-    await waitFor(() => expect(screen.queryByText("Your library is full. It can hold 25,000 pairs.")).not.toBeNull());
-    expect(isEditing(rowOf("Sun"))).toBe(true);
-  });
-
-  it("adding a tag says so and keeps the name", async () => {
-    await openEditor();
-    await openTags();
-    db.limitRows("tags", 1);
-    fireEvent.click(mainButton("Add tag"));
-    await waitFor(() => expect(shownTags()).toContain(""));
-    typeTag(tagRowOf(""), "Food");
-    press(tagRowOf("Food"), "Confirm edit");
-    await waitFor(() => expect(screen.queryByText("You can't add more tags. The limit is 200.")).not.toBeNull());
-    expect(isEditing(tagRowOf("Food"))).toBe(true);
+    fireEvent.click(button("Add word pair"));
+    expect(button("Import word pairs").disabled).toBe(true);
   });
 });
 
-describe("deleting many selected pairs", () => {
-  async function selectAll(count: number) {
-    db.reset(Array.from({ length: count }, (_, i) => pair(i + 1, `w${i}`, `v${i}`)));
+describe("tags", () => {
+  async function openTagsSection() {
     await openEditor();
-    while (shownPairs().length < count) {
-      const before = shownPairs().length;
-      fireEvent.click(mainButton("Load more pairs"));
-      await waitFor(() => expect(shownPairs().length).toBeGreaterThan(before));
-    }
-    fireEvent.click(mainButton("Select multiple"));
-    await waitFor(() => expect(screen.getAllByRole("button", { name: "Select" })).toHaveLength(count));
-    for (const select of screen.getAllByRole("button", { name: "Select" })) fireEvent.click(select);
-    fireEvent.click(await screen.findByRole("button", { name: `Delete (${count})` }));
-    fireEvent.click(await screen.findByText("Delete", { selector: "button" }));
+    openTags();
   }
 
-  it("sends them 50 at a time", async () => {
-    await selectAll(60);
-    await waitFor(() => expect(db.rows("word-pairs")).toHaveLength(0));
-    expect(db.requests("delete").map((request) => request.ids.length)).toEqual([50, 10]);
+  it("are added once they have a name, and renamed by typing", async () => {
+    await openTagsSection();
+    addTag(" Food ");
+    expect(shownTags()).toEqual(["2 Food", "1 Verbs"]);
+    await waitFor(() => expect(db.rows("tags").map((t) => t.name)).toEqual(["Verbs", "Food"]));
+    type(tagInputs()[1], "Nouns");
+    leave();
+    await waitFor(() => expect(db.rows("tags").map((t) => t.name)).toEqual(["Nouns", "Food"]));
   });
 
-  it("brings back only the pairs that weren't deleted when it breaks off", async () => {
-    const started = selectAll(60);
-    db.failNext("word-pairs", "delete", 1); // after the reset at the start of selectAll
-    await started;
-    await waitFor(() => expect(db.rows("word-pairs")).toHaveLength(10));
-    await waitFor(() => expect(shownPairs()).toHaveLength(10));
-    expect(shownPairs()[0]).toBe("10 w9/v9");
-  });
-});
-
-describe("pair numbers", () => {
-  it("count imported pairs", async () => {
-    await openEditor();
-    const file = new File(["sun,sol\nmoon,luna"], "words.csv");
-    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
-    await waitFor(() => expect(screen.queryByText("Success! Imported 2 pairs.")).not.toBeNull());
-    expect(shownPairs()).toEqual(["4 Sun/Sol", "3 Moon/Luna", "2 Dog/Perro", "1 Cat/Gato"]);
+  it("are added once when Enter is pressed twice", async () => {
+    await openTagsSection();
+    fireEvent.click(button("Add tag"));
+    type(tagInputs()[0], "Food");
+    for (let i = 0; i < 2; i++) act(() => void fireEvent.keyDown(tagInputs()[0], { key: "Enter" }));
+    leave();
+    await pause(50);
+    expect(db.requests("insert")).toHaveLength(1);
+    expect(screen.queryByText(/Failed/)).toBeNull();
   });
 
-  it("start again from the first page after an import of more than a page", async () => {
-    await openEditor();
-    importFile(40);
-    await waitFor(() => expect(screen.queryByText("Success! Imported 40 pairs.")).not.toBeNull());
-    await waitFor(() => expect(shownPairs()).toHaveLength(30));
-    expect(shownPairs()[0]).toBe("42 W0/V0");
-    expect(shownPairs().at(-1)).toBe("13 W29/V29");
-    fireEvent.click(mainButton("Load more pairs"));
-    await waitFor(() => expect(shownPairs()).toHaveLength(42));
-    expect(shownPairs().slice(-3)).toEqual(["3 W39/V39", "2 Dog/Perro", "1 Cat/Gato"]);
+  it("refuse a repeated or empty name with a message", async () => {
+    await openTagsSection();
+    addTag("verbs ");
+    expect(screen.getByText("A tag with this name already exists.")).toBeTruthy();
+    expect(db.requests("insert")).toHaveLength(0);
+    openWords(); // the unfinished one goes away
+    openTags();
+    await waitFor(() => expect(shownTags()).toEqual(["1 Verbs"]));
+    type(tagInputs()[0], "");
+    leave();
+    expect(screen.getByText("Tag name cannot be empty.")).toBeTruthy();
   });
 
-  it("go down by one when a pair is deleted, also when Confirm is clicked twice", async () => {
-    await openEditor();
-    const dog = rowOf("Dog");
-    press(dog, "Delete");
-    const confirm = await within(dog).findByRole("button", { name: "Confirm delete" });
-    fireEvent.click(confirm);
-    fireEvent.click(confirm);
-    await waitFor(() => expect(db.rows("word-pairs")).toHaveLength(1));
-    await waitFor(() => expect(shownPairs()).toEqual(["1 Cat/Gato"]));
-  });
-
-  it("stay the same when deleting a pair fails", async () => {
-    await openEditor();
-    db.failNext("word-pairs", "delete");
-    press(rowOf("Cat"), "Delete");
-    fireEvent.click(await within(rowOf("Cat")).findByRole("button", { name: "Confirm delete" }));
-    await waitFor(() => expect(screen.queryAllByText(/Failed to delete pair/)).toHaveLength(1));
-    expect(shownPairs()).toEqual(["2 Dog/Perro", "1 Cat/Gato"]);
-
-    // It can be deleted again afterwards.
-    press(rowOf("Cat"), "Delete");
-    fireEvent.click(await within(rowOf("Cat")).findByRole("button", { name: "Confirm delete" }));
-    await waitFor(() => expect(shownPairs()).toEqual(["1 Dog/Perro"]));
-  });
-});
-
-describe("when a delete fails", () => {
-  const HOUSE = pair(3, "House", "Casa");
-  const ALL = ["3 House/Casa", "2 Dog/Perro", "1 Cat/Gato"];
-  const confirmDelete = async (word1: string) => {
-    press(rowOf(word1), "Delete");
-    fireEvent.click(await within(rowOf(word1)).findByRole("button", { name: "Confirm delete" }));
-  };
-  beforeEach(() => db.reset([CAT, DOG, HOUSE]));
-
-  it.each(["House", "Dog", "Cat"])("the pair comes back in its old place (%s)", async (word1) => {
-    await openEditor();
-    db.failNext("word-pairs", "delete");
-    await confirmDelete(word1);
-    await waitFor(() => expect(screen.queryAllByText(/Failed to delete pair/)).toHaveLength(1));
-    expect(shownPairs()).toEqual(ALL);
-  });
-
-  it("several selected pairs come back in their old places", async () => {
-    await openEditor();
-    fireEvent.click(mainButton("Select multiple"));
-    for (const word1 of ["House", "Dog"]) {
-      fireEvent.click(await within(rowOf(word1)).findByRole("button", { name: "Select" }));
-    }
-    fireEvent.click(await screen.findByRole("button", { name: "Delete (2)" }));
-    db.failNext("word-pairs", "delete");
-    fireEvent.click(await screen.findByText("Delete", { selector: "button" }));
-    await screen.findByRole("button", { name: "Select multiple" }); // selecting ends once the request has answered
-    expect(shownPairs()).toEqual(ALL);
-    expect(db.rows("word-pairs")).toHaveLength(3);
-  });
-
-  it("a pair deleted from the search results isn't added to a main list that hadn't loaded it yet", async () => {
-    // 31 pairs: the oldest is on the second page.
-    db.reset([pair(1, "Oldest", "Viejo"), ...Array.from({ length: 30 }, (_, i) => pair(i + 2, `w${i}`, `v${i}`))]);
-    await openEditor();
-    await search("oldest", ["1 Oldest/Viejo"]);
-    db.failNext("word-pairs", "delete");
-    await confirmDelete("Oldest");
-    await waitFor(() => expect(screen.queryAllByText(/Failed to delete pair/)).toHaveLength(1));
-    expect(shownPairs()).toEqual(["1 Oldest/Viejo"]);
-
-    fireEvent.change(document.querySelector("#search-input")!, { target: { value: "" } });
-    await waitFor(() => expect(shownPairs().length).toBeGreaterThan(1), { timeout: 3000 });
-    expect(shownPairs()).toHaveLength(30);
-    fireEvent.click(mainButton("Load more pairs"));
-    await waitFor(() => expect(shownPairs()).toHaveLength(31));
-    expect(shownPairs().filter((shown) => shown.includes("Oldest"))).toEqual(["1 Oldest/Viejo"]);
-  });
-});
-
-describe("confirming a new one twice quickly", () => {
-  it("adds one pair", async () => {
-    await openEditor();
-    const row = await startNewPair("Sun", "Sol");
-    const word2 = row.querySelector('input[id^="word2-"]')!;
-    fireEvent.keyDown(word2, { key: "Enter" });
-    fireEvent.keyDown(word2, { key: "Enter" });
-    await waitFor(() => expect(isEditing(rowOf("Sun"))).toBe(false));
-    await pause(100);
-    expect(db.rows("word-pairs").filter((r) => r.word1 === "Sun")).toHaveLength(1);
-    expect(shownPairs()).toEqual(["3 Sun/Sol", "2 Dog/Perro", "1 Cat/Gato"]);
-  });
-
-  it("adds one tag, without an error", async () => {
-    await openEditor();
-    await openTags();
-    fireEvent.click(mainButton("Add tag"));
-    await waitFor(() => expect(shownTags()).toContain(""));
-    typeTag(tagRowOf(""), "Food");
-    const input = within(tagRowOf("Food")).getByPlaceholderText("Tag names must be unique");
-    fireEvent.keyDown(input, { key: "Enter" });
-    fireEvent.keyDown(input, { key: "Enter" });
-    await waitFor(() => expect(isEditing(tagRowOf("Food"))).toBe(false));
-    await pause(100);
-    expect(db.rows("tags").map((r) => r.name)).toEqual(["Verbs", "Food"]);
-    expect(screen.queryByText(/Failed to add new tag/)).toBeNull();
-  });
-});
-
-describe("a pair added in this session, changed from the search results", () => {
-  async function addSunAndFindIt() {
-    await openEditor();
-    press(await startNewPair("Sun", "Sol"), "Confirm edit");
-    await waitFor(() => expect(db.rows("word-pairs")).toHaveLength(3));
-    await waitFor(() => expect(shownPairs()).toEqual(["3 Sun/Sol", "2 Dog/Perro", "1 Cat/Gato"]));
-    await search("sun", ["1 Sun/Sol"]);
-  }
-
-  it("keeps the edit when the search is cleared", async () => {
-    await addSunAndFindIt();
-    press(rowOf("Sun"), "Edit");
-    await waitFor(() => expect(isEditing(rowOf("Sun"))).toBe(true));
-    type(rowOf("Sun"), "word2", "Soleil");
-    press(rowOf("Sun"), "Confirm edit");
-    await waitFor(() => expect(db.rows("word-pairs").at(-1)!.word2).toBe("Soleil"));
-    await search("", ["3 Sun/Soleil", "2 Dog/Perro", "1 Cat/Gato"]);
-  });
-
-  it("stays deleted when the search is cleared", async () => {
-    await addSunAndFindIt();
-    press(rowOf("Sun"), "Delete");
-    fireEvent.click(await within(rowOf("Sun")).findByRole("button", { name: "Confirm delete" }));
-    await waitFor(() => expect(db.rows("word-pairs")).toHaveLength(2));
-    await search("", ["2 Dog/Perro", "1 Cat/Gato"]);
-  });
-});
-
-describe("when saving a pair fails", () => {
-  it("a new pair stays open with its words, and saves once on the next try", async () => {
-    await openEditor();
-    db.failNext("word-pairs", "insert");
-    press(await startNewPair("Sun", "Sol"), "Confirm edit");
-    await waitFor(() => expect(screen.queryAllByText(/Failed to add new pair/)).toHaveLength(1));
-    expect(shownPairs()[0]).toBe("3 Sun/Sol");
-    expect(isEditing(rowOf("Sun"))).toBe(true);
-
-    press(rowOf("Sun"), "Confirm edit");
-    await waitFor(() => expect(isEditing(rowOf("Sun"))).toBe(false));
-    expect(db.rows("word-pairs").filter((row) => row.word1 === "Sun")).toHaveLength(1);
-    expect(shownPairs()).toEqual(["3 Sun/Sol", "2 Dog/Perro", "1 Cat/Gato"]);
-    expect(screen.queryByText(/Failed to add new pair/)).toBeNull();
-    expect(mainButton("Add word pair").disabled).toBe(false);
-  });
-
-  it("a new pair can be cancelled afterwards", async () => {
-    await openEditor();
-    db.failNext("word-pairs", "insert");
-    press(await startNewPair("Sun", "Sol"), "Confirm edit");
-    await waitFor(() => expect(screen.queryAllByText(/Failed to add new pair/)).toHaveLength(1));
-    press(rowOf("Sun"), "Cancel edit");
-    await waitFor(() => expect(shownPairs()).toEqual(["2 Dog/Perro", "1 Cat/Gato"]));
-    expect(mainButton("Add word pair").disabled).toBe(false);
-  });
-
-  async function editDogAndFail(next: () => void) {
-    await openEditor();
-    press(rowOf("Dog"), "Edit");
-    await waitFor(() => expect(isEditing(rowOf("Dog"))).toBe(true));
-    type(rowOf("Dog"), "word2", "Chien");
-    db.failNext("word-pairs", "update");
-    next();
-    await waitFor(() => expect(screen.queryAllByText(/Failed to update pair/)).toHaveLength(1));
-    expect(isEditing(rowOf("Dog"))).toBe(true);
-    expect(shownPairs()).toEqual(["2 Dog/Chien", "1 Cat/Gato"]);
-  }
-
-  it("an edited pair stays open with its words", () => editDogAndFail(() => press(rowOf("Dog"), "Confirm edit")));
-
-  it("editing another pair doesn't drop the first one's words", async () => {
-    await editDogAndFail(() => press(rowOf("Cat"), "Edit"));
-    expect(isEditing(rowOf("Cat"))).toBe(false);
-  });
-
-  it("adding a pair doesn't drop them either", () => editDogAndFail(() => fireEvent.click(mainButton("Add word pair"))));
-
-  it("nor does starting to delete another pair", () => editDogAndFail(() => press(rowOf("Cat"), "Delete")));
-});
-
-describe("leaving an open edit (the save works)", () => {
-  async function editDog(word2: string) {
-    await openEditor();
-    press(rowOf("Dog"), "Edit");
-    await waitFor(() => expect(isEditing(rowOf("Dog"))).toBe(true));
-    type(rowOf("Dog"), "word2", word2);
-  }
-
-  it("editing another pair saves the first and opens the second", async () => {
-    await editDog("Chien");
-    press(rowOf("Cat"), "Edit");
-    await waitFor(() => expect(isEditing(rowOf("Cat"))).toBe(true));
-    expect(shownPairs()).toEqual(["2 Dog/Chien", "1 Cat/Gato"]);
-    expect(isEditing(rowOf("Dog"))).toBe(false);
-  });
-
-  it("starting to delete another pair saves the first and asks about the second", async () => {
-    await editDog("Chien");
-    press(rowOf("Cat"), "Delete");
-    expect(await within(rowOf("Cat")).findByRole("button", { name: "Confirm delete" })).toBeTruthy();
-    await waitFor(() => expect(shownPairs()).toEqual(["2 Dog/Chien", "1 Cat/Gato"]));
-    await waitFor(() => expect(isEditing(rowOf("Dog"))).toBe(false));
-  });
-
-  it("a pair can be deleted while it's being edited, even with an empty word", async () => {
-    await editDog("");
-    press(rowOf("Dog"), "Delete");
-    fireEvent.click(await within(rowOf("Dog")).findByRole("button", { name: "Confirm delete" }));
-    await waitFor(() => expect(shownPairs()).toEqual(["1 Cat/Gato"]));
-    expect(db.rows("word-pairs")).toHaveLength(1);
-  });
-});
-
-describe("when saving a tag fails", () => {
-  async function addTag(name: string) {
-    fireEvent.click(mainButton("Add tag"));
-    await waitFor(() => expect(shownTags()).toContain(""));
-    typeTag(tagRowOf(""), name);
-    press(tagRowOf(name), "Confirm edit");
-  }
-
-  it("a new tag stays open with its name, and saves on the next try", async () => {
-    await openEditor();
-    await openTags();
+  it("keep the name when saving fails, and can be tried again", async () => {
+    await openTagsSection();
     db.failNext("tags", "insert");
-    await addTag("Food");
-    await waitFor(() => expect(screen.queryByText(/Failed to add new tag/)).not.toBeNull());
-    expect(shownTags()).toEqual(["Food", "Verbs"]);
-    expect(isEditing(tagRowOf("Food"))).toBe(true);
-
-    press(tagRowOf("Food"), "Confirm edit");
-    await waitFor(() => expect(isEditing(tagRowOf("Food"))).toBe(false));
-    expect(db.rows("tags").map((row) => row.name)).toEqual(["Verbs", "Food"]);
-  });
-
-  it("a new tag can be deleted afterwards", async () => {
-    await openEditor();
-    await openTags();
-    db.failNext("tags", "insert");
-    await addTag("Food");
-    await waitFor(() => expect(screen.queryByText(/Failed to add new tag/)).not.toBeNull());
-    press(tagRowOf("Food"), "Delete");
-    await waitFor(() => expect(shownTags()).toEqual(["Verbs"]));
-    expect(mainButton("Add tag").disabled).toBe(false);
-  });
-
-  it("a renamed tag stays open with its new name", async () => {
-    await openEditor();
-    await openTags();
-    press(tagRowOf("Verbs"), "Edit");
-    await waitFor(() => expect(isEditing(tagRowOf("Verbs"))).toBe(true));
-    typeTag(tagRowOf("Verbs"), "Nouns");
+    addTag("Food");
+    await screen.findByText(/Failed to add new tag/);
+    press(tagRow("Food"), "Try again");
+    await waitFor(() => expect(db.rows("tags")).toHaveLength(2));
     db.failNext("tags", "update");
-    press(tagRowOf("Nouns"), "Confirm edit");
-    await waitFor(() => expect(screen.queryByText(/Failed to update tag/)).not.toBeNull());
-    expect(shownTags()).toEqual(["Nouns"]);
-    expect(isEditing(tagRowOf("Nouns"))).toBe(true);
+    type(tagInputs()[0], "Meals");
+    leave();
+    await screen.findByText(/Failed to update tag/);
+    expect(shownTags()[0]).toBe("2 Meals");
+    press(tagRow("Meals"), "Try again");
+    await waitFor(() => expect(db.rows("tags").map((t) => t.name)).toContain("Meals"));
   });
 
-  it("an empty tag left behind by switching sections can be deleted", async () => {
-    await openEditor();
-    await openTags();
-    fireEvent.click(mainButton("Add tag"));
-    await waitFor(() => expect(shownTags()).toEqual(["", "Verbs"]));
-    await openSection("Words");
-    await openTags();
-    press(tagRowOf(""), "Delete");
-    fireEvent.click(await within(tagRowOf("")).findByRole("button", { name: "Confirm delete" }));
-    await pause(500); // a failed delete used to bring it back after 300ms
-    expect(shownTags()).toEqual(["Verbs"]);
+  it("say when there's no room for more", async () => {
+    await openTagsSection();
+    db.limitRows("tags", 1);
+    addTag("Food");
+    await screen.findByText("You can't add more tags. The limit is 200.");
+  });
+
+  it("are taken off every pair when they're deleted", async () => {
+    db.reset([CAT, { ...DOG, tag_ids: ["t1"] }], [tag("t1", "Verbs")]);
+    await openTagsSection();
+    press(tagRow("Verbs"), "Delete");
+    press(tagRow("Verbs"), "Confirm delete");
+    await waitFor(() => expect(db.rows("tags")).toHaveLength(0));
+    await waitFor(() => expect(db.rows("word-pairs").map((r) => r.tag_ids)).toEqual([[], []]));
+    expect(within(rowOf("Dog")).getByRole("button", { name: "Tags: none", hidden: true })).toBeTruthy();
+  });
+
+  it("come back in their place when deleting fails", async () => {
+    db.reset([CAT], [tag("t1", "A", 1), tag("t2", "B", 2), tag("t3", "C", 3)]);
+    await openTagsSection();
+    db.failNext("tags", "delete");
+    press(tagRow("B"), "Delete");
+    press(tagRow("B"), "Confirm delete");
+    await screen.findByText(/Failed to delete tag/);
+    expect(shownTags()).toEqual(["3 C", "2 B", "1 A"]);
+  });
+
+  it("can be searched when there are more than ten", async () => {
+    db.reset([CAT], Array.from({ length: 11 }, (_, i) => tag(`t${i}`, i === 4 ? "Food" : `Tag ${i}`, i + 1)));
+    await openTagsSection();
+    fireEvent.change(screen.getByLabelText("Search tags"), { target: { value: "foo" } });
+    await waitFor(() => expect(shownTags()).toEqual(["5 Food"]));
   });
 });

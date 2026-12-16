@@ -5,8 +5,10 @@ import { Check } from "react-feather";
 import styles from "./TickMenu.module.css";
 
 interface TickMenuProps {
-  /** The row that opens the list, as one button. */
-  trigger: ReactNode;
+  /** The row that opens the list, as one button... */
+  trigger?: ReactNode;
+  /** ...or a row that can be used itself (scrolled, say), with the button at its end. A click on the row opens the list too. */
+  content?: ReactNode;
   /** What the list is, for screen readers. */
   label: string;
   items: { id: string; name: string; isOn: boolean }[];
@@ -22,7 +24,7 @@ interface TickMenuProps {
 
 /** A row that opens a small list to tick several things in, anchored to the row's right end. A tick counts at once and the
  * list stays open; Escape or a click elsewhere closes it. */
-function TickMenu({ trigger, label, items, isOpen, onOpenChange, onToggle, all, empty, disabled }: TickMenuProps) {
+function TickMenu({ trigger, content, label, items, isOpen, onOpenChange, onToggle, all, empty, disabled }: TickMenuProps) {
   const id = useId();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -58,20 +60,27 @@ function TickMenu({ trigger, label, items, isOpen, onOpenChange, onToggle, all, 
 
   return (
     <div ref={wrapperRef} className={styles.wrapper}>
-      <button
-        ref={triggerRef}
-        type='button'
-        className={styles.trigger}
-        aria-expanded={isOpen}
-        aria-controls={id}
-        disabled={disabled}
-        onClick={() => onOpenChange(!isOpen)}
+      <div
+        className={content ? styles.contentRow : undefined}
+        onClick={content && !disabled ? () => onOpenChange(!isOpen) : undefined}
       >
-        {trigger}
-        <svg width='16' height='20' viewBox='0 0 16 20' fill='none' stroke='currentColor' aria-hidden='true'>
-          <path d='M4 7l4-4 4 4M4 13l4 4 4-4' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' />
-        </svg>
-      </button>
+        {content}
+        <button
+          ref={triggerRef}
+          type='button'
+          className={styles.trigger}
+          aria-label={content ? label : undefined}
+          aria-expanded={isOpen}
+          aria-controls={id}
+          disabled={disabled}
+          onClick={content ? undefined : () => onOpenChange(!isOpen)}
+        >
+          {trigger}
+          <svg width='16' height='20' viewBox='0 0 16 20' fill='none' stroke='currentColor' aria-hidden='true'>
+            <path d='M4 7l4-4 4 4M4 13l4 4 4-4' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' />
+          </svg>
+        </button>
+      </div>
       {isOpen && (
         <div ref={listRef} id={id} role='group' aria-label={label} className={styles.list}>
           {items.length === 0 && empty}

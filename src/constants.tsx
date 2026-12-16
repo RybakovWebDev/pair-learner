@@ -1,4 +1,3 @@
-import { Variants } from "framer-motion";
 import { CSSProperties } from "react";
 import { Edit, Globe, Linkedin, Play, Settings, User } from "react-feather";
 
@@ -178,25 +177,4 @@ export const supportEmail = "pairlearner.contact@gmail.com";
 export const donationLinks = {
   paypal: "https://paypal.me/anryedit?country.x=GE&locale.x=en_US",
   kofi: "https://ko-fi.com/rybakov",
-};
-
-export const simpleFadeVariants: Variants = {
-  hidden: { opacity: 0 },
-  show: {
-    opacity: 1,
-  },
-  exit: {
-    opacity: 0,
-  },
-};
-
-export const controlsVariants: Variants = {
-  enabled: {
-    opacity: 1,
-    pointerEvents: "auto" as const,
-  },
-  disabled: {
-    opacity: 0.5,
-    pointerEvents: "none" as const,
-  },
 };

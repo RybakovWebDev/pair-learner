@@ -1,372 +1,112 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, LazyMotion, m, Variants } from "framer-motion";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { LazyMotion } from "framer-motion";
 import { useRouter } from "next/navigation";
 
 import styles from "./EditWords.module.css";
 
-import EditWordsHelp from "../EditWordsHelp";
-import EditWordsSectionSwitcher from "../EditWordsSectionSwitch";
-import EditWordsTagsSection from "../EditWordsTagsSection";
-import EditWordsSearch from "../EditWordsSearch";
-import EditWordsPair from "../EditWordsPair";
-import EditWordsPairSkeleton from "../EditWordsPairSkeleton";
+import SegmentSwitch from "../SegmentSwitch";
 import Spinner from "../Spinner";
+import HelpAndImport from "./HelpAndImport";
+import TagsSection from "./TagsSection";
+import WordsSection from "./WordsSection";
 
 import { useUserContext } from "@/contexts/UserContext";
-import { useWordEditor } from "@/hooks/useWordEditor";
-import { simpleFadeVariants } from "@/constants";
-import EditWordsImport from "../EditWordsImport";
-import EditWordsMainControls from "../EditWordsMainControls";
+import { WordEditorStore } from "@/editor/wordEditorStore";
 
 const loadFeatures = () => import("../../featuresMax").then((res) => res.default);
 
-const tagsUlVariants: Variants = {
-  hidden: {
-    height: 0,
-  },
-  show: {
-    height: "auto",
-  },
-  exit: {
-    height: 0,
-  },
-};
+type SectionName = "words" | "tags";
 
-const controlsVariants: Variants = {
-  enabled: {
-    opacity: 1,
-    pointerEvents: "auto" as const,
-  },
-  disabled: {
-    opacity: 0.5,
-    pointerEvents: "none" as const,
-  },
-};
+const SECTIONS: { value: SectionName; title: string }[] = [
+  { value: "words", title: "Words" },
+  { value: "tags", title: "Tags" },
+];
 
 function EditWords() {
   const { user, loading } = useUserContext();
   const router = useRouter();
 
-  const [currentSection, setCurrentSection] = useState<"words" | "tags">("words");
-  const [showContent, setShowContent] = useState(true);
-  const [isAnimatingSections, setIsAnimatingSections] = useState(false);
-  const [pendingSection, setPendingSection] = useState<"words" | "tags" | null>(null);
-
-  const searchInputRef = useRef<HTMLDivElement>(null);
-
-  // Stable (it only reads the ref), so the editor hook can list it as a dependency.
-  const scrollToSearch = useCallback(() => {
-    setTimeout(() => {
-      if (searchInputRef.current) {
-        searchInputRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    }, 300);
-  }, []);
-
-  const {
-    pairs,
-    setPairs,
-    updatePairs,
-    addImportedPairs,
-    loadedPairs,
-    totalCount,
-    tags,
-    setTags,
-    tagsLoading,
-    setTagsLoading,
-    isImporting,
-    setIsImporting,
-    shakeEditButton,
-    isAddingNewPair,
-    editing,
-    pairTagsOpened,
-    confirmDelete,
-    searchQuery,
-    setSearchQuery,
-    editedPair,
-    errors,
-    hasMore,
-    setHasMore,
-    lastPageFull,
-    isSearching,
-    setIsSearching,
-    multipleSelection,
-    selectedPairs,
-    fetchError,
-    setFetchError,
-    fetchAndUpdateData,
-    resetForSectionChange,
-    handleMultipleSelection,
-    handleMultipleDelete,
-    handleTogglePairSelection,
-    handleAdd,
-    handleEditConfirm,
-    handleEditStart,
-    handleEditCancel,
-    handleDeleteStart,
-    handleConfirmDelete,
-    handleCancelDelete,
-    handleInputChange,
-    handleKeyDown,
-    handleDisabledInputClick,
-    handlePairTagsOpen,
-    handleTagToggle,
-    handleLoadMore,
-  } = useWordEditor(user, scrollToSearch);
-
   useEffect(() => {
-    if (!loading && !user) {
-      router.replace("/");
-    }
+    if (!loading && !user) router.replace("/");
   }, [user, loading, router]);
 
-  const handleSectionChange = (section: "words" | "tags") => {
-    if (section === currentSection || isAnimatingSections) return;
+  const userId = user?.id;
+  const store = useMemo(() => (userId ? new WordEditorStore(userId) : null), [userId]);
 
-    setIsAnimatingSections(true);
-    setShowContent(false);
+  return store ? <Editor store={store} userId={userId!} /> : <Spinner />;
+}
 
-    setPendingSection(section);
+/** The Word Editor: help and import, then the Words and Tags sections, of which one shows. */
+function Editor({ store, userId }: { store: WordEditorStore; userId: string }) {
+  const state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
+  const [section, setSection] = useState<SectionName>("words");
+  const [isImporting, setIsImporting] = useState(false);
+  const [focusTag, setFocusTag] = useState<string | null>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
 
-    setTimeout(() => {
-      setCurrentSection(section);
-      setTimeout(() => {
-        setShowContent(true);
-        setIsAnimatingSections(false);
-        setPendingSection(null);
-        resetForSectionChange();
-      }, 50);
-    }, 300);
-  };
-
-  // Fades the section in after switching between Words and Tags. Not on the first load: the search and buttons show
-  // straight away (disabled until the list is ready) and skeleton rows hold the list's place. Compared with the last
-  // shown section rather than a "first render" flag, which React's development mode would trip by running effects twice.
-  const shownSection = useRef(currentSection);
   useEffect(() => {
-    if (shownSection.current === currentSection) return;
-    shownSection.current = currentSection;
-    setShowContent(false);
+    void store.load();
+    const saveWhenHidden = () => document.visibilityState === "hidden" && store.saveComplete();
+    document.addEventListener("visibilitychange", saveWhenHidden);
+    return () => {
+      document.removeEventListener("visibilitychange", saveWhenHidden);
+      store.dispose();
+    };
+  }, [store]);
 
-    const timer = setTimeout(() => {
-      setShowContent(true);
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [currentSection]);
-
-  if (!user) {
-    return <Spinner />;
-  }
-
-  const loadError = (
-    <m.div className={styles.errorWrapper} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-      <p className={styles.errorMessage}>Failed to load your data. Please check your connection and try again.</p>
-      <button
-        className={styles.retryButton}
-        onClick={() => {
-          setFetchError(false);
-          setTagsLoading(true);
-          fetchAndUpdateData();
-        }}
-      >
-        Retry
-      </button>
-    </m.div>
+  const show = useCallback(
+    (next: SectionName) => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      store.switchSection();
+      setSection(next);
+    },
+    [store],
   );
+
+  // Stable, so that the cards (there can be thousands in a search) aren't drawn again with every key press.
+  const createTag = useCallback(() => {
+    show("tags");
+    setFocusTag(store.addTag());
+  }, [show, store]);
+
+  const scrollToList = () => {
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    controlsRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+  };
 
   return (
     <LazyMotion features={loadFeatures}>
-      <section className={styles.wrapperMain}>
-        <div className={styles.introWrapper}>
-          <h1>Word Editor</h1>
+      <div className={styles.page}>
+        <h1>Word Editor</h1>
 
-          <EditWordsHelp />
-
-          <EditWordsImport
-            user={user}
-            tagsLoading={tagsLoading}
-            isAddingNewPair={isAddingNewPair}
-            searchQuery={searchQuery}
-            isImporting={isImporting}
-            setIsImporting={setIsImporting}
-            addImportedPairs={addImportedPairs}
-            scrollToSearch={scrollToSearch}
-          />
-        </div>
-
-        <EditWordsSectionSwitcher
-          currentSection={isAnimatingSections && pendingSection ? pendingSection : currentSection}
-          onSectionChange={handleSectionChange}
+        <HelpAndImport
+          userId={userId}
+          isOff={state.status !== "ready" || store.isAdding || state.query !== "" || state.isSelecting}
+          isImporting={isImporting}
+          onImportingChange={setIsImporting}
+          onImported={store.addImported}
+          scrollToList={scrollToList}
         />
 
-        <AnimatePresence mode='popLayout'>
-          {currentSection === "tags" ? (
-            <m.div
-              className={styles.sectionWrapper}
-              key='tags-section'
-              initial={{ opacity: 0 }}
-              animate={{ opacity: showContent ? 1 : 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-            >
-              {fetchError ? (
-                loadError
-              ) : (
-                <EditWordsTagsSection
-                  user={user}
-                  tags={tags}
-                  setTags={setTags}
-                  updatePairs={updatePairs}
-                  tagsLoading={tagsLoading}
-                />
-              )}
-            </m.div>
-          ) : (
-            <m.div
-              className={styles.sectionWrapper}
-              key='words-section'
-              initial={{ opacity: 0 }}
-              animate={{ opacity: showContent ? 1 : 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-            >
-              {showContent && (
-                <>
-                  <m.div
-                    className={styles.mainControlsWrapper}
-                    variants={simpleFadeVariants}
-                    initial='hidden'
-                    animate='show'
-                  >
-                    <EditWordsSearch
-                      user={user}
-                      tagsLoading={tagsLoading}
-                      isImporting={isImporting}
-                      isSearching={isSearching}
-                      setIsSearching={setIsSearching}
-                      searchQuery={searchQuery}
-                      setSearchQuery={setSearchQuery}
-                      setPairs={setPairs}
-                      loadedPairs={loadedPairs}
-                      setHasMore={setHasMore}
-                      lastPageFull={lastPageFull}
-                      searchInputRef={searchInputRef}
-                    />
+        <SegmentSwitch kind='tabs' label='Section' options={SECTIONS} value={section} onChange={(next) => next !== section && show(next)} />
 
-                    {!isSearching && (
-                      <EditWordsMainControls
-                        isAddingNewPair={isAddingNewPair}
-                        tagsLoading={tagsLoading}
-                        isImporting={isImporting}
-                        searchQuery={searchQuery}
-                        user={user}
-                        multipleSelection={multipleSelection}
-                        selectedPairs={selectedPairs}
-                        handleMultipleSelection={handleMultipleSelection}
-                        handleAdd={handleAdd}
-                        handleMultipleDelete={handleMultipleDelete}
-                      />
-                    )}
-                  </m.div>
-
-                  {errors.new?.general && <p className={styles.errorMessage}>{errors.new.general}</p>}
-
-                  {user ? (
-                    // The skeleton fades out in place (popLayout takes it out of the flow) while the real rows fade in.
-                    <div className={styles.listArea}>
-                      <AnimatePresence mode='popLayout'>
-                        {tagsLoading && !fetchError && (
-                          <m.div
-                            key='skeleton'
-                            className={styles.skeletonWrapper}
-                            exit={{ opacity: 0 }}
-                            transition={{ duration: 0.3 }}
-                          >
-                            <EditWordsPairSkeleton />
-                          </m.div>
-                        )}
-                      </AnimatePresence>
-                      {fetchError ? (
-                        loadError
-                      ) : tagsLoading ? null : isSearching ? (
-                        <Spinner />
-                      ) : pairs.length > 0 ? (
-                        <m.ul className={styles.list} layout>
-                          <AnimatePresence>
-                            {pairs.map((p, index) => (
-                              <EditWordsPair
-                                key={p.key}
-                                pair={p}
-                                index={index}
-                                totalCount={totalCount}
-                                searchQuery={searchQuery}
-                                tags={tags}
-                                editing={editing}
-                                editedPair={editedPair}
-                                shakeEditButton={shakeEditButton}
-                                pairTagsOpened={pairTagsOpened}
-                                confirmDelete={confirmDelete}
-                                errors={errors}
-                                tagsUlVariants={tagsUlVariants}
-                                controlsVariants={controlsVariants}
-                                onEditStart={handleEditStart}
-                                onEditConfirm={handleEditConfirm}
-                                onEditCancel={handleEditCancel}
-                                onDeleteStart={handleDeleteStart}
-                                onDeleteConfirm={handleConfirmDelete}
-                                onDeleteCancel={handleCancelDelete}
-                                onPairTagsOpen={handlePairTagsOpen}
-                                onTagToggle={handleTagToggle}
-                                onInputChange={handleInputChange}
-                                onKeyDown={handleKeyDown}
-                                onDisabledInputClick={handleDisabledInputClick}
-                                multipleSelection={multipleSelection}
-                                isSelected={selectedPairs.includes(p.key)}
-                                onToggleSelection={() => handleTogglePairSelection(p.key)}
-                              />
-                            ))}
-                          </AnimatePresence>
-                        </m.ul>
-                      ) : tagsLoading ? (
-                        <Spinner />
-                      ) : (
-                        <m.p
-                          className={pairs.length !== 0 ? styles.noResultsMessage : styles.noPairsMessage}
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          exit={{ opacity: 0 }}
-                        >
-                          {loadedPairs.length === 0 ? "No word pairs yet." : "No word pairs match your search."}
-                        </m.p>
-                      )}
-                      {!tagsLoading && !searchQuery && hasMore && (
-                        <m.button
-                          className={styles.loadMoreButton}
-                          initial={{ backgroundColor: "var(--color-background)" }}
-                          animate={{ opacity: isAddingNewPair || isSearching ? 0.5 : 1 }}
-                          style={{ pointerEvents: isAddingNewPair || isSearching ? "none" : "auto" }}
-                          whileTap={
-                            user && !isAddingNewPair ? { backgroundColor: "var(--color-background-highlight)" } : {}
-                          }
-                          onClick={handleLoadMore}
-                          disabled={!user || tagsLoading || isAddingNewPair || isSearching}
-                        >
-                          <p>Load more pairs</p>
-                          {isSearching && <Spinner height='20px' width='20px' borderWidth='2px' />}
-                        </m.button>
-                      )}
-                    </div>
-                  ) : (
-                    <Spinner />
-                  )}
-                </>
-              )}
-            </m.div>
-          )}
-        </AnimatePresence>
-      </section>
+        {/* Both sections are always there, side by side, so nothing has to be built during the slide. */}
+        <div className={styles.sections}>
+          <div className={styles.section} data-side='left' data-hidden={section !== "words" || undefined} inert={section !== "words"}>
+            <WordsSection
+              store={store}
+              state={state}
+              isImporting={isImporting}
+              controlsRef={controlsRef}
+              onCreateTag={createTag}
+            />
+          </div>
+          <div className={styles.section} data-side='right' data-hidden={section !== "tags" || undefined} inert={section !== "tags"}>
+            <TagsSection store={store} state={state} focusKey={focusTag} onFocusKeyChange={setFocusTag} />
+          </div>
+        </div>
+      </div>
     </LazyMotion>
   );
 }

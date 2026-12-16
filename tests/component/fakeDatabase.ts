@@ -12,6 +12,7 @@ export function createFakeDatabase() {
   let failures: { table: string; operation: Operation; after: number }[] = [];
   let requests: { table: string; operation: Operation; rows: Row[]; ids: string[] }[] = [];
   let rowLimits: Record<string, number> = {};
+  let held: { table: string; operation: Operation; until: Promise<void> }[] = [];
   let nextId = 1;
 
   function from(table: string) {
@@ -25,7 +26,7 @@ export function createFakeDatabase() {
 
     const run = () => {
       const failure = failures.findIndex((f) => f.table === table && f.operation === operation);
-      requests.push({ table, operation, rows: operation === "insert" ? [values].flat() : [], ids });
+      requests.push({ table, operation, rows: operation === "insert" || operation === "update" ? [values].flat() : [], ids });
       if (failure !== -1 && failures[failure].after-- === 0) {
         failures.splice(failure, 1);
         return { data: null, count: null, error: { message: `${operation} failed` } };
@@ -111,7 +112,9 @@ export function createFakeDatabase() {
       range: (first: number, last: number) => ((slice = [first, last + 1]), query),
       limit: (count: number) => ((slice = [0, count]), query),
       then: (resolve: (result: any) => unknown, reject?: (reason: unknown) => unknown) =>
-        Promise.resolve().then(run).then(resolve, reject),
+        Promise.resolve(held.find((h) => h.table === table && h.operation === operation)?.until)
+          .then(run)
+          .then(resolve, reject),
     };
     return query;
   }
@@ -122,6 +125,16 @@ export function createFakeDatabase() {
     requests: (operation: Operation) => requests.filter((request) => request.operation === operation),
     failNext: (table: "word-pairs" | "tags", operation: Operation, after = 0) =>
       void failures.push({ table, operation, after }),
+    /** Makes such requests wait until the returned function is called. */
+    hold: (table: "word-pairs" | "tags", operation: Operation) => {
+      let release = () => {};
+      const hold = { table, operation, until: new Promise<void>((resolve) => (release = resolve)) };
+      held.push(hold);
+      return () => {
+        held = held.filter((h) => h !== hold);
+        release();
+      };
+    },
     limitRows: (table: "word-pairs" | "tags", limit: number) => void (rowLimits[table] = limit),
     reset: (pairs: Row[] = [], tags: Row[] = []) => {
       tables["word-pairs"] = pairs;
@@ -129,6 +142,7 @@ export function createFakeDatabase() {
       failures = [];
       requests = [];
       rowLimits = {};
+      held = [];
     },
   };
 }

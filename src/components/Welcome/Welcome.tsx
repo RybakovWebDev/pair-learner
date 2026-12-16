@@ -52,8 +52,9 @@ function Welcome() {
               <m.span>anything</m.span>
               <m.div
                 className={styles.spanBorder}
-                initial={{ width: 0 }}
-                animate={{ width: "100%" }}
+                style={{ originX: 0 }}
+                initial={{ scaleX: 0 }}
+                animate={{ scaleX: 1 }}
                 transition={{
                   delay: 0.3,
                   type: "spring",

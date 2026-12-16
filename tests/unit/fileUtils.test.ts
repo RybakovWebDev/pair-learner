@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
-import type { User } from "@supabase/supabase-js";
 
 const { db } = await vi.hoisted(async () => {
   const { createFakeDatabase } = await import("../component/fakeDatabase");
@@ -10,7 +9,7 @@ vi.mock("@/utils/supabase/client", () => ({ supabase: db.client }));
 
 import { handleFileImport, MAX_FILE_SIZE, MAX_PAIRS } from "@/utils/fileUtils";
 
-const user = { id: "user-1" } as User;
+const user = "user-1";
 
 const row = (word1: string, word2: string) => ({ id: `old-${word1}`, word1, word2, user_id: "user-1", tag_ids: [] });
 /** The rows of each insert request, in order. */

@@ -1,5 +1,3 @@
-import type { User } from "@supabase/supabase-js";
-
 import type { Pair } from "@/constants";
 import { isAccountFull } from "@/data/limits";
 import { fetchAllPairs, insertPairs } from "@/data/pairs";
@@ -137,7 +135,7 @@ function creationTimes(count: number, library: Pair[]) {
 /** Imports the word pairs of a CSV or Excel file. `onProgress` is told how many are saved, before each request. */
 export async function handleFileImport(
   file: File,
-  user: User,
+  userId: string,
   onProgress?: (saved: number, total: number) => void,
 ): Promise<ImportResult> {
   if (!file) {
@@ -185,7 +183,7 @@ export async function handleFileImport(
   const insertedPairs: Pair[] = [];
   let total = 0;
   try {
-    const { data: library, error: libraryError } = await fetchAllPairs(user.id);
+    const { data: library, error: libraryError } = await fetchAllPairs(userId);
     if (libraryError) throw libraryError;
 
     const picked = pickPairs(rows, library);
@@ -203,7 +201,7 @@ export async function handleFileImport(
     }
 
     const times = creationTimes(total, library);
-    const pairsToInsert = pairs.map((pair, i) => ({ ...pair, user_id: user.id, tag_ids: [], created_at: times[i] }));
+    const pairsToInsert = pairs.map((pair, i) => ({ ...pair, user_id: userId, tag_ids: [], created_at: times[i] }));
 
     for (let from = 0; from < total; from += INSERT_BATCH_SIZE) {
       onProgress?.(from, total);

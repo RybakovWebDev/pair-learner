@@ -48,9 +48,8 @@ test("adds, edits, tags, finds and deletes a word pair", async ({ page }) => {
   await expect(pairRow(page, word).locator('input[id^="word2-"]')).toHaveValue("uno");
 
   // Edit
-  await pairRow(page, word).getByRole("button", { name: "Edit" }).click();
   await pairRow(page, word).locator('input[id^="word2-"]').fill("dos");
-  await pairRow(page, word).getByRole("button", { name: "Confirm edit" }).click();
+  await pairRow(page, word).locator('input[id^="word2-"]').press("Enter");
   await expect.poll(async () => (await savedPair(word))?.word2).toBe("dos");
   await openEditor(page);
   await expect(pairRow(page, word).locator('input[id^="word2-"]')).toHaveValue("dos");
@@ -58,18 +57,17 @@ test("adds, edits, tags, finds and deletes a word pair", async ({ page }) => {
   // Create a tag
   await page.getByRole("tab", { name: "Tags" }).click();
   await page.getByRole("button", { name: "Add tag" }).click();
-  await page.getByPlaceholder("Tag names must be unique").fill(tagName);
-  await page.getByPlaceholder("Tag names must be unique").press("Enter");
+  await page.locator('input[id^="tag-temp-"]').fill(tagName);
+  await page.locator('input[id^="tag-temp-"]').press("Enter");
   await expect(page.locator("main input").and(page.locator(`[value="${tagName}"]`))).toHaveCount(1);
   await expect.poll(() => tagExists(tagName)).toBe(true);
 
   // Tag the pair
   await openEditor(page);
   const row = pairRow(page, word);
-  await row.getByRole("button", { name: "Edit" }).click(); // editing also opens the pair's tag list
-  await row.getByText(tagName).click();
+  await row.getByRole("button", { name: "Tags: none" }).click();
+  await row.getByRole("checkbox", { name: tagName }).check();
   await expect(row.getByRole("checkbox", { name: tagName })).toBeChecked();
-  await row.getByRole("button", { name: "Confirm edit" }).click();
   await expect.poll(async () => (await savedPair(word))?.tag_ids?.length).toBe(1);
 
   // Search finds the pair by its tag name
@@ -81,7 +79,7 @@ test("adds, edits, tags, finds and deletes a word pair", async ({ page }) => {
   await expect(page.locator('input[id^="word1-"]').nth(1)).toBeVisible();
 
   // Delete the pair
-  await pairRow(page, word).getByRole("button", { name: "Delete" }).click();
+  await pairRow(page, word).getByRole("button", { name: "Delete", exact: true }).click();
   await pairRow(page, word).getByRole("button", { name: "Confirm delete" }).click();
   await expect(pairRow(page, word)).toHaveCount(0);
   await openEditor(page);
@@ -90,7 +88,7 @@ test("adds, edits, tags, finds and deletes a word pair", async ({ page }) => {
   // Delete the tag
   await page.getByRole("tab", { name: "Tags" }).click();
   const tagRow = page.locator("main li").filter({ has: page.locator(`input[value="${tagName}"]`) });
-  await tagRow.getByRole("button", { name: "Delete" }).click();
+  await tagRow.getByRole("button", { name: "Delete", exact: true }).click();
   await tagRow.getByRole("button", { name: "Confirm delete" }).click();
   await expect(tagRow).toHaveCount(0);
 });
@@ -100,10 +98,25 @@ test("cancelling a new pair leaves nothing behind", async ({ page }) => {
   await openEditor(page);
   await page.getByRole("button", { name: "Add word pair" }).click();
   await page.locator('input[id^="word1-temp-"]').fill(word);
-  await page.getByRole("button", { name: "Cancel edit" }).click();
+  await page.locator('input[id^="word1-temp-"]').press("Escape");
   await expect(pairRow(page, word)).toHaveCount(0);
   await openEditor(page);
   await expect(pairRow(page, word)).toHaveCount(0);
+});
+
+test("while selecting, the Delete and Cancel buttons stay in view", async ({ page }) => {
+  for (const viewport of [{ width: 1280, height: 700 }, { width: 390, height: 700 }]) {
+    await page.setViewportSize(viewport);
+    await openEditor(page);
+    await page.getByRole("button", { name: "Select multiple" }).click();
+    await page.locator('input[id^="word1-"]').last().scrollIntoViewIfNeeded();
+    await page.mouse.wheel(0, 3000);
+    await page.waitForTimeout(300);
+    const cancel = page.getByRole("button", { name: "Cancel selection" });
+    await expect(cancel).toBeInViewport({ ratio: 1 });
+    await cancel.click(); // nothing lies over it
+    await expect(page.getByRole("button", { name: "Select multiple" })).toBeAttached();
+  }
 });
 
 test("imports word pairs from a CSV file", async ({ page }) => {
@@ -133,7 +146,7 @@ test("while the list loads, the controls show disabled and skeleton rows hold it
     const skeleton = page.getByRole("status", { name: "Loading word pairs" });
     await expect(skeleton).toBeVisible();
     await expect(page.locator("#search-input")).toBeDisabled();
-    if (viewport.width > 650) await expect(page.getByRole("button", { name: "Add word pair" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Add word pair" })).toBeDisabled();
     const height = (el: Element) => el.getBoundingClientRect().height;
     const skeletonRow = await skeleton.locator("li").first().evaluate(height);
 
