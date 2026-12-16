@@ -1,6 +1,6 @@
 // An in-memory stand-in for the Supabase client, for tests that write. It keeps rows per table and behaves like the real
-// project where it matters: a request returns at most 2,000 rows, and words over 35 characters and the editor's temporary
-// ids (not uuids) are refused.
+// project where it matters: a request returns at most 2,000 rows, and words over 35 characters, a second tag
+// with the same name and the editor's temporary ids (not uuids) are refused.
 // `failNext("tags", "insert")` makes the next such request fail.
 type Row = Record<string, any>;
 type Operation = "select" | "count" | "insert" | "update" | "delete";
@@ -39,6 +39,9 @@ export function createFakeDatabase() {
         })) as Row[];
         if (rows.some((row) => [row.word1, row.word2].some((word) => word?.length > 35))) {
           return { data: null, count: null, error: { message: "violates check constraint" } };
+        }
+        if (table === "tags" && rows.some((row) => tables.tags.some((t) => t.user_id === row.user_id && t.name === row.name))) {
+          return { data: null, count: null, error: { message: "duplicate key value violates unique constraint" } };
         }
         tables[table].push(...rows);
         return { data: rows.map((row) => ({ ...row })), count: null, error: null };
@@ -85,8 +88,10 @@ export function createFakeDatabase() {
       contains: (column: string, list: unknown[]) => filter((row) => list.every((item) => row[column]?.includes(item))),
       ilike: (column: string, pattern: string) =>
         filter((row) => row[column].toLowerCase().includes(pattern.replaceAll("%", "").toLowerCase())),
-      // Only the editor's search filter: `word1.ilike."%cat%",word2.ilike."%cat%"`.
+      // Only the editor's filters: "Load more" (`created_at.lt."…",…`) and search (`word1.ilike."%cat%",…`).
       or: (expression: string) => {
+        const before = expression.match(/^created_at\.lt\."(.*?)"/)?.[1];
+        if (before !== undefined) return filter((row) => row.created_at < before);
         const text = expression.match(/"%(.*?)%"/)?.[1].toLowerCase();
         if (text === undefined) throw new Error(`The fake database doesn't support or(${expression})`);
         return filter((row) => [row.word1, row.word2].some((word) => word.toLowerCase().includes(text)));

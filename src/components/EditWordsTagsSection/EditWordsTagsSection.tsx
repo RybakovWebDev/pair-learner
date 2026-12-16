@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useRef, useState, useCallback, useEffect } from "react";
 import { AnimatePresence, m } from "framer-motion";
 
 import styles from "./EditWordsTagsSection.module.css";
@@ -35,6 +35,8 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
   const [editedTag, setEditedTag] = useState<EditorTag | null>(null);
   const [errors, setErrors] = useState<{ [key: string]: { general?: string } }>({});
   const [isAnimationReady, setIsAnimationReady] = useState(false);
+  // New tags being added or already added: a second Enter or click on Confirm must not add the tag again.
+  const addedTags = useRef(new Set<string>());
 
   useEffect(() => {
     if (tagsLoading) {
@@ -110,11 +112,14 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
     }
 
     if (editedTag.id === null) {
+      if (addedTags.current.has(editedTag.key)) return;
+      addedTags.current.add(editedTag.key);
       const { data, error } = await insertTag(user.id, name);
 
       if (error) {
         console.error("Error adding new tag:", error);
         setErrors({ [editedTag.key]: { general: "Failed to add new tag. Please try again." } });
+        addedTags.current.delete(editedTag.key);
         return; // still open, with the name that was typed
       } else if (data) {
         setTags((prevTags) =>

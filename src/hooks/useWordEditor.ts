@@ -29,6 +29,23 @@ export const toEditorPair = (pair: Pair): EditorPair => ({ ...pair, key: pair.id
 const pageCursor = (pair: Pair): PageCursor => ({ created_at: pair.created_at!, id: pair.id });
 export const toEditorTag = (tag: Tag): EditorTag => ({ ...tag, key: tag.id });
 
+/** `list` with the `removed` pairs back where they were in `before`: each one after the pair it used to follow, or else
+ * before the one it used to precede. Pairs that weren't in `before` are left out. */
+function putBack(list: EditorPair[], before: EditorPair[], removed: EditorPair[]) {
+  const result = [...list];
+  const positionOf = (pair: EditorPair) => result.findIndex((p) => p.key === pair.key);
+  const removedKeys = new Set(removed.map((pair) => pair.key));
+
+  before.forEach((pair, i) => {
+    if (!removedKeys.has(pair.key) || positionOf(pair) !== -1) return;
+    const previous = before.slice(0, i).findLast((p) => positionOf(p) !== -1);
+    const next = before.slice(i + 1).find((p) => positionOf(p) !== -1);
+    const position = previous ? positionOf(previous) + 1 : next ? positionOf(next) : result.length;
+    result.splice(position, 0, pair);
+  });
+  return result;
+}
+
 /**
  * The Word Editor's data and editing state: the loaded pairs and tags, paging, the pair being edited or deleted,
  * multi-select, errors, and every handler that changes them. `EditWords` renders it. Editing, selection, errors and
@@ -79,6 +96,8 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
   const hasLoaded = useRef(false);
   // Pairs whose delete was confirmed: a second click on Confirm, while the row fades out, must not count twice.
   const deletingPairs = useRef(new Set<string>());
+  // New pairs being added or already added: a second Enter or click on Confirm must not add the pair again.
+  const addedPairs = useRef(new Set<string>());
 
   const clearAllErrors = useCallback(() => {
     setErrors({});
@@ -182,14 +201,15 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
 
       if (error) {
         console.error("Error deleting pairs:", error);
-        updatePairs((prevPairs) => [...prevPairs, ...dbPairs]);
+        setPairs((prevPairs) => putBack(prevPairs, pairs, dbPairs));
+        setLoadedPairs((prevPairs) => putBack(prevPairs, loadedPairs, dbPairs));
         setTotalCount(totalCount);
       }
     }
 
     setSelectedPairs([]);
     setMultipleSelection(false);
-  }, [selectedPairs, pairs, user, totalCount, editedPair, updatePairs]);
+  }, [selectedPairs, pairs, loadedPairs, user, totalCount, editedPair, updatePairs]);
 
   const handleTogglePairSelection = useCallback((pairId: string) => {
     setSelectedPairs((prev) => {
@@ -259,11 +279,14 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
       };
 
       if (id === null) {
+        if (addedPairs.current.has(key)) return false;
+        addedPairs.current.add(key);
         const { data, error } = await insertPair(updatedPair);
 
         if (error) {
           console.error("Error adding new pair:", error);
           setErrors({ [key]: { general: "Failed to add new pair. Please try again." } });
+          addedPairs.current.delete(key);
           return false;
         } else if (data && data[0]) {
           // The saved row has its database id; the pair keeps its key.
@@ -397,7 +420,8 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
       if (error) {
         console.error("Error deleting pair:", error);
         setErrors({ [key]: { general: "Failed to delete pair. Please try again." } });
-        updatePairs((prevPairs) => [...prevPairs, pairToDelete]);
+        setPairs((prevPairs) => putBack(prevPairs, pairs, [pairToDelete]));
+        setLoadedPairs((prevPairs) => putBack(prevPairs, loadedPairs, [pairToDelete]));
         setTotalCount((count) => count + 1);
         deletingPairs.current.delete(key);
       } else {
@@ -405,7 +429,7 @@ export function useWordEditor(user: User | null, scrollToSearch: () => void) {
       }
       setConfirmDelete("");
     },
-    [pairs, updatePairs],
+    [pairs, loadedPairs, updatePairs],
   );
 
   const handleCancelDelete = () => {

@@ -20,6 +20,15 @@ function cellToWord(cell: string) {
   return (word.charAt(0).toUpperCase() + word.slice(1)).slice(0, MAX_WORD_LENGTH);
 }
 
+function isUtf8(buffer: ArrayBuffer) {
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function handleFileImport(file: File, user: User, supabase: SupabaseClient): Promise<ImportResult> {
   if (!file) {
     return { success: false };
@@ -45,7 +54,10 @@ export async function handleFileImport(file: File, user: User, supabase: Supabas
     const XLSX = await import("xlsx");
 
     const buffer = await file.arrayBuffer();
-    const workbook = XLSX.read(buffer, { type: "array" });
+    // A CSV doesn't say how its letters are stored, and XLSX assumes an old Windows encoding, which garbles accents in
+    // UTF-8 files (what most apps save today). 65001 is the code for UTF-8.
+    const isUtf8Csv = fileExtension === "csv" && isUtf8(buffer);
+    const workbook = XLSX.read(buffer, { type: "array", ...(isUtf8Csv && { codepage: 65001 }) });
     const worksheet = workbook.Sheets[workbook.SheetNames[0]];
 
     const rows = XLSX.utils.sheet_to_json(worksheet, {

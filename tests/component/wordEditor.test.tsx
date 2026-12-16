@@ -176,6 +176,85 @@ describe("pair numbers", () => {
   });
 });
 
+describe("when a delete fails", () => {
+  const HOUSE = pair(3, "House", "Casa");
+  const ALL = ["3 House/Casa", "2 Dog/Perro", "1 Cat/Gato"];
+  const confirmDelete = async (word1: string) => {
+    press(rowOf(word1), "Delete");
+    fireEvent.click(await within(rowOf(word1)).findByRole("button", { name: "Confirm delete" }));
+  };
+  beforeEach(() => db.reset([CAT, DOG, HOUSE]));
+
+  it.each(["House", "Dog", "Cat"])("the pair comes back in its old place (%s)", async (word1) => {
+    await openEditor();
+    db.failNext("word-pairs", "delete");
+    await confirmDelete(word1);
+    await waitFor(() => expect(screen.queryAllByText(/Failed to delete pair/)).toHaveLength(1));
+    expect(shownPairs()).toEqual(ALL);
+  });
+
+  it("several selected pairs come back in their old places", async () => {
+    await openEditor();
+    fireEvent.click(mainButton("Select multiple"));
+    for (const word1 of ["House", "Dog"]) {
+      fireEvent.click(await within(rowOf(word1)).findByRole("button", { name: "Select" }));
+    }
+    fireEvent.click(await screen.findByRole("button", { name: "Delete (2)" }));
+    db.failNext("word-pairs", "delete");
+    fireEvent.click(await screen.findByText("Delete", { selector: "button" }));
+    await screen.findByRole("button", { name: "Select multiple" }); // selecting ends once the request has answered
+    expect(shownPairs()).toEqual(ALL);
+    expect(db.rows("word-pairs")).toHaveLength(3);
+  });
+
+  it("a pair deleted from the search results isn't added to a main list that hadn't loaded it yet", async () => {
+    // 31 pairs: the oldest is on the second page.
+    db.reset([pair(1, "Oldest", "Viejo"), ...Array.from({ length: 30 }, (_, i) => pair(i + 2, `w${i}`, `v${i}`))]);
+    await openEditor();
+    await search("oldest", ["1 Oldest/Viejo"]);
+    db.failNext("word-pairs", "delete");
+    await confirmDelete("Oldest");
+    await waitFor(() => expect(screen.queryAllByText(/Failed to delete pair/)).toHaveLength(1));
+    expect(shownPairs()).toEqual(["1 Oldest/Viejo"]);
+
+    fireEvent.change(document.querySelector("#search-input")!, { target: { value: "" } });
+    await waitFor(() => expect(shownPairs().length).toBeGreaterThan(1), { timeout: 3000 });
+    expect(shownPairs()).toHaveLength(30);
+    fireEvent.click(mainButton("Load more pairs"));
+    await waitFor(() => expect(shownPairs()).toHaveLength(31));
+    expect(shownPairs().filter((shown) => shown.includes("Oldest"))).toEqual(["1 Oldest/Viejo"]);
+  });
+});
+
+describe("confirming a new one twice quickly", () => {
+  it("adds one pair", async () => {
+    await openEditor();
+    const row = await startNewPair("Sun", "Sol");
+    const word2 = row.querySelector('input[id^="word2-"]')!;
+    fireEvent.keyDown(word2, { key: "Enter" });
+    fireEvent.keyDown(word2, { key: "Enter" });
+    await waitFor(() => expect(isEditing(rowOf("Sun"))).toBe(false));
+    await pause(100);
+    expect(db.rows("word-pairs").filter((r) => r.word1 === "Sun")).toHaveLength(1);
+    expect(shownPairs()).toEqual(["3 Sun/Sol", "2 Dog/Perro", "1 Cat/Gato"]);
+  });
+
+  it("adds one tag, without an error", async () => {
+    await openEditor();
+    await openTags();
+    fireEvent.click(mainButton("Add tag"));
+    await waitFor(() => expect(shownTags()).toContain(""));
+    typeTag(tagRowOf(""), "Food");
+    const input = within(tagRowOf("Food")).getByPlaceholderText("Tag names must be unique");
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(isEditing(tagRowOf("Food"))).toBe(false));
+    await pause(100);
+    expect(db.rows("tags").map((r) => r.name)).toEqual(["Verbs", "Food"]);
+    expect(screen.queryByText(/Failed to add new tag/)).toBeNull();
+  });
+});
+
 describe("a pair added in this session, changed from the search results", () => {
   async function addSunAndFindIt() {
     await openEditor();

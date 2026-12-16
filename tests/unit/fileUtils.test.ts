@@ -120,6 +120,25 @@ describe("handleFileImport", () => {
     expect(calls[0].rows.map((r) => r.word1)).toEqual(["Cat", "Sun"]);
   });
 
+  it.each([
+    ["UTF-8", new TextEncoder().encode("tree,árbol\nfire,огонь\n学ぶ,🔥")],
+    ["UTF-8 with a byte order mark", new TextEncoder().encode("\ufefftree,árbol\nfire,огонь\n学ぶ,🔥")],
+  ])("reads accents, other alphabets and emoji in a %s CSV", async (_encoding, bytes) => {
+    const { client, calls } = fakeSupabase();
+    await handleFileImport(new File([bytes], "words.csv"), user, client);
+    expect(calls[0].rows.map((r) => [r.word1, r.word2])).toEqual([
+      ["Tree", "Árbol"],
+      ["Fire", "Огонь"],
+      ["学ぶ", "🔥"],
+    ]);
+  });
+
+  it("still reads accents in an older Windows (not UTF-8) CSV", async () => {
+    const { client, calls } = fakeSupabase();
+    await handleFileImport(new File([Uint8Array.from(Buffer.from("tree,árbol", "latin1"))], "words.csv"), user, client);
+    expect(calls[0].rows[0]).toMatchObject({ word1: "Tree", word2: "Árbol" });
+  });
+
   it("keeps words within 35 characters when capitalizing makes them longer", async () => {
     const { client, calls } = fakeSupabase();
     await handleFileImport(xlsxFile([["ß".padEnd(35, "a"), "b"]]), user, client);
