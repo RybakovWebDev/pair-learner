@@ -124,7 +124,7 @@
   position: absolute;
   bottom: 1rem;
   right: 1rem;
-  color: var(--color-background-secondary);
+  color: var(--color-placeholder);
   background-color: var(--color-background);
   border: none;
   cursor: pointer;

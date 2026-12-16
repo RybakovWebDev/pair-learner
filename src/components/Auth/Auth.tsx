@@ -242,9 +242,9 @@ function Auth({
                           onClick={handleShowPassword}
                         >
                           {showPassword ? (
-                            <Eye size={20} color='var(--color-background-secondary)' />
+                            <Eye size={20} color='var(--color-placeholder)' />
                           ) : (
-                            <EyeOff size={20} color='var(--color-background-secondary)' />
+                            <EyeOff size={20} color='var(--color-placeholder)' />
                           )}
                         </button>
                       </div>

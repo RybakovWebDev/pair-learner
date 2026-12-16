@@ -58,6 +58,11 @@ textarea,
 select {
   font: inherit;
 }
+/* Without this, each browser picks its own grey. Firefox also fades placeholders, hence the opacity. */
+input::placeholder {
+  color: var(--color-placeholder);
+  opacity: 1;
+}
 /* iOS zooms the page when an input under 16px is focused. On touch devices every text input is at least 16px;
    `!important` because several components set 12–14px on their inputs. */
 @media (pointer: coarse) {

@@ -112,7 +112,7 @@
 }
 
 .tagCheckbox:checked {
-  accent-color: var(--color-background-highlight);
+  accent-color: var(--color-text);
 }
 
 .pairTagsWrapper label {

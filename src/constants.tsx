@@ -56,6 +56,8 @@ interface ThemeColors extends CSSProperties {
   "--color-text": string;
   "--color-text-secondary": string;
   "--color-text-danger": string;
+  /** Placeholders, and the icons inside text fields. */
+  "--color-placeholder": string;
   "--color-underline": string;
   "--color-background": string;
   "--color-background-highlight": string;
@@ -63,6 +65,8 @@ interface ThemeColors extends CSSProperties {
   "--color-background-highlight-win": string;
   "--color-background-highlight-fail": string;
   "--color-background-secondary": string;
+  /** The red delete buttons, with white text. Not `--color-text-danger`: that's too light behind white in the dark theme. */
+  "--color-background-danger": string;
   "--color-gradient-lightness": string;
   "--color-border-success": string;
   "--color-border-failure": string;
@@ -72,14 +76,16 @@ interface ThemeColors extends CSSProperties {
 export const LIGHT_COLORS: ThemeColors = {
   "--color-text": "hsl(0 0% 0%)",
   "--color-text-secondary": "hsl(0 0% 0%)",
-  "--color-text-danger": "hsl(0, 100%, 52%)",
+  "--color-text-danger": "hsl(0, 100%, 40%)",
+  "--color-placeholder": "hsla(0, 0%, 0%, 0.55)",
   "--color-underline": "0, 0, 0",
   "--color-background": "hsl(186, 51%, 92%)",
   "--color-background-highlight": "hsl(183, 23%, 53%)",
-  "--color-background-feature": "hsl(180, 92%, 28%)",
+  "--color-background-feature": "hsl(180, 92%, 23%)",
   "--color-background-highlight-win": "hsl(128, 100%, 70%)",
   "--color-background-highlight-fail": "hsl(0, 100%, 67%)",
-  "--color-background-secondary": "hsla(0, 0%, 0%, 0.3)",
+  "--color-background-secondary": "hsla(0, 0%, 0%, 0.45)",
+  "--color-background-danger": "hsl(0, 100%, 40%)",
   "--color-gradient-lightness": "92%",
   "--color-border-success": "hsl(0, 0%, 0%)",
   "--color-border-failure": "hsl(0, 0%, 0%)",
@@ -89,14 +95,16 @@ export const LIGHT_COLORS: ThemeColors = {
 export const DARK_COLORS: ThemeColors = {
   "--color-text": "hsl(0 0% 92%)",
   "--color-text-secondary": "hsl(0 0% 0%)",
-  "--color-text-danger": "hsl(0, 100%, 40%)",
+  "--color-text-danger": "hsl(0, 100%, 70%)",
+  "--color-placeholder": "hsla(0, 0%, 80%, 0.65)",
   "--color-underline": "250, 250, 250",
   "--color-background": "hsl(186, 69%, 9%)",
   "--color-background-highlight": "hsl(186, 69%, 22%)",
   "--color-background-feature": "hsl(186, 69%, 22%)",
-  "--color-background-highlight-win": "hsl(186, 69%, 35%)",
+  "--color-background-highlight-win": "hsl(186, 69%, 28%)",
   "--color-background-highlight-fail": "hsl(0, 50%, 22%)",
-  "--color-background-secondary": "hsla(0, 0%, 80%, 0.4)",
+  "--color-background-secondary": "hsla(0, 0%, 80%, 0.45)",
+  "--color-background-danger": "hsl(0, 100%, 40%)",
   "--color-gradient-lightness": "8%",
   "--color-border-success": "hsl(120, 73%, 63%)",
   "--color-border-failure": "hsl(0, 100%, 63%)",

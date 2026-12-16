@@ -71,7 +71,7 @@
   position: absolute;
   right: 1rem;
   margin: 2rem 0 0 0;
-  color: var(--color-background-secondary);
+  color: var(--color-placeholder);
   background-color: var(--color-background);
   border: none;
   cursor: pointer;
@@ -278,6 +278,7 @@
 
 .deleteButton {
   background-color: var(--color-text);
+  color: white;
 }
 
 @media (max-width: 530px) {

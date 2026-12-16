@@ -161,9 +161,9 @@ function AccountDetailsForm({ user, setUser }: AccountDetailsFormProps) {
             aria-pressed={showPassword}
           >
             {showPassword ? (
-              <Eye size={20} color='var(--color-background-secondary)' />
+              <Eye size={20} color='var(--color-placeholder)' />
             ) : (
-              <EyeOff size={20} color='var(--color-background-secondary)' />
+              <EyeOff size={20} color='var(--color-placeholder)' />
             )}
           </m.button>
         </div>

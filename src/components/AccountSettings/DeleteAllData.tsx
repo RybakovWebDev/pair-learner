@@ -154,7 +154,7 @@ export function DeleteAllModal({ showDeleteAllModal, handleCancelDeleteAll, hand
                 </m.button>
                 <m.button
                   className={styles.deleteButton}
-                  initial={{ backgroundColor: "var(--color-text-danger)" }}
+                  initial={{ backgroundColor: "var(--color-background-danger)" }}
                   whileTap={{ backgroundColor: "#b91c1c" }}
                   onClick={handleConfirmDeleteAll}
                 >
