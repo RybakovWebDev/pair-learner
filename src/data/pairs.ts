@@ -78,8 +78,8 @@ export const searchPairs = (userId: string, query: string, tagIds: string[]) =>
       .range(from, to),
   );
 
-/** Adds a pair and returns the inserted row (as a one-item array). */
-export const insertPair = (pair: Omit<Pair, "id">) => pairs().insert(pair).select();
+/** Adds a pair under an id made here (`newId`) and returns the inserted row (as a one-item array). */
+export const insertPair = (pair: Pair) => pairs().insert(pair).select();
 
 /** Adds several pairs in one request (all of them or none) and returns the inserted rows. At most 2,000, the API's limit
  * for returned rows. */

@@ -5,6 +5,7 @@
 import type { PostgrestError } from "@supabase/supabase-js";
 
 import type { Pair, Tag } from "@/constants";
+import { isStoredAlready, mayHaveArrived, newId } from "@/data/ids";
 import { isAccountFull } from "@/data/limits";
 import {
   countPairs,
@@ -145,6 +146,10 @@ export class WordEditorStore {
   private isReloading = false;
   /** Goes up with everything that changes what the first page is, so that an answer from before isn't shown. */
   private changes = 0;
+  /** The database ids of new pairs and tags, by key: the same for every try to add one. */
+  private newIds = new Map<string, string>();
+  /** Pairs taken away here that the database may have all the same, because the answer to adding them got lost. */
+  private strays = new Set<string>();
   /** Tag clean-ups that are running, and the pairs whose tags were ticked meanwhile: those are written once more after. */
   private cleanups = 0;
   private retag = new Set<string>();
@@ -224,6 +229,7 @@ export class WordEditorStore {
     const { isLoadingMore, query } = this.state;
     if (isLoadingMore || query || !this.cursor) return;
     const version = this.listVersion;
+    const isOutdated = this.watchChanges();
     this.set({ isLoadingMore: true });
     const { data, error } = await fetchPairsAfter(this.userId, this.cursor, PAGE_SIZE);
     if (version !== this.listVersion) return;
@@ -233,7 +239,7 @@ export class WordEditorStore {
       return;
     }
     const { pairsByKey, browse } = this.state;
-    const keys = this.add(data, pairsByKey);
+    const keys = this.add(data, pairsByKey, isOutdated());
     this.setCursor(data);
     this.set({
       pairsByKey: keys.pairsByKey,
@@ -243,14 +249,30 @@ export class WordEditorStore {
     });
   };
 
-  /** Adds rows to the known pairs. One that's known already keeps its key, and what's typed in it. */
-  private add(rows: Pair[], known: Record<string, EditorPair>) {
+  /** Call it before asking for pairs. The function it returns says whether something was being saved meanwhile: the answer
+   * may then be older than what's on the page. */
+  private watchChanges() {
+    const { changes } = this;
+    const wasSaving = this.saving.size > 0;
+    return () => wasSaving || changes !== this.changes;
+  }
+
+  /** The id a new pair or tag is stored under. */
+  private idFor(key: string) {
+    const id = this.newIds.get(key) ?? newId();
+    this.newIds.set(key, id);
+    return id;
+  }
+
+  /** Adds rows to the known pairs. One that's known already keeps its key, and what's typed in it. With `keepKnown` it
+   * stays as it is altogether. */
+  private add(rows: Pair[], known: Record<string, EditorPair>, keepKnown = false) {
     const keyOfId = new Map(Object.values(known).map((pair) => [pair.id, pair.key]));
     const pairsByKey = { ...known };
     const keys = rows.map((row) => {
       const key = keyOfId.get(row.id) ?? row.id;
       const pair = pairsByKey[key];
-      const isBusy = pair && (this.saving.has(key) || this.deleting.has(key) || this.isUnsaved(pair));
+      const isBusy = pair && (keepKnown || this.saving.has(key) || this.deleting.has(key) || this.isUnsaved(pair));
       if (!isBusy) pairsByKey[key] = { ...loadedPair(row), key };
       return key;
     });
@@ -425,9 +447,15 @@ export class WordEditorStore {
 
         let error: PostgrestError | null;
         if (id === null) {
-          const response = await insertPair({ ...committed, tag_ids, user_id: this.userId });
-          error = response.error;
-          if (!error) this.changePair(key, { id: response.data![0].id, saved: { ...committed, tag_ids } });
+          const ownId = this.idFor(key);
+          ({ error } = await insertPair({ id: ownId, ...committed, tag_ids, user_id: this.userId }));
+          if (!error) this.changePair(key, { id: ownId, saved: { ...committed, tag_ids } });
+          else if (isStoredAlready(error)) {
+            // With the words of an earlier try, which may have changed since: everything is written once more.
+            this.retag.add(key);
+            this.changePair(key, { id: ownId, saved: { word1: "", word2: "", tag_ids } });
+            continue;
+          } else if (!mayHaveArrived(error)) this.newIds.delete(key);
         } else {
           const words = sameWords(committed, saved) ? {} : committed;
           const isRetag = this.cleanups === 0 && this.retag.delete(key);
@@ -467,9 +495,24 @@ export class WordEditorStore {
     const pair = this.state.pairsByKey[key];
     if (!pair) return;
     // A card that was never saved has nothing to confirm.
-    if (pair.id === null && !this.saving.has(key)) this.discard(key);
-    else this.set({ confirmingPair: key });
+    if (pair.id === null && !this.saving.has(key)) {
+      this.discard(key);
+      this.removeStray(key);
+    } else this.set({ confirmingPair: key });
   };
+
+  /** After a card without an id was taken away: deletes its row, should an earlier try have stored it. When that fails
+   * it's tried again later (`saveComplete`). */
+  private removeStray(...keys: string[]) {
+    for (const key of keys) {
+      const id = this.newIds.get(key);
+      if (id) this.strays.add(id);
+      this.newIds.delete(key);
+    }
+    if (this.strays.size === 0) return;
+    const ids = [...this.strays];
+    void deletePairs(ids).then(({ deletedIds }) => deletedIds.forEach((id) => this.strays.delete(id)));
+  }
 
   cancelDelete = () => this.set({ confirmingPair: null, confirmingTag: null });
 
@@ -487,7 +530,12 @@ export class WordEditorStore {
       console.error("Error deleting pair:", error);
       bringBack([key]);
       this.setError(key, { general: "Failed to delete pair. Please try again." });
-    } else this.set({ pairsByKey: without(this.state.pairsByKey, key) });
+      // Words that weren't saved before are still to be.
+      if (this.isUnsaved(this.state.pairsByKey[key])) this.savePair(key);
+    } else {
+      this.set({ pairsByKey: without(this.state.pairsByKey, key) });
+      if (!id) this.removeStray(key);
+    }
     void this.reloadIfPending();
   };
 
@@ -517,13 +565,18 @@ export class WordEditorStore {
     const keyOfId = new Map(keys.flatMap((key) => (pairsByKey[key]?.id ? [[pairsByKey[key].id!, key] as const] : [])));
     const { error, deletedIds } = await deletePairs([...keyOfId.keys()]);
     keys.forEach((key) => this.deleting.delete(key));
-    void this.reloadIfPending();
-    if (!error) return;
-    console.error("Error deleting pairs:", error);
     const back = [...keyOfId].filter(([id]) => !deletedIds.includes(id)).map(([, key]) => key);
-    bringBack(back);
-    const failed = { general: "Failed to delete pair. Please try again." };
-    this.set({ errors: { ...this.state.errors, ...Object.fromEntries(back.map((key) => [key, failed])) } });
+    const gone = keys.filter((key) => !back.includes(key));
+    this.set({ pairsByKey: without(this.state.pairsByKey, ...gone) });
+    this.removeStray(...gone.filter((key) => !pairsByKey[key]?.id));
+    if (error) {
+      console.error("Error deleting pairs:", error);
+      bringBack(back);
+      const failed = { general: "Failed to delete pair. Please try again." };
+      this.set({ errors: { ...this.state.errors, ...Object.fromEntries(back.map((key) => [key, failed])) } });
+      for (const key of back) if (this.isUnsaved(this.state.pairsByKey[key])) this.savePair(key);
+    }
+    void this.reloadIfPending();
   };
 
   // ---- Search ----
@@ -539,6 +592,7 @@ export class WordEditorStore {
     }
     this.set({ query, isSearching: true });
     this.searchTimer = setTimeout(async () => {
+      const isOutdated = this.watchChanges();
       const tags = await findTagIdsByName(this.userId, query);
       const found = tags.error
         ? tags
@@ -553,7 +607,7 @@ export class WordEditorStore {
         this.set({ results: [], isSearching: false, searchFailed: true });
         return;
       }
-      const { pairsByKey, keys } = this.add(found.data as Pair[], this.state.pairsByKey);
+      const { pairsByKey, keys } = this.add(found.data as Pair[], this.state.pairsByKey, isOutdated());
       // One whose delete is on its way isn't shown again.
       this.set({
         pairsByKey,
@@ -683,9 +737,13 @@ export class WordEditorStore {
         const { id, committed } = tag;
         let error: PostgrestError | null;
         if (id === null) {
-          const response = await insertTag(this.userId, committed);
-          error = response.error;
-          if (!error) this.changeTag(key, { id: response.data![0].id, saved: committed });
+          const ownId = this.idFor(key);
+          ({ error } = await insertTag(ownId, this.userId, committed));
+          if (!error) this.changeTag(key, { id: ownId, saved: committed });
+          else if (isStoredAlready(error)) {
+            this.changeTag(key, { id: ownId, saved: "" }); // under the name of an earlier try
+            continue;
+          }
         } else {
           ({ error } = await renameTag(id, committed));
           if (!error) this.changeTag(key, { saved: committed });
@@ -715,6 +773,9 @@ export class WordEditorStore {
     if (tag.id === null && !this.saving.has(key)) {
       this.set({ tags: this.state.tags.filter((t) => t.key !== key) });
       this.setTagError(key, null);
+      // An earlier try may have stored it, with only the answer lost.
+      const triedId = this.newIds.get(key);
+      if (triedId) deleteTag(triedId).then(({ error }) => error && console.error("Error deleting tag:", error));
     } else this.set({ confirmingTag: key });
   };
 
@@ -791,6 +852,7 @@ export class WordEditorStore {
 
   /** The page is being left or hidden: what's complete is saved, the rest stays as it is. */
   saveComplete = () => {
+    this.removeStray();
     for (const pair of Object.values(this.state.pairsByKey)) {
       const isOpen = !sameWords(pair, pair.committed) || this.state.errors[pair.key]?.canRetry;
       if (isOpen && !this.deleting.has(pair.key) && pair.word1.trim() && pair.word2.trim()) this.commitPair(pair.key);

@@ -18,6 +18,8 @@ interface WordCellProps {
   enableSparkles?: boolean;
   /** The word this one replaces on the same button: it fades out, then this one fades in. */
   previous?: ReactNode;
+  /** Changes with the word, so that each new one on the same button fades in from the start. */
+  wordKey?: string;
   /** Fades this word in (after `previous`, or a loading spinner). */
   fadesIn?: boolean;
   children: ReactNode;
@@ -40,6 +42,7 @@ function WordCell({
   isEmoji,
   enableSparkles = true,
   previous,
+  wordKey,
   fadesIn = false,
   children,
 }: WordCellProps) {
@@ -85,6 +88,7 @@ function WordCell({
       >
         {previous !== undefined && (
           <span
+            key={`previous-${wordKey}`}
             className={`${styles.label} ${styles.previous}`}
             style={{ fontSize: isEmoji ? undefined : fontSize(previous) }}
             data-emoji={isEmoji || undefined}
@@ -94,6 +98,7 @@ function WordCell({
           </span>
         )}
         <span
+          key={`word-${wordKey}`}
           className={styles.label}
           style={{ fontSize: isEmoji ? undefined : fontSize(children) } as CSSProperties}
           data-emoji={isEmoji || undefined}

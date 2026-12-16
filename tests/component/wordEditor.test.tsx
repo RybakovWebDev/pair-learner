@@ -103,6 +103,12 @@ function importFile(count: number) {
   fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
 }
 
+function hidePage() {
+  const state = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  fireEvent(document, new Event("visibilitychange"));
+  state.mockRestore();
+}
+
 beforeEach(() => {
   db.reset([CAT, DOG], [tag("t1", "Verbs")]);
   Element.prototype.scrollIntoView = () => {};
@@ -880,5 +886,110 @@ describe("slow or failing requests", () => {
     openWords();
     await pause(300); // a card that's taken away fades out first
     expect(shown()[0]).toBe("2 Half/");
+  });
+});
+
+// Found by a second review on 2026-12-16. On a phone the answer to a request can get lost although it was carried out.
+describe("when an answer gets lost, or two things go wrong at once", () => {
+  it.each(["Try again", "hiding the page"])("a new pair isn't stored twice (%s)", async (how) => {
+    await openEditor();
+    db.loseReply("word-pairs", "insert");
+    addPair("New", "Nuevo");
+    await screen.findByText("Failed to add new pair. Please try again.");
+    if (how === "Try again") press(rowOf("New"), "Try again");
+    else act(() => void hidePage());
+    await waitFor(() => expect(screen.queryByText("Failed to add new pair. Please try again.")).toBeNull());
+    expect(saved().filter((words) => words === "New/Nuevo")).toHaveLength(1);
+  });
+
+  it("words changed before the next try are the ones that end up stored", async () => {
+    await openEditor();
+    db.loseReply("word-pairs", "insert");
+    addPair("New", "Nuevo");
+    await screen.findByText("Failed to add new pair. Please try again.");
+    type(word2Of(rowOf("New")), "Nueva");
+    leave();
+    await waitFor(() => expect(saved()).toEqual(["Cat/Gato", "Dog/Perro", "New/Nueva"]));
+  });
+
+  it("deleting such a pair also removes what was stored", async () => {
+    await openEditor();
+    db.loseReply("word-pairs", "insert");
+    addPair("New", "Nuevo");
+    await screen.findByText("Failed to add new pair. Please try again.");
+    press(rowOf("New"), "Delete");
+    await waitFor(() => expect(shown()).toEqual(["2 Dog/Perro", "1 Cat/Gato"]));
+    await waitFor(() => expect(saved()).toEqual(["Cat/Gato", "Dog/Perro"]));
+  });
+
+  it("a new tag can be saved after all", async () => {
+    await openEditor();
+    openTags();
+    db.loseReply("tags", "insert");
+    addTag("Nouns");
+    await screen.findByText("Failed to add new tag. Please try again.");
+    press(tagRow("Nouns"), "Try again");
+    await pause(50);
+    expect(screen.queryByText("Failed to add new tag. Please try again.")).toBeNull();
+    expect(db.rows("tags").map((t) => t.name)).toEqual(["Verbs", "Nouns"]);
+  });
+
+  it("deleting such a tag also removes what was stored", async () => {
+    await openEditor();
+    openTags();
+    db.loseReply("tags", "insert");
+    addTag("Nouns");
+    await screen.findByText("Failed to add new tag. Please try again.");
+    press(tagRow("Nouns"), "Delete");
+    await waitFor(() => expect(db.rows("tags").map((t) => t.name)).toEqual(["Verbs"]));
+  });
+
+  it.each(["one", "selected"])("a changed word is still saved when deleting its pair fails as well (%s)", async (how) => {
+    await openEditor();
+    db.failNext("word-pairs", "update");
+    db.failNext("word-pairs", "delete");
+    type(word2Of(rowOf("Dog")), "Perra");
+    leave();
+    await screen.findByText("Failed to update pair. Please try again.");
+    if (how === "one") deletePair("Dog");
+    else {
+      fireEvent.click(button("Select multiple"));
+      fireEvent.click(button("Select Dog, Perra"));
+      fireEvent.click(button("Delete 1 selected"));
+      fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+    }
+    await waitFor(() => expect(saved()).toEqual(["Cat/Gato", "Dog/Perra"]));
+    expect(rowOf("Dog")).toBeTruthy();
+  });
+
+  it("a new pair deleted with Select while it's being added doesn't come back when adding it fails", async () => {
+    await openEditor();
+    const release = db.hold("word-pairs", "insert");
+    db.failNext("word-pairs", "insert");
+    addPair("New", "Nuevo");
+    fireEvent.click(button("Select multiple"));
+    fireEvent.click(button("Select New, Nuevo"));
+    fireEvent.click(button("Delete 1 selected"));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+    await act(async () => release());
+    await pause(50);
+    act(() => void hidePage());
+    await pause(50);
+    expect(saved()).toEqual(["Cat/Gato", "Dog/Perro"]);
+  });
+
+  it("a slow search doesn't put an old word back on a card", async () => {
+    await openEditor();
+    const releaseUpdate = db.hold("word-pairs", "update");
+    type(word2Of(rowOf("Dog")), "Perra");
+    leave();
+    db.freeze("word-pairs"); // the search reads the row before the save arrives...
+    search("dog");
+    await pause(400);
+    await act(async () => releaseUpdate());
+    await pause(50);
+    expect(saved()).toContain("Dog/Perra");
+    await act(async () => db.thaw()); // ...and its answer comes after it
+    await waitFor(() => expect(shown()).toEqual(["1 Dog/Perra"]));
   });
 });

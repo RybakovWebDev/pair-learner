@@ -154,6 +154,7 @@ function PairListColumns({
                 callback={() => onSelectWord(side, slot.key)}
                 enableSparkles={showSparkles}
                 isEmoji={emojis}
+                wordKey={slot.key}
                 previous={previous}
                 fadesIn={fadesIn}
               >

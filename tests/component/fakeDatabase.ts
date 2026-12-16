@@ -2,6 +2,7 @@
 // project where it matters: a request returns at most 2,000 rows, and words over 35 characters, a second tag
 // with the same name and the editor's temporary ids (not uuids) are refused, as are rows over `limitRows`.
 // `failNext("tags", "insert")` makes the next such request fail; a third argument lets that many through first.
+// `loseReply("tags", "insert")` carries the next such request out, but the answer never arrives.
 type Row = Record<string, any>;
 type Operation = "select" | "count" | "insert" | "update" | "delete";
 
@@ -11,8 +12,11 @@ export function createFakeDatabase() {
   const tables: Record<string, Row[]> = { "word-pairs": [], tags: [] };
   let failures: { table: string; operation: Operation; after: number }[] = [];
   let requests: { table: string; operation: Operation; rows: Row[]; ids: string[] }[] = [];
+  let lost: { table: string; operation: Operation }[] = [];
   let rowLimits: Record<string, number> = {};
   let held: { table: string; operation: Operation; until: Promise<void> }[] = [];
+  /** Set while answers to `select` are on their way: they hold what was there when the request was made. */
+  let frozen: { table: string; until: Promise<void>; thaw: () => void } | null = null;
   let nextId = 1;
 
   function from(table: string) {
@@ -25,6 +29,14 @@ export function createFakeDatabase() {
     const orders: { column: string; ascending: boolean }[] = [];
 
     const run = () => {
+      const lostReply = lost.findIndex((l) => l.table === table && l.operation === operation);
+      const answer = carryOut();
+      if (lostReply === -1) return answer;
+      lost.splice(lostReply, 1);
+      return { data: null, count: null, error: { code: "", message: "TypeError: Failed to fetch" } };
+    };
+
+    const carryOut = () => {
       const failure = failures.findIndex((f) => f.table === table && f.operation === operation);
       requests.push({ table, operation, rows: operation === "insert" || operation === "update" ? [values].flat() : [], ids });
       if (failure !== -1 && failures[failure].after-- === 0) {
@@ -44,6 +56,10 @@ export function createFakeDatabase() {
         })) as Row[];
         if (rows.some((row) => [row.word1, row.word2].some((word) => word?.length > 35))) {
           return { data: null, count: null, error: { code: "23514", message: 'violates check constraint "word1_length_check"' } };
+        }
+        if (rows.some((row) => tables[table].some((other) => other.id === row.id))) {
+          const message = `duplicate key value violates unique constraint "${table}_pkey"`;
+          return { data: null, count: null, error: { code: "23505", message } };
         }
         if (table === "tags" && rows.some((row) => tables.tags.some((t) => t.user_id === row.user_id && t.name === row.name))) {
           return { data: null, count: null, error: { message: "duplicate key value violates unique constraint" } };
@@ -114,6 +130,10 @@ export function createFakeDatabase() {
       then: (resolve: (result: any) => unknown, reject?: (reason: unknown) => unknown) =>
         Promise.resolve(held.find((h) => h.table === table && h.operation === operation)?.until)
           .then(run)
+          .then(async (answer) => {
+            if (operation === "select" && frozen?.table === table) await frozen.until;
+            return answer;
+          })
           .then(resolve, reject),
     };
     return query;
@@ -125,6 +145,7 @@ export function createFakeDatabase() {
     requests: (operation: Operation) => requests.filter((request) => request.operation === operation),
     failNext: (table: "word-pairs" | "tags", operation: Operation, after = 0) =>
       void failures.push({ table, operation, after }),
+    loseReply: (table: "word-pairs" | "tags", operation: Operation) => void lost.push({ table, operation }),
     /** Makes such requests wait until the returned function is called. */
     hold: (table: "word-pairs" | "tags", operation: Operation) => {
       let release = () => {};
@@ -135,14 +156,25 @@ export function createFakeDatabase() {
         release();
       };
     },
+    /** From now on, answers to `select` hold what's there now but arrive only after `thaw`. */
+    freeze: (table: "word-pairs" | "tags") => {
+      let thaw = () => {};
+      frozen = { table, until: new Promise<void>((resolve) => (thaw = resolve)), thaw };
+    },
+    thaw: () => {
+      frozen?.thaw();
+      frozen = null;
+    },
     limitRows: (table: "word-pairs" | "tags", limit: number) => void (rowLimits[table] = limit),
     reset: (pairs: Row[] = [], tags: Row[] = []) => {
       tables["word-pairs"] = pairs;
       tables.tags = tags;
       failures = [];
+      lost = [];
       requests = [];
       rowLimits = {};
       held = [];
+      frozen = null;
     },
   };
 }

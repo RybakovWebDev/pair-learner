@@ -15,8 +15,8 @@ export const fetchTagsNewestFirst = (userId: string) =>
 export const findTagIdsByName = (userId: string, query: string) =>
   tags().select("id").ilike("name", `%${query}%`).eq("user_id", userId);
 
-/** Adds a tag and returns the inserted row (as a one-item array). */
-export const insertTag = (userId: string, name: string) => tags().insert({ name, user_id: userId }).select();
+/** Adds a tag under an id made here (`newId`) and returns the inserted row (as a one-item array). */
+export const insertTag = (id: string, userId: string, name: string) => tags().insert({ id, name, user_id: userId }).select();
 
 export const renameTag = (id: string, name: string) => tags().update({ name }).eq("id", id);
 

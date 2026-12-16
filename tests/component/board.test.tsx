@@ -316,6 +316,18 @@ describe("switching boards", () => {
     expect(leaving()).toEqual([]);
   });
 
+  // A CSS animation only starts on a new element: kept, the second change of words had no fade.
+  it("fades the new words in every time, not only the first", async () => {
+    const board = await renderBoard();
+    const labels = () => [...document.querySelectorAll("button[aria-pressed] [data-fades-in]")];
+    await board.update({ refreshTrigger: 1 });
+    const first = labels();
+    expect(first).toHaveLength(10);
+    await board.update({ refreshTrigger: 2 });
+    expect(labels()).toHaveLength(10);
+    for (const label of labels()) expect(first).not.toContain(label);
+  });
+
   it("brings in new buttons after a finished round", async () => {
     await renderBoard();
     const before = cells();
