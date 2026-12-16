@@ -6,7 +6,7 @@ import styles from "./EditWordsImport.module.css";
 import { Plus } from "react-feather";
 import Spinner from "../Spinner";
 
-import { toEditorPair, type EditorPair } from "@/hooks/useWordEditor";
+import type { Pair } from "@/constants";
 import { supabase } from "@/utils/supabase/client";
 import { handleFileImport } from "@/utils/fileUtils";
 import { AnimateChangeInHeight } from "@/utils/helpers";
@@ -18,8 +18,8 @@ interface EditWordsImportProps {
   searchQuery: string;
   isImporting: boolean;
   setIsImporting: (value: boolean) => void;
-  /** Applies a change to the editor's pairs (on screen and in the browse list). */
-  updatePairs: (update: (prev: EditorPair[]) => EditorPair[]) => void;
+  /** Puts the imported pairs in the editor's list. */
+  addImportedPairs: (imported: Pair[]) => void;
   scrollToSearch: () => void;
 }
 
@@ -30,7 +30,7 @@ function EditWordsImport({
   searchQuery,
   isImporting,
   setIsImporting,
-  updatePairs,
+  addImportedPairs,
   scrollToSearch,
 }: EditWordsImportProps) {
   const [importError, setImportError] = useState<string | null>(null);
@@ -64,10 +64,7 @@ function EditWordsImport({
       setImportSuccess("");
     } else {
       if (result.insertedPairs) {
-        updatePairs((prevPairs) => [
-          ...result.insertedPairs.map(toEditorPair),
-          ...prevPairs,
-        ]);
+        addImportedPairs(result.insertedPairs);
       }
       setImportSuccess(result.successMessage || "");
       setTimeout(() => {

@@ -115,6 +115,7 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
       if (error) {
         console.error("Error adding new tag:", error);
         setErrors({ [editedTag.key]: { general: "Failed to add new tag. Please try again." } });
+        return; // still open, with the name that was typed
       } else if (data) {
         setTags((prevTags) =>
           // The saved row has its database id; the tag keeps its key.
@@ -128,10 +129,10 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
       if (error) {
         console.error("Error updating tag:", error);
         setErrors({ [editedTag.key]: { general: "Failed to update tag. Please try again." } });
-      } else {
-        setTags((prevTags) => prevTags.map((tag) => (tag.key === editedTag.key ? { ...editedTag, name } : tag)));
-        clearAllErrors();
+        return;
       }
+      setTags((prevTags) => prevTags.map((tag) => (tag.key === editedTag.key ? { ...editedTag, name } : tag)));
+      clearAllErrors();
     }
 
     setEditingTag(null);
@@ -163,10 +164,11 @@ const EditWordsTagsSection: React.FC<EditWordsTagsSectionProps> = ({
       setTags((prevTags) => prevTags.filter((tag) => tag.key !== key));
       setNewTag(null);
 
-      setTimeout(async () => {
-        // Only saved tags can be deleted here (an unsaved one is cancelled first), so this is the database id.
-        const realId = tagToDelete.id ?? tagToDelete.key;
+      // An unsaved tag (left behind by switching sections while adding it) isn't in the database.
+      const realId = tagToDelete.id;
+      if (realId === null) return;
 
+      setTimeout(async () => {
         const { error } = await deleteTag(realId);
 
         if (error) {

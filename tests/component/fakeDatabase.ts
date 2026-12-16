@@ -1,0 +1,113 @@
+// An in-memory stand-in for the Supabase client, for tests that write. It keeps rows per table and behaves like the real
+// project where it matters: a request returns at most 2,000 rows, and words over 35 characters and the editor's temporary
+// ids (not uuids) are refused.
+// `failNext("tags", "insert")` makes the next such request fail.
+type Row = Record<string, any>;
+type Operation = "select" | "count" | "insert" | "update" | "delete";
+
+const API_ROW_LIMIT = 2000;
+
+export function createFakeDatabase() {
+  const tables: Record<string, Row[]> = { "word-pairs": [], tags: [] };
+  let failures: { table: string; operation: Operation }[] = [];
+  let nextId = 1;
+
+  function from(table: string) {
+    let operation: Operation = "select";
+    let values: Row[] | Row = [];
+    let slice: [number, number] = [0, Infinity];
+    let hasInvalidId = false;
+    const filters: ((row: Row) => boolean)[] = [];
+    const orders: { column: string; ascending: boolean }[] = [];
+
+    const run = () => {
+      const failure = failures.findIndex((f) => f.table === table && f.operation === operation);
+      if (failure !== -1) {
+        failures.splice(failure, 1);
+        return { data: null, count: null, error: { message: `${operation} failed` } };
+      }
+
+      if (hasInvalidId) return { data: null, count: null, error: { message: "invalid input syntax for type uuid" } };
+
+      const matches = (row: Row) => filters.every((filter) => filter(row));
+
+      if (operation === "insert") {
+        const rows = (Array.isArray(values) ? values : [values]).map((value) => ({
+          id: `db-${nextId++}`,
+          created_at: new Date(Date.UTC(2026, 0, 1) + nextId * 1000).toISOString(),
+          ...value,
+        })) as Row[];
+        if (rows.some((row) => [row.word1, row.word2].some((word) => word?.length > 35))) {
+          return { data: null, count: null, error: { message: "violates check constraint" } };
+        }
+        tables[table].push(...rows);
+        return { data: rows.map((row) => ({ ...row })), count: null, error: null };
+      }
+      if (operation === "update") {
+        tables[table] = tables[table].map((row) => (matches(row) ? { ...row, ...values } : row));
+        return { data: null, count: null, error: null };
+      }
+      if (operation === "delete") {
+        tables[table] = tables[table].filter((row) => !matches(row));
+        return { data: null, count: null, error: null };
+      }
+
+      const found = tables[table].filter(matches);
+      if (operation === "count") return { data: null, count: found.length, error: null };
+      found.sort((a, b) => {
+        for (const { column, ascending } of orders) {
+          if (a[column] !== b[column]) return a[column] < b[column] === ascending ? -1 : 1;
+        }
+        return 0;
+      });
+      const rows = found.slice(slice[0], Math.min(slice[1], slice[0] + API_ROW_LIMIT));
+      return { data: rows.map((row) => ({ ...row })), count: null, error: null };
+    };
+
+    const filter = (test: (row: Row) => boolean) => {
+      filters.push(test);
+      return query;
+    };
+
+    const query = {
+      select: (_columns?: string, options?: { count?: string; head?: boolean }) => {
+        if (options?.head) operation = "count";
+        return query;
+      },
+      insert: (rows: Row | Row[]) => ((operation = "insert"), (values = rows), query),
+      update: (fields: Row) => ((operation = "update"), (values = fields), query),
+      delete: () => ((operation = "delete"), query),
+      eq: (column: string, value: unknown) => {
+        if (column === "id" && String(value).startsWith("temp-")) hasInvalidId = true;
+        return filter((row) => row[column] === value);
+      },
+      in: (column: string, list: unknown[]) => filter((row) => list.includes(row[column])),
+      contains: (column: string, list: unknown[]) => filter((row) => list.every((item) => row[column]?.includes(item))),
+      ilike: (column: string, pattern: string) =>
+        filter((row) => row[column].toLowerCase().includes(pattern.replaceAll("%", "").toLowerCase())),
+      // Only the editor's search filter: `word1.ilike."%cat%",word2.ilike."%cat%"`.
+      or: (expression: string) => {
+        const text = expression.match(/"%(.*?)%"/)?.[1].toLowerCase();
+        if (text === undefined) throw new Error(`The fake database doesn't support or(${expression})`);
+        return filter((row) => [row.word1, row.word2].some((word) => word.toLowerCase().includes(text)));
+      },
+      order: (column: string, { ascending = true } = {}) => (orders.push({ column, ascending }), query),
+      range: (first: number, last: number) => ((slice = [first, last + 1]), query),
+      limit: (count: number) => ((slice = [0, count]), query),
+      then: (resolve: (result: any) => unknown, reject?: (reason: unknown) => unknown) =>
+        Promise.resolve().then(run).then(resolve, reject),
+    };
+    return query;
+  }
+
+  return {
+    client: { from },
+    rows: (table: "word-pairs" | "tags") => tables[table],
+    failNext: (table: "word-pairs" | "tags", operation: Operation) => void failures.push({ table, operation }),
+    reset: (pairs: Row[] = [], tags: Row[] = []) => {
+      tables["word-pairs"] = pairs;
+      tables.tags = tags;
+      failures = [];
+    },
+  };
+}

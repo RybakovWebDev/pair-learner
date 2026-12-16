@@ -113,6 +113,19 @@ describe("handleFileImport", () => {
     expect(calls[0].rows.map((r) => r.word1)).toEqual(["Cat", "Sun"]);
   });
 
+  it("skips rows where a word is empty before its first comma", async () => {
+    const { client, calls } = fakeSupabase();
+    const result = await handleFileImport(csv('cat,gato\n", kitty",perro\nhouse,", casa"\nsun,sol'), user, client);
+    expect(result).toMatchObject({ success: true, successMessage: "Success! Imported 2 pairs." });
+    expect(calls[0].rows.map((r) => r.word1)).toEqual(["Cat", "Sun"]);
+  });
+
+  it("keeps words within 35 characters when capitalizing makes them longer", async () => {
+    const { client, calls } = fakeSupabase();
+    await handleFileImport(xlsxFile([["ß".padEnd(35, "a"), "b"]]), user, client);
+    expect(calls[0].rows[0].word1).toBe("SS" + "a".repeat(33));
+  });
+
   it("fails when no row has two words", async () => {
     const { client, calls } = fakeSupabase();
     const result = await handleFileImport(csv("cat,\n,perro"), user, client);

@@ -175,8 +175,6 @@ const EditWordsPair: React.FC<EditWordsPairProps> = React.memo(
           </m.div>
         </m.div>
 
-        {errors[p.key]?.general && <p className={styles.errorMessage}>{errors[p.key].general}</p>}
-
         <div className={styles.controlsWrapper}>
           <EditWordsPairControls
             wrapperMargins='0'

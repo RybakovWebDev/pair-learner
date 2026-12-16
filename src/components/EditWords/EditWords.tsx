@@ -68,6 +68,7 @@ function EditWords() {
     pairs,
     setPairs,
     updatePairs,
+    addImportedPairs,
     loadedPairs,
     totalCount,
     tags,
@@ -159,6 +160,22 @@ function EditWords() {
     return <Spinner />;
   }
 
+  const loadError = (
+    <m.div className={styles.errorWrapper} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+      <p className={styles.errorMessage}>Failed to load your data. Please check your connection and try again.</p>
+      <button
+        className={styles.retryButton}
+        onClick={() => {
+          setFetchError(false);
+          setTagsLoading(true);
+          fetchAndUpdateData();
+        }}
+      >
+        Retry
+      </button>
+    </m.div>
+  );
+
   return (
     <LazyMotion features={loadFeatures}>
       <section className={styles.wrapperMain}>
@@ -174,7 +191,7 @@ function EditWords() {
             searchQuery={searchQuery}
             isImporting={isImporting}
             setIsImporting={setIsImporting}
-            updatePairs={updatePairs}
+            addImportedPairs={addImportedPairs}
             scrollToSearch={scrollToSearch}
           />
         </div>
@@ -194,13 +211,17 @@ function EditWords() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
             >
-              <EditWordsTagsSection
-                user={user}
-                tags={tags}
-                setTags={setTags}
-                updatePairs={updatePairs}
-                tagsLoading={tagsLoading}
-              />
+              {fetchError ? (
+                loadError
+              ) : (
+                <EditWordsTagsSection
+                  user={user}
+                  tags={tags}
+                  setTags={setTags}
+                  updatePairs={updatePairs}
+                  tagsLoading={tagsLoading}
+                />
+              )}
             </m.div>
           ) : (
             <m.div
@@ -268,21 +289,7 @@ function EditWords() {
                         )}
                       </AnimatePresence>
                       {fetchError ? (
-                        <m.div className={styles.errorWrapper} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                          <p className={styles.errorMessage}>
-                            Failed to load your data. Please check your connection and try again.
-                          </p>
-                          <button
-                            className={styles.retryButton}
-                            onClick={() => {
-                              setFetchError(false);
-                              setTagsLoading(true);
-                              fetchAndUpdateData();
-                            }}
-                          >
-                            Retry
-                          </button>
-                        </m.div>
+                        loadError
                       ) : tagsLoading ? null : isSearching ? (
                         <Spinner />
                       ) : pairs.length > 0 ? (

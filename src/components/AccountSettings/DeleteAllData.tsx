@@ -6,7 +6,7 @@ import type { User } from "@supabase/supabase-js";
 import styles from "./AccountSettings.module.css";
 
 import { X, Trash2, AlertTriangle } from "react-feather";
-import { deleteAllPairs } from "@/data/pairs";
+import { clearTagsFromAllPairs, deleteAllPairs } from "@/data/pairs";
 import { deleteAllTags } from "@/data/tags";
 
 /** State for "Delete all data" on the account page: which confirmation is open, progress, and the result message. */
@@ -49,6 +49,10 @@ export function useDeleteAllData(user: User | null) {
         const { error } = await deleteAllPairs(user.id);
         if (error) throw error;
       } else {
+        // The pairs first: if deleting the tags then fails, they're still there to try again. The other way round, the
+        // pairs would keep the ids of tags that no longer exist.
+        const { error: pairsError } = await clearTagsFromAllPairs(user.id);
+        if (pairsError) throw pairsError;
         const { error } = await deleteAllTags(user.id);
         if (error) throw error;
       }

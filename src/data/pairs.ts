@@ -46,10 +46,10 @@ export const fetchPairsAfter = (userId: string, after: PageCursor, limit: number
 // stable order (id breaks created_at ties) so batches don't overlap. A batch shorter than PAIRS_BATCH_SIZE is the last.
 const PAIRS_BATCH_SIZE = 1000;
 
-type PairsBatch = PromiseLike<{ data: Pair[] | null; error: PostgrestError | null }>;
+type Batch<Row> = PromiseLike<{ data: Row[] | null; error: PostgrestError | null }>;
 
-async function fetchInBatches(batch: (from: number, to: number) => PairsBatch) {
-  const all: Pair[] = [];
+async function fetchInBatches<Row>(batch: (from: number, to: number) => Batch<Row>) {
+  const all: Row[] = [];
   for (let from = 0; ; from += PAIRS_BATCH_SIZE) {
     const { data, error } = await batch(from, from + PAIRS_BATCH_SIZE - 1);
     if (error) return { data: null, error };
@@ -60,11 +60,11 @@ async function fetchInBatches(batch: (from: number, to: number) => PairsBatch) {
 }
 
 /** All of the user's pairs, however many there are. */
-export const fetchAllPairs = (userId: string) => fetchInBatches((from, to) => fetchPairsPage(userId, from, to));
+export const fetchAllPairs = (userId: string) => fetchInBatches<Pair>((from, to) => fetchPairsPage(userId, from, to));
 
 /** All of the user's pairs with `query` in either word, or with any of `tagIds`, newest first. */
 export const searchPairs = (userId: string, query: string, tagIds: string[]) =>
-  fetchInBatches((from, to) =>
+  fetchInBatches<Pair>((from, to) =>
     pairs()
       .select("*")
       .eq("user_id", userId)
@@ -92,9 +92,12 @@ export const deleteAllPairs = (userId: string) => pairs().delete().eq("user_id",
 export const deletePairs = (ids: string[]) => pairs().delete().in("id", ids);
 
 /** Strips a deleted tag's id from every pair that still has it, including pairs not loaded on the page. Each pair gets
- * its own update of just `tag_ids` (an upsert would re-create a pair deleted meanwhile), a few at a time. */
+ * its own update of just `tag_ids` (an upsert would re-create a pair deleted meanwhile), a few at a time. All the pairs
+ * are read before the first update, because an updated pair no longer matches and would shift the next batch. */
 export async function removeTagFromAllPairs(userId: string, tagId: string) {
-  const { data, error } = await pairs().select("id, tag_ids").eq("user_id", userId).contains("tag_ids", [tagId]);
+  const { data, error } = await fetchInBatches<Pick<Pair, "id" | "tag_ids">>((from, to) =>
+    pairs().select("id, tag_ids").eq("user_id", userId).contains("tag_ids", [tagId]).order("id").range(from, to),
+  );
   if (error) throw error;
 
   const BATCH_SIZE = 10;
@@ -102,9 +105,12 @@ export async function removeTagFromAllPairs(userId: string, tagId: string) {
     const results = await Promise.all(
       data
         .slice(i, i + BATCH_SIZE)
-        .map((pair) => updatePair(pair.id, { tag_ids: (pair.tag_ids as string[]).filter((id) => id !== tagId) })),
+        .map((pair) => updatePair(pair.id, { tag_ids: pair.tag_ids.filter((id) => id !== tagId) })),
     );
     const failed = results.find((result) => result.error);
     if (failed) throw failed.error;
   }
 }
+
+/** Takes every tag off all of the user's pairs. */
+export const clearTagsFromAllPairs = (userId: string) => pairs().update({ tag_ids: [] }).eq("user_id", userId);

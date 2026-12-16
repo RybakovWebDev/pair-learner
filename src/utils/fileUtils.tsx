@@ -11,6 +11,14 @@ type ImportResult =
 
 export const MAX_FILE_SIZE = 1024 * 1024; // 1MB
 export const MAX_PAIRS = 300;
+const MAX_WORD_LENGTH = 35;
+
+/** A cell as a word: its first comma-separated value, capitalized, then cut to the database's limit (capitalizing can
+ * make a word longer: "ß" becomes "SS"). */
+function cellToWord(cell: string) {
+  const word = cell.split(",")[0].trim();
+  return (word.charAt(0).toUpperCase() + word.slice(1)).slice(0, MAX_WORD_LENGTH);
+}
 
 export async function handleFileImport(file: File, user: User, supabase: SupabaseClient): Promise<ImportResult> {
   if (!file) {
@@ -63,22 +71,10 @@ export async function handleFileImport(file: File, user: User, supabase: Supabas
           Array.isArray(row) &&
           row.length >= 2 &&
           typeof row[0] === "string" &&
-          typeof row[1] === "string" &&
-          Boolean(row[0].trim()) &&
-          Boolean(row[1].trim())
+          typeof row[1] === "string"
       )
-      .map((row) => {
-        const word1 = row[0].trim().split(",")[0].trim().slice(0, 35);
-        const processedWord1 = word1.charAt(0).toUpperCase() + word1.slice(1);
-
-        const word2 = row[1].trim().split(",")[0].trim().slice(0, 35);
-        const processedWord2 = word2.charAt(0).toUpperCase() + word2.slice(1);
-
-        return {
-          word1: processedWord1,
-          word2: processedWord2,
-        };
-      })
+      .map((row) => ({ word1: cellToWord(row[0]), word2: cellToWord(row[1]) }))
+      .filter((pair) => pair.word1 !== "" && pair.word2 !== "")
       .slice(0, MAX_PAIRS);
 
     if (validPairs.length === 0) {

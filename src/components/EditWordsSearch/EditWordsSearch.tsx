@@ -41,6 +41,12 @@ const EditWordsSearch = ({
 }: EditWordsSearchProps) => {
   const searchTimeoutRef = useRef<NodeJS.Timeout>(null);
 
+  // The browse list as it is when a search finishes, which can be a second after the typing that started it.
+  const loadedPairsRef = useRef(loadedPairs);
+  useEffect(() => {
+    loadedPairsRef.current = loadedPairs;
+  }, [loadedPairs]);
+
   const handleSearch = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
       const query = e.target.value;
@@ -78,24 +84,23 @@ const EditWordsSearch = ({
               return;
             }
 
-            const updatedData = data
-              ? data.map(toEditorPair)
-              : [];
-
-            setPairs(updatedData);
+            // A pair that's also in the browse list keeps its key from there (a pair added in this session has a
+            // temporary one), so a change to the search result reaches both lists.
+            const loadedKeys = new Map(loadedPairsRef.current.map((pair) => [pair.id, pair.key]));
+            setPairs((data ?? []).map((pair) => ({ ...toEditorPair(pair), key: loadedKeys.get(pair.id) ?? pair.id })));
             setHasMore(false);
           } catch (error) {
             console.error("Search error:", error);
           }
         } else {
-          setPairs(loadedPairs);
+          setPairs(loadedPairsRef.current);
           setHasMore(lastPageFull);
         }
 
         setIsSearching(false);
       }, 500);
     },
-    [user, loadedPairs, lastPageFull, setPairs, setHasMore, setIsSearching, setSearchQuery]
+    [user, lastPageFull, setPairs, setHasMore, setIsSearching, setSearchQuery]
   );
 
   useEffect(() => {
