@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
-import { Heart, Play } from "react-feather";
+import { Play } from "react-feather";
 
 import styles from "./Welcome.module.css";
 
 import AccountDeletedNotice from "./AccountDeletedNotice";
+import BeatingHeart from "./BeatingHeart";
 import Demo from "./Demo";
 import Features from "./Features";
 import Auth from "../Auth";
@@ -61,13 +62,12 @@ function Welcome() {
       )}
 
       <section className={styles.free} aria-labelledby='free-title'>
-        <div>
-          <Heart size={48} fill='var(--color-control)' color='var(--color-control)' aria-hidden='true' />
+        <BeatingHeart>
           <div>
             <h2 id='free-title'>Free, with no ads</h2>
             <p>Every feature is included. Donations are optional.</p>
           </div>
-        </div>
+        </BeatingHeart>
         <div>
           <p>If you enjoy Pair Learner, you can support me with a donation.</p>
           <div className={styles.donate}>

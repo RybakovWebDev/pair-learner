@@ -85,7 +85,6 @@ function PairCard({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.12 } }}
       transition={{ duration: 0.2 }}
-      data-selected={(isSelecting && isSelected) || undefined}
     >
       <div inert={isSelecting}>
         <div ref={wordsRef} className={styles.fields} onFocus={() => store.enterPair(key)} onBlur={handleBlur}>
@@ -125,9 +124,9 @@ function PairCard({
                     {chosen.map((tag) => (
                       <m.span
                         key={tag.key}
-                        initial={{ opacity: 0, scale: 0.85 }}
-                        animate={{ opacity: 1, scale: 1, transition: { type: "spring", duration: 0.19, bounce: 0.3 } }}
-                        exit={{ opacity: 0, scale: 0.85, transition: { duration: 0.16 } }}
+                        initial={{ "--shown": 0 }}
+                        animate={{ "--shown": 1, transition: { type: "spring", duration: 0.19, bounce: 0.3 } }}
+                        exit={{ "--shown": 0, transition: { duration: 0.16 } }}
                       >
                         {tag.name}
                       </m.span>

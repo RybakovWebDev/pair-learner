@@ -86,3 +86,17 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 720 
   await page.evaluate("window.removePlain()");
   expect(await heights()).toEqual(before);
 });
+
+test("the heart beats under the mouse and when tapped, and one beat at a time", async ({ page }) => {
+  const heart = page.locator("section", { has: page.getByRole("heading", { name: "Free, with no ads" }) }).locator("svg").first();
+  const beats = () => heart.evaluate((el) => el.getAnimations({ subtree: true }).length);
+  await heart.scrollIntoViewIfNeeded();
+  expect(await beats()).toBe(0);
+  await heart.hover();
+  await expect.poll(beats).toBe(1);
+  await heart.click(); // already beating
+  expect(await beats()).toBe(1);
+  await expect.poll(beats).toBe(0);
+  await heart.click();
+  await expect.poll(beats).toBe(1);
+});

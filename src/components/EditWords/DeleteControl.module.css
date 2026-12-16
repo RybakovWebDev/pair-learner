@@ -1,4 +1,7 @@
-/* Two small buttons (64 × 32), 8px apart. The second slides out from behind the first. */
+/* Two small buttons (64 × 32), 8px apart. The second slides out from behind the first.
+   Nothing here animates `transform`, `opacity` or `filter` of an element: Safari does that on a layer of its own, which it
+   puts on slightly other pixels, so the symbols, and the card below that the drops reach into, jumped by a pixel. Shapes
+   inside an svg have no layers, so the symbols can. */
 .control {
   --travel: 72px;
   position: relative;
@@ -53,20 +56,23 @@
   z-index: 1;
 }
 
-/* The two symbols change in place, as if coming into focus. */
+/* The two symbols change in place. */
 .control button svg {
   grid-area: 1 / 1;
-  transition:
-    opacity 180ms ease-out,
-    transform 180ms ease-out,
-    filter 180ms ease-out;
 }
 
-.control:not([data-asking]) button svg:last-child,
-.control[data-asking] button svg:first-child {
+.control button svg > * {
+  transform-box: view-box;
+  transform-origin: center;
+  transition:
+    opacity 180ms ease-out,
+    transform 180ms ease-out;
+}
+
+.control:not([data-asking]) button svg:last-child > *,
+.control[data-asking] button svg:first-child > * {
   opacity: 0;
-  transform: scale(0.9);
-  filter: blur(5px);
+  transform: scale(0.7);
 }
 
 .control .confirm {
@@ -77,7 +83,7 @@
 
 @keyframes appear {
   from {
-    opacity: 0;
+    color: transparent;
   }
 }
 
@@ -126,12 +132,12 @@
 }
 
 .layer span + span {
-  transition: transform 180ms ease-out;
+  transition: margin-left 180ms ease-out;
 }
 
 .control[data-asking] .layer span + span {
-  transform: translateX(var(--travel));
-  transition: transform 320ms cubic-bezier(0.3, 1.25, 0.6, 1);
+  margin-left: var(--travel);
+  transition: margin-left 320ms cubic-bezier(0.3, 1.25, 0.6, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -144,7 +150,7 @@
     border-color: var(--color-background-secondary);
   }
 
-  .control button svg,
+  .control button svg > *,
   .control .confirm {
     transition: none;
     animation: none;

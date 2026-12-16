@@ -1,6 +1,16 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { boardWords, expectBoardReady, matchWords, partnerOf, standStill, wordCells } from "./helpers";
+import {
+  E2E_PREFIX,
+  boardWords,
+  cleanupE2EData,
+  expectBoardReady,
+  matchWords,
+  partnerOf,
+  standStill,
+  testAccountClient,
+  wordCells,
+} from "./helpers";
 
 // The layout follows the app's: on a phone a tab bar at the bottom and one column; from 680px on (iPad, Mac, desktop) the
 // tabs at the top, two columns of cards in the Word Editor, and larger words during a round.
@@ -525,4 +535,68 @@ test("the header lines up with the page below it, also between a tablet and a la
     const title = (await page.getByRole("heading", { level: 1 }).boundingBox())!.x;
     expect(Math.abs((await left("Pair Learner")) - title), `${width}px`).toBeLessThanOrEqual(1);
   }
+});
+
+/** What's being animated in a way Safari does on a layer of its own. It puts such a layer on other pixels than the rest of
+ * the page, so the part, and whatever it overlaps, jumps by a pixel as the animation starts and ends. Shapes inside an svg
+ * are drawn with the svg, without a layer. */
+const layered = (card: Locator) =>
+  card.evaluate((el) =>
+    el.getAnimations({ subtree: true }).flatMap((animation) => {
+      const effect = animation.effect as KeyframeEffect;
+      if (effect.target instanceof SVGElement && !(effect.target instanceof SVGSVGElement)) return [];
+      const names = effect.getKeyframes().flatMap((frame) => Object.keys(frame));
+      return names.filter((name) => ["opacity", "transform", "scale", "translate", "rotate", "filter"].includes(name));
+    }),
+  );
+
+test("deleting and tagging a pair animate without layers, which jump in Safari", async ({ page }) => {
+  const { supabase, userId } = await testAccountClient();
+  const name = `${E2E_PREFIX}still`;
+  await supabase.from("tags").insert({ name, user_id: userId });
+  try {
+    await page.setViewportSize(PHONE);
+    await page.goto("/edit");
+    const card = page.locator("main li").filter({ has: page.locator('input[id^="word1-"]') }).first();
+    await expect(card).toBeVisible();
+
+    // Straight after each click, while it's moving.
+    const during = async (button: Locator) => {
+      await button.evaluate((el: HTMLElement) => el.click());
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      return layered(card);
+    };
+    expect(await during(card.getByRole("button", { name: "Delete", exact: true }))).toEqual([]);
+    await page.waitForTimeout(500);
+    expect(await during(card.getByRole("button", { name: "Cancel delete" }))).toEqual([]);
+
+    await card.getByRole("button", { name: /^Tags:/ }).click();
+    await page.waitForTimeout(400);
+    const box = card.getByRole("checkbox", { name });
+    expect(await during(box)).toEqual([]);
+    await expect(card.getByText(name).first()).toBeVisible();
+    await page.waitForTimeout(400);
+    expect(await during(box)).toEqual([]);
+    await expect(card.getByText("No tags")).toBeVisible();
+    await page.waitForTimeout(500); // saved
+  } finally {
+    await cleanupE2EData(supabase);
+  }
+});
+
+test("a selected card's highlight is inside the card, where nothing can cut it off", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto("/edit");
+  await page.getByRole("button", { name: "Select multiple" }).click();
+  const button = page.getByRole("button", { name: /^Select .+, / }).first();
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await expect(button).toHaveCSS("box-shadow", /inset/);
+  // Whatever is drawn around a card, such as the keyboard's highlight, has the page's margin to itself.
+  const room = await page.locator("main ul").first().evaluate((list) => {
+    let clips: Element | null = list;
+    while (clips && getComputedStyle(clips).overflowX !== "clip") clips = clips.parentElement;
+    return list.getBoundingClientRect().left - clips!.getBoundingClientRect().left;
+  });
+  expect(room).toBeGreaterThanOrEqual(16);
 });

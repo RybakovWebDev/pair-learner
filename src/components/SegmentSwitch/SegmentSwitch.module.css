@@ -26,10 +26,9 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 0;
+  left: calc(var(--index) * 100% / var(--count));
   width: calc(100% / var(--count));
-  transform: translateX(calc(var(--index) * 100%));
-  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: left 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .fill::before {

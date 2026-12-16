@@ -363,3 +363,37 @@
     animation: none;
   }
 }
+
+/* ---- The heart ---- */
+.heart {
+  overflow: visible;
+}
+
+/* Its shape beats, not the svg: shapes have no layer of their own, which would jump in Safari. */
+.heart[data-beats] > * {
+  transform-box: view-box;
+  transform-origin: center;
+  animation: beat 900ms ease-in-out;
+}
+
+/* One strong, one weak. */
+@keyframes beat {
+  15% {
+    transform: scale(1.18);
+  }
+  32% {
+    transform: scale(1);
+  }
+  47% {
+    transform: scale(1.1);
+  }
+  75% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heart[data-beats] > * {
+    animation: none;
+  }
+}

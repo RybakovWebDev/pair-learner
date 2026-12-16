@@ -77,10 +77,17 @@
 .helpButton svg:last-child {
   margin-left: auto;
   opacity: 0.7;
+}
+
+/* The shape inside turns, not the svg: see DeleteControl.module.css. */
+.helpButton svg:last-child > *,
+.plus > * {
+  transform-box: view-box;
+  transform-origin: center;
   transition: transform 200ms ease-out;
 }
 
-.helpButton svg[data-open] {
+.helpButton svg[data-open] > * {
   transform: rotate(180deg);
 }
 
@@ -169,11 +176,14 @@
 }
 
 /* ---- The two sections, side by side ---- */
+/* As wide as the window on a phone, so the highlight around a card isn't cut off at its sides. (`overflow-clip-margin` would
+   do the same, but Safari doesn't have it.) */
 .sections {
   position: relative;
+  margin: 0 -1rem;
+  padding: 0 1rem;
   min-height: 30rem;
   overflow-x: clip;
-  overflow-clip-margin: 1rem;
 }
 
 .section {
@@ -186,7 +196,7 @@
 /* Out of view on its own side. It takes up no room, and disappears once it has slid away. */
 .section[data-hidden] {
   position: absolute;
-  inset: 0;
+  inset: 0 1rem;
   overflow: clip;
   visibility: hidden;
   transition:
@@ -322,11 +332,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.plus {
-  transition: transform 200ms ease-out;
-}
-
-.plus[data-cross] {
+.plus[data-cross] > * {
   transform: rotate(45deg);
 }
 
@@ -368,10 +374,6 @@
   z-index: 5;
 }
 
-.card[data-selected] {
-  outline: 2px solid var(--color-control);
-}
-
 /* The highlight of the app's guided tour: a thin bright line, with a glow that breathes. */
 .card:focus {
   outline: none;
@@ -407,6 +409,11 @@
   border: none;
   border-radius: 26px;
   cursor: pointer;
+}
+
+/* Inside the card: Safari doesn't always repaint what's drawn around one, so the highlight came a tap late. */
+.selectCard[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--color-control);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -540,7 +547,7 @@
 
 @keyframes show {
   from {
-    opacity: 0;
+    color: transparent;
   }
 }
 
@@ -573,6 +580,10 @@
   white-space: nowrap;
   background-color: var(--color-background);
   border-radius: 20px;
+  /* 0 to 1 as it comes, and back. A variable, because Safari would animate the opacity itself on a layer of its own, and the
+     whole row jumped by a pixel. */
+  opacity: var(--shown, 1);
+  transform: scale(calc(0.85 + 0.15 * var(--shown, 1)));
 }
 
 .noTagsYet {
@@ -699,9 +710,13 @@
 @media (prefers-reduced-motion: reduce) {
   .section,
   .section[data-hidden],
-  .plus,
-  .helpButton svg:last-child {
+  .plus > *,
+  .helpButton svg:last-child > * {
     transition: none;
+  }
+
+  .pills span {
+    transform: none;
   }
 
   .shimmer::after {
