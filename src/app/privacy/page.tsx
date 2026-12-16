@@ -21,7 +21,7 @@ export default function Privacy() {
           <h1>Privacy policy</h1>
           <p className={styles.updated}>
             Pair Learner for iPhone, iPad and Mac, and the pairlearner.app website. Last updated{" "}
-            <time dateTime='2026-12-16'>16 December 2026</time>.
+            <time dateTime='2026-12-17'>17 December 2026</time>.
           </p>
         </header>
 

@@ -194,6 +194,13 @@ export class WordEditorStore {
 
   getState = () => this.state;
 
+  /** Reads one pair, for a card that follows only its own (`useSyncExternalStore`). A card that's fading out after its pair
+   * is gone keeps showing it as it was last. */
+  pairReader = (key: string) => {
+    let last = this.state.pairsByKey[key];
+    return () => (last = this.state.pairsByKey[key] ?? last);
+  };
+
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => {
@@ -721,6 +728,7 @@ export class WordEditorStore {
             this.userId,
             query,
             tags.data.map((tag) => tag.id),
+            () => version === this.searchVersion,
           );
       if (version !== this.searchVersion) return;
       if (found.error) {

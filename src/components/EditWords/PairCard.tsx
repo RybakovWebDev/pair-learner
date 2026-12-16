@@ -1,5 +1,5 @@
 "use client";
-import { FocusEvent, KeyboardEvent, memo, useRef, useState } from "react";
+import { FocusEvent, KeyboardEvent, memo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { Check, Tag } from "react-feather";
 
@@ -10,11 +10,11 @@ import DeleteControl from "./DeleteControl";
 import SaveError from "./SaveError";
 
 import { useAfterPress } from "@/hooks/useAfterPress";
-import type { EditorPair, EditorTag, PairErrors, WordEditorStore } from "@/editor/wordEditorStore";
+import type { EditorTag, PairErrors, WordEditorStore } from "@/editor/wordEditorStore";
 
 interface PairCardProps {
   store: WordEditorStore;
-  pair: EditorPair;
+  pairKey: string;
   /** The number shown on the card. */
   number: number;
   tags: EditorTag[];
@@ -31,7 +31,7 @@ interface PairCardProps {
  * leaves the card, a tag as soon as it's ticked. */
 function PairCard({
   store,
-  pair,
+  pairKey: key,
   number,
   tags,
   errors,
@@ -41,7 +41,9 @@ function PairCard({
   isCurrent,
   onCreateTag,
 }: PairCardProps) {
-  const { key } = pair;
+  // The card follows its own pair, so typing in it draws only this one again, and not the list.
+  const [readPair] = useState(() => store.pairReader(key));
+  const pair = useSyncExternalStore(store.subscribe, readPair, readPair);
   const afterPress = useAfterPress();
   const wordsRef = useRef<HTMLDivElement>(null);
   const [isChoosingTags, setIsChoosingTags] = useState(false);

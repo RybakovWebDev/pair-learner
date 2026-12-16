@@ -43,6 +43,21 @@ test("the demo board can be played", async ({ page }) => {
   await expect(cell(page, w)).toHaveAttribute("aria-label", /matched/);
 });
 
+test("the second word of a pair doesn't flash in the selected colour before it turns red", async ({ page }) => {
+  const [first] = await words(page);
+  const second = (await words(page)).slice(5).find((w) => w !== partner(first))!;
+  const colour = (w: string) => cell(page, w).evaluate((el) => getComputedStyle(el).backgroundColor);
+  await cell(page, first).click();
+  await page.waitForTimeout(400);
+  const selected = await colour(first);
+  await cell(page, second).hover();
+  await page.mouse.down();
+  await page.waitForTimeout(300);
+  expect(await colour(second)).not.toBe(selected);
+  await page.mouse.up();
+  await expect(cell(page, second)).toHaveAttribute("data-look", "incorrect");
+});
+
 test("the demo's endless mode replaces a matched pair after it fades out", async ({ page }) => {
   await page.locator("label", { hasText: "Endless mode" }).click();
   await expect(page.getByRole("checkbox", { name: "Endless mode" })).toBeChecked();

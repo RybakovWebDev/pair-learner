@@ -1,5 +1,5 @@
 "use client";
-import { RefObject, useEffect, useState } from "react";
+import { memo, RefObject, useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { CheckSquare, Plus, Trash2 } from "react-feather";
 
@@ -13,7 +13,7 @@ import PairCard from "./PairCard";
 import SearchField from "./SearchField";
 import Skeleton from "./Skeleton";
 
-import type { EditorState, WordEditorStore } from "@/editor/wordEditorStore";
+import type { EditorState, EditorTag, WordEditorStore } from "@/editor/wordEditorStore";
 
 interface WordsSectionProps {
   store: WordEditorStore;
@@ -26,7 +26,7 @@ interface WordsSectionProps {
 }
 
 function WordsSection({ store, state, isImporting, controlsRef, onCreateTag, currentKey }: WordsSectionProps) {
-  const { status, pairsByKey, browse, results, totalCount, query, isSearching, isSelecting, selected, tags } = state;
+  const { status, browse, results, totalCount, query, isSearching, isSelecting, selected, tags } = state;
   const [isAskingToDelete, setIsAskingToDelete] = useState(false);
   const [newKey, setNewKey] = useState<string | null>(null);
   const isReady = status === "ready";
@@ -81,25 +81,20 @@ function WordsSection({ store, state, isImporting, controlsRef, onCreateTag, cur
       ) : !isReady ? (
         <Skeleton kind='pairs' />
       ) : shown.length > 0 ? (
-        <ul className={styles.list} aria-busy={isSearching || undefined}>
-          <AnimatePresence initial={false}>
-            {shown.map((key, index) => (
-              <PairCard
-                key={key}
-                store={store}
-                pair={pairsByKey[key]}
-                number={results ? index + 1 : totalCount - index}
-                tags={tags}
-                errors={state.errors[key]}
-                isAskingToDelete={state.confirmingPair === key}
-                isSelecting={isSelecting}
-                isSelected={selected.includes(key)}
-                isCurrent={key === currentKey}
-                onCreateTag={onCreateTag}
-              />
-            ))}
-          </AnimatePresence>
-        </ul>
+        <Cards
+          store={store}
+          keys={shown}
+          query={query}
+          firstNumber={results ? null : totalCount}
+          isBusy={isSearching}
+          tags={tags}
+          errors={state.errors}
+          confirmingPair={state.confirmingPair}
+          isSelecting={isSelecting}
+          selected={selected}
+          currentKey={currentKey}
+          onCreateTag={onCreateTag}
+        />
       ) : (
         <p className={styles.nothing} role='status'>
           {state.searchFailed
@@ -133,5 +128,80 @@ function WordsSection({ store, state, isImporting, controlsRef, onCreateTag, cur
     </>
   );
 }
+
+/** This many cards are drawn at first, and again each time the end of them comes near. A search can find thousands. */
+const CARDS_AT_ONCE = 60;
+
+interface CardsProps {
+  store: WordEditorStore;
+  keys: string[];
+  query: string;
+  /** The first card's number, counting down; null counts up from 1 (search results). */
+  firstNumber: number | null;
+  isBusy: boolean;
+  tags: EditorTag[];
+  errors: EditorState["errors"];
+  confirmingPair: string | null;
+  isSelecting: boolean;
+  selected: string[];
+  currentKey: string | null;
+  onCreateTag: () => void;
+}
+
+/** The list of cards. It doesn't get the pairs themselves: each card reads its own, so typing doesn't draw the list again. */
+const Cards = memo(function Cards({
+  store,
+  keys,
+  query,
+  firstNumber,
+  isBusy,
+  tags,
+  errors,
+  confirmingPair,
+  isSelecting,
+  selected,
+  currentKey,
+  onCreateTag,
+}: CardsProps) {
+  const [drawn, setDrawn] = useState({ query, count: CARDS_AT_ONCE });
+  if (drawn.query !== query) setDrawn({ query, count: CARDS_AT_ONCE });
+  const endRef = useRef<HTMLDivElement>(null);
+  const isCutOff = keys.length > drawn.count;
+
+  useEffect(() => {
+    if (!isCutOff) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => entry.isIntersecting && setDrawn((now) => ({ ...now, count: now.count + CARDS_AT_ONCE })),
+      { rootMargin: "1500px" }, // well before it can be seen
+    );
+    observer.observe(endRef.current!);
+    return () => observer.disconnect();
+  }, [isCutOff, drawn.count]); // watched anew each time, as it may still be near
+
+  return (
+    <>
+      <ul className={styles.list} aria-busy={isBusy || undefined}>
+        <AnimatePresence initial={false}>
+          {keys.slice(0, drawn.count).map((key, index) => (
+            <PairCard
+              key={key}
+              store={store}
+              pairKey={key}
+              number={firstNumber === null ? index + 1 : firstNumber - index}
+              tags={tags}
+              errors={errors[key]}
+              isAskingToDelete={confirmingPair === key}
+              isSelecting={isSelecting}
+              isSelected={selected.includes(key)}
+              isCurrent={key === currentKey}
+              onCreateTag={onCreateTag}
+            />
+          ))}
+        </AnimatePresence>
+      </ul>
+      {isCutOff && <div ref={endRef} />}
+    </>
+  );
+});
 
 export default WordsSection;

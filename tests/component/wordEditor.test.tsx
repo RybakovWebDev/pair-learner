@@ -103,6 +103,22 @@ function importFile(count: number) {
   fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
 }
 
+/** jsdom doesn't scroll: the function returned says that the end of the list has come into view. */
+function stubScrolling() {
+  let seen = () => {};
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+        seen = () => callback([{ isIntersecting: true }]);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  return () => act(() => seen());
+}
+
 function hidePage() {
   const state = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
   fireEvent(document, new Event("visibilitychange"));
@@ -115,6 +131,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(() => {
+  vi.unstubAllGlobals();
   cleanup();
   vi.restoreAllMocks();
 });
@@ -543,6 +560,23 @@ describe("searching", () => {
     db.failNext("word-pairs", "select");
     search("cat");
     await screen.findByText("The search didn't work. Please try again.", undefined, { timeout: 2000 });
+  });
+
+  it("draws a long list of results bit by bit, as it's scrolled to", async () => {
+    const reach = stubScrolling();
+    db.reset([DOG, ...Array.from({ length: 500 }, (_, i) => pair(i + 10, `Cat ${i}`, `Gato ${i}`))]);
+    await openEditor();
+    search("gato");
+    await waitFor(() => expect(shown()[0]).toBe("1 Cat 499/Gato 499"), { timeout: 2000 });
+    const atFirst = word1s().length;
+    expect(atFirst).toBeLessThanOrEqual(100);
+    reach();
+    expect(word1s().length).toBeGreaterThan(atFirst);
+    while (word1s().length < 500) reach();
+    expect(shown().at(-1)).toBe("500 Cat 0/Gato 0");
+    // Another search starts small again.
+    search("cat");
+    await waitFor(() => expect(word1s()).toHaveLength(atFirst), { timeout: 2000 });
   });
 
   it("ignores an answer that comes after the search was changed", async () => {

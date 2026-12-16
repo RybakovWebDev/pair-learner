@@ -600,3 +600,23 @@ test("a selected card's highlight is inside the card, where nothing can cut it o
   });
   expect(room).toBeGreaterThanOrEqual(16);
 });
+
+test("the theme's selector slides like the others, though everything else changes at once", async ({ page }) => {
+  await page.goto("/settings");
+  const fill = page.getByRole("radiogroup", { name: "Theme" }).locator("> span").first();
+  const left = () => fill.evaluate((el) => el.getBoundingClientRect().left);
+  const start = await left();
+  // Every position it's drawn at, from the click on.
+  const positions = await fill.evaluate(async (el) => {
+    const seen = new Set<number>();
+    const label = [...document.querySelectorAll("label")].find((l) => l.textContent === "Light")!;
+    label.click();
+    for (let end = performance.now() + 500; performance.now() < end; ) {
+      await new Promise(requestAnimationFrame);
+      seen.add(Math.round(el.getBoundingClientRect().left));
+    }
+    return seen.size;
+  });
+  expect(positions).toBeGreaterThan(5);
+  expect(await left()).toBeLessThan(start);
+});

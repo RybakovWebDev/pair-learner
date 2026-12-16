@@ -14,7 +14,8 @@ function TabBar() {
   return (
     <nav className={styles.bar} aria-label='Pages' data-tab-bar>
       {MENU_ITEMS.map((item) => (
-        <Link key={item.slug} href={item.href} aria-current={pathname === item.href ? "page" : undefined}>
+        // Loaded ahead, so a tap answers at once on a slow connection too. The pages hold nothing personal.
+        <Link key={item.slug} href={item.href} prefetch aria-current={pathname === item.href ? "page" : undefined}>
           {item.icon}
           {item.title}
         </Link>

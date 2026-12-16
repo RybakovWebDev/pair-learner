@@ -371,6 +371,20 @@ describe("pressing", () => {
     expect(isPressed(b)).toBe(false);
   });
 
+  it("a press takes the selected colour only where it selects, not where it completes a pair", async () => {
+    await renderBoard();
+    const { left, right } = columns();
+    const press = (word: string) => {
+      pointer(word, "pointerDown", { pointerType: "mouse" });
+      return cell(word).getAttribute("data-pressed");
+    };
+    expect(press(left[0])).toBe("selects");
+    click(left[0]);
+    expect(press(left[0])).toBe("unselects");
+    expect(press(left[1])).toBe("selects"); // another word of the same column takes its place
+    for (const word of right) expect(press(word)).toBe("completes"); // right or wrong: it doesn't give that away
+  });
+
   it("shows the quickest tap for 100ms", async () => {
     await renderBoard();
     const [w] = columns().left;

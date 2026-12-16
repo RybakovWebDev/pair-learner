@@ -139,7 +139,7 @@ function PairListColumns({
     "--label-in": `${FADE.labelIn[speed]}ms`,
   } as CSSProperties;
 
-  const renderColumn = (side: Side, column: SlotView[]) => (
+  const renderColumn = (side: Side, column: SlotView[], other: SlotView[]) => (
     <ul>
       {column.map((slot, i) => (
         <li key={i}>
@@ -147,6 +147,7 @@ function PairListColumns({
             {({ current, previous, fadesIn }) => (
               <WordCell
                 isSelected={slot.isSelected}
+                completesPair={other.some((word) => word.isSelected)}
                 matchResult={slot.matchResult}
                 isMatched={slot.isMatched}
                 isAnimating={slot.isAnimating}
@@ -169,8 +170,8 @@ function PairListColumns({
 
   return (
     <section className={styles.board} style={style}>
-      {renderColumn("left", leftColumn)}
-      {renderColumn("right", rightColumn)}
+      {renderColumn("left", leftColumn, rightColumn)}
+      {renderColumn("right", rightColumn, leftColumn)}
     </section>
   );
 }

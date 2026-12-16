@@ -666,7 +666,18 @@ test.describe("search", () => {
     await seedPairs(Array.from({ length: 2005 }, (_, i) => ({ word1: `${E2E_PREFIX}${run}bulk${i}` })));
     await openEditor(page);
     await search(page, `${run}bulk`);
-    await expect(word1Inputs(page)).toHaveCount(2005, { timeout: 60_000 });
+    await expect(word1Inputs(page).first()).toHaveValue(new RegExp(`${run}bulk`), { timeout: 60_000 });
+    // The cards are drawn as the list is scrolled to.
+    await expect
+      .poll(
+        async () => {
+          await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+          return word1Inputs(page).count();
+        },
+        { timeout: 90_000, intervals: [100] },
+      )
+      .toBe(2005);
+    expect(new Set(await word1Inputs(page).evaluateAll((all) => all.map((el) => (el as HTMLInputElement).value))).size).toBe(2005);
   });
 
   test("no results shows a message, and clearing the search brings the first page back", async ({ page }) => {

@@ -1,5 +1,5 @@
 "use client";
-import { KeyboardEvent, useEffect, useState } from "react";
+import { KeyboardEvent, memo, useEffect, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { AlertCircle, Layers, Plus } from "react-feather";
 
@@ -104,7 +104,7 @@ interface TagCardProps {
   uses: number | null;
 }
 
-function TagCard({ store, tag, number, error, isAskingToDelete, isCurrent, uses }: TagCardProps) {
+const TagCard = memo(function TagCard({ store, tag, number, error, isAskingToDelete, isCurrent, uses }: TagCardProps) {
   const afterPress = useAfterPress();
   const isWrongName = Boolean(error?.isName);
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -170,6 +170,6 @@ function TagCard({ store, tag, number, error, isAskingToDelete, isCurrent, uses 
       </div>
     </m.li>
   );
-}
+});
 
 export default TagsSection;

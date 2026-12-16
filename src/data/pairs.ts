@@ -45,25 +45,33 @@ export const fetchPairsAfter = (userId: string, after: PageCursor, limit: number
 // The API returns at most 2,000 rows per request, so lists that can be longer load in batches. The query must have a
 // stable order (id breaks created_at ties) so batches don't overlap. A batch shorter than PAIRS_BATCH_SIZE is the last.
 const PAIRS_BATCH_SIZE = 1000;
+/** After a full first batch, this many are asked for at the same time: one by one, each would wait for the one before. */
+const BATCHES_AT_ONCE = 5;
 
 type Batch<Row> = PromiseLike<{ data: Row[] | null; error: PostgrestError | null }>;
 
-async function fetchInBatches<Row>(batch: (from: number, to: number) => Batch<Row>) {
+async function fetchInBatches<Row>(batch: (from: number, to: number) => Batch<Row>, isWanted = () => true) {
   const all: Row[] = [];
-  for (let from = 0; ; from += PAIRS_BATCH_SIZE) {
-    const { data, error } = await batch(from, from + PAIRS_BATCH_SIZE - 1);
-    if (error) return { data: null, error };
-    const rows = data ?? [];
-    all.push(...rows);
-    if (rows.length < PAIRS_BATCH_SIZE) return { data: all, error: null };
+  for (let next = 0; ; ) {
+    const starts = Array.from({ length: next === 0 ? 1 : BATCHES_AT_ONCE }, (_, i) => next + i * PAIRS_BATCH_SIZE);
+    const answers = await Promise.all(starts.map((from) => batch(from, from + PAIRS_BATCH_SIZE - 1)));
+    for (const { data, error } of answers) {
+      if (error) return { data: null, error };
+      const rows = data ?? [];
+      all.push(...rows);
+      if (rows.length < PAIRS_BATCH_SIZE) return { data: all, error: null };
+    }
+    if (!isWanted()) return { data: all, error: null };
+    next += starts.length * PAIRS_BATCH_SIZE;
   }
 }
 
 /** All of the user's pairs, however many there are. */
 export const fetchAllPairs = (userId: string) => fetchInBatches<Pair>((from, to) => fetchPairsPage(userId, from, to));
 
-/** All of the user's pairs with `query` in either word, or with any of `tagIds`, newest first. */
-export const searchPairs = (userId: string, query: string, tagIds: string[]) =>
+/** All of the user's pairs with `query` in either word, or with any of `tagIds`, newest first. Once `isWanted` says no
+ * (another search has started) it doesn't load any more of them. */
+export const searchPairs = (userId: string, query: string, tagIds: string[], isWanted?: () => boolean) =>
   fetchInBatches<Pair>((from, to) =>
     pairs()
       .select("*")
@@ -76,6 +84,7 @@ export const searchPairs = (userId: string, query: string, tagIds: string[]) =>
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(from, to),
+    isWanted,
   );
 
 /** Adds a pair under an id made here (`newId`) and returns the inserted row (as a one-item array). */

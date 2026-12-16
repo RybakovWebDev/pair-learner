@@ -8,6 +8,8 @@ import { usePress } from "@/hooks/usePress";
 
 interface WordCellProps {
   isSelected?: boolean;
+  /** A word is selected in the other column: picking this one makes a pair. */
+  completesPair?: boolean;
   matchResult: "correct" | "incorrect" | null;
   isMatched: boolean;
   isAnimating: boolean;
@@ -37,6 +39,7 @@ const isPicture = (word: ReactNode) => typeof word === "string" && /\p{Extended_
 /** One word button on the board. */
 function WordCell({
   isSelected = false,
+  completesPair = false,
   matchResult,
   isMatched,
   isAnimating,
@@ -50,7 +53,8 @@ function WordCell({
   children,
 }: WordCellProps) {
   const { isPressed, handlers } = usePress();
-  // A press takes the selected colour straight away, unless it's the one that unselects the word.
+  // A press takes the selected colour straight away, unless it's the one that unselects the word, or makes a pair: that
+  // word goes straight to right or wrong, and would flash in the selected colour on its way to red.
   const [unselects, setUnselects] = useState(false);
   const [showSparkles, setShowSparkles] = useState(false);
 
@@ -77,7 +81,7 @@ function WordCell({
         style={{ pointerEvents: isGameRunning ? "auto" : "none" }}
         data-look={look}
         data-state={isMatched ? "matched" : isGameRunning ? undefined : "idle"}
-        data-pressed={isPressed && (canPress || isAnimating) ? (unselects ? "unselects" : "selects") : undefined}
+        data-pressed={isPressed && (canPress || isAnimating) ? (unselects ? "unselects" : completesPair ? "completes" : "selects") : undefined}
         {...handlers}
         onPointerDown={(e) => {
           if (!canPress) return;
