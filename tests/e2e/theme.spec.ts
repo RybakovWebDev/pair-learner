@@ -21,3 +21,25 @@ test("the theme toggle switches themes, and the choice survives a reload", async
   await expect(html).toHaveAttribute("data-color-theme", "dark");
   await expect.poll(theme).toBe("dark");
 });
+
+test("the Automatic theme follows the device, also while the page is open and after a reload", async ({ page }) => {
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/settings");
+  const dark = await background(); // the default, whatever the device says
+
+  await page.getByText("Automatic", { exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-color-theme", "auto");
+  await expect.poll(background).not.toBe(dark);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(background).toBe(dark);
+
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Automatic" })).toBeChecked();
+  expect(await background()).not.toBe(dark);
+
+  // The header's toggle switches away from what shows now.
+  await page.getByRole("button", { name: "Darkmode toggle" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-color-theme", "dark");
+});

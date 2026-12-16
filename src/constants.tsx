@@ -1,6 +1,6 @@
 import { Variants } from "framer-motion";
 import { CSSProperties } from "react";
-import { Edit, Globe, Linkedin, Play, User } from "react-feather";
+import { Edit, Globe, Linkedin, Play, Settings, User } from "react-feather";
 
 export interface Pair {
   id: string;
@@ -48,6 +48,7 @@ export const MENU_ITEMS = [
   { title: "Learn", slug: "learn", href: "/learn", icon: <Play size={22} /> },
   { title: "Word Editor", slug: "words", href: "/edit", icon: <Edit size={22} /> },
   { title: "Account", slug: "account", href: "/account", icon: <User size={22} /> },
+  { title: "Settings", slug: "settings", href: "/settings", icon: <Settings size={22} /> },
 ];
 
 export const rowCountOptions = [3, 4, 5, 6, 7, 8];
@@ -67,6 +68,11 @@ interface ThemeColors extends CSSProperties {
   "--color-background-secondary": string;
   /** The red delete buttons, with white text. Not `--color-text-danger`: that's too light behind white in the dark theme. */
   "--color-background-danger": string;
+  /** Cards that hold settings; fields and buttons on them have the page's colour. */
+  "--color-card": string;
+  /** The chosen option of a switch, and the text on it: the theme turned around. */
+  "--color-segment": string;
+  "--color-on-segment": string;
   "--color-gradient-lightness": string;
   "--color-border-success": string;
   "--color-border-failure": string;
@@ -86,6 +92,9 @@ export const LIGHT_COLORS: ThemeColors = {
   "--color-background-highlight-fail": "hsl(0, 100%, 67%)",
   "--color-background-secondary": "hsla(0, 0%, 0%, 0.45)",
   "--color-background-danger": "hsl(0, 100%, 40%)",
+  "--color-card": "hsl(0, 0%, 100%)",
+  "--color-segment": "hsl(183, 50%, 28%)",
+  "--color-on-segment": "hsl(0, 0%, 100%)",
   "--color-gradient-lightness": "92%",
   "--color-border-success": "hsl(0, 0%, 0%)",
   "--color-border-failure": "hsl(0, 0%, 0%)",
@@ -105,11 +114,31 @@ export const DARK_COLORS: ThemeColors = {
   "--color-background-highlight-fail": "hsl(0, 50%, 22%)",
   "--color-background-secondary": "hsla(0, 0%, 80%, 0.45)",
   "--color-background-danger": "hsl(0, 100%, 40%)",
+  "--color-card": "hsl(186, 60%, 14%)",
+  "--color-segment": "hsl(186, 50%, 60%)",
+  "--color-on-segment": "hsl(0, 0%, 0%)",
   "--color-gradient-lightness": "8%",
   "--color-border-success": "hsl(120, 73%, 63%)",
   "--color-border-failure": "hsl(0, 100%, 63%)",
   "--color-sparkles": "hsl(47, 100%, 50%)",
 };
+
+/** "auto" follows the device. Dark is the default. */
+export const THEMES = ["dark", "light", "auto"] as const;
+export type Theme = (typeof THEMES)[number];
+
+export const toTheme = (value: string | undefined): Theme => THEMES.find((theme) => theme === value) ?? "dark";
+
+const declarations = (colors: ThemeColors, scheme: "light" | "dark") =>
+  [...Object.entries(colors).map(([name, value]) => `${name}:${value}`), `color-scheme:${scheme}`].join(";");
+
+/** The colours of every theme as CSS, chosen by `data-color-theme` on <html>. The browser itself picks the colours for
+ * "auto", so they're right from the first paint and follow the device while the page is open. */
+export const THEME_CSS = [
+  `html{${declarations(DARK_COLORS, "dark")}}`,
+  `html[data-color-theme="light"]{${declarations(LIGHT_COLORS, "light")}}`,
+  `@media (prefers-color-scheme:light){html[data-color-theme="auto"]{${declarations(LIGHT_COLORS, "light")}}}`,
+].join("");
 
 export const smoothSpring = {
   type: "spring",

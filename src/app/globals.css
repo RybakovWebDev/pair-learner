@@ -87,10 +87,3 @@ h6 {
   isolation: isolate;
 }
 
-html[data-color-theme="dark"] {
-  color-scheme: dark;
-}
-
-html[data-color-theme="light"] {
-  color-scheme: light;
-}

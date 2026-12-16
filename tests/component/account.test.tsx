@@ -1,0 +1,175 @@
+// @vitest-environment jsdom
+//
+// The Account page: changing the email and the password, signing out and deleting the account. Auth is mocked, so nothing
+// here reaches a real account.
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { db, auth, rpc, router, context } = await vi.hoisted(async () => {
+  const { createFakeDatabase } = await import("./fakeDatabase");
+  return {
+    db: createFakeDatabase(),
+    auth: { updateUser: vi.fn(), signOut: vi.fn() },
+    rpc: vi.fn(),
+    router: { replace: vi.fn(), push: vi.fn() },
+    context: { user: null as any, setUser: vi.fn() },
+  };
+});
+vi.mock("@/utils/supabase/client", () => ({ supabase: { ...db.client, auth, rpc } }));
+vi.mock("@/contexts/UserContext", () => ({
+  useUserContext: () => ({ user: context.user, loading: false, setUser: context.setUser }),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
+import AccountSettings from "@/components/AccountSettings";
+import AccountDeletedNotice from "@/components/Welcome/AccountDeletedNotice";
+
+const USER = { id: "u", email: "me@example.com", identities: [{ provider: "email" }] };
+const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
+const click = (name: string) => fireEvent.click(button(name));
+const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+async function open(user: object = USER) {
+  context.user = user;
+  render(<AccountSettings />);
+  await waitFor(() => expect(button("Delete all word pairs").disabled).toBe(false));
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  auth.updateUser.mockResolvedValue({ data: { user: USER }, error: null });
+  auth.signOut.mockResolvedValue({ error: null });
+  rpc.mockResolvedValue({ error: null });
+  db.reset([{ id: "p", user_id: "u", tag_ids: [] }], [{ id: "t", user_id: "u" }]);
+  sessionStorage.clear();
+  window.history.replaceState(null, "", "/account");
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe("email", () => {
+  it("is changed on its own, and says where the link was sent", async () => {
+    await open();
+    click("Change email");
+    type("Email", " new@example.com ");
+    click("Save");
+    await screen.findByText("Please check new@example.com for a confirmation link.");
+    expect(auth.updateUser.mock.calls).toEqual([[{ email: "new@example.com" }]]);
+    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("me@example.com"); // until it's confirmed
+  });
+
+  it("sends nothing when it's the same, or after Cancel", async () => {
+    await open();
+    click("Change email");
+    click("Save");
+    await screen.findByText("No changes made.");
+    click("Change email");
+    type("Email", "other@example.com");
+    click("Cancel");
+    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("me@example.com");
+    expect(auth.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("keeps what was typed when it fails", async () => {
+    auth.updateUser.mockResolvedValue({ data: {}, error: { message: "Email address is invalid" } });
+    await open();
+    click("Change email");
+    type("Email", "new@example.com");
+    click("Save");
+    await screen.findByText("Email address is invalid");
+    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("new@example.com");
+  });
+});
+
+describe("password", () => {
+  it("is changed on its own", async () => {
+    await open();
+    click("Change password");
+    type("New password", "correct horse");
+    click("Save");
+    await screen.findByText("Your password has been changed.");
+    expect(auth.updateUser.mock.calls).toEqual([[{ password: "correct horse" }]]);
+  });
+
+  it("opens by itself from a password reset link", async () => {
+    window.history.replaceState(null, "", "/account?reset=true");
+    await open();
+    expect(screen.getByText("Please set your new password")).toBeTruthy();
+    expect(screen.getByLabelText("New password")).toBeTruthy();
+  });
+
+  it("opening it closes the email without saving", async () => {
+    await open();
+    click("Change email");
+    type("Email", "new@example.com");
+    click("Change password");
+    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("me@example.com");
+    expect(auth.updateUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("signing out", () => {
+  it("asks first", async () => {
+    await open();
+    click("Sign out");
+    click("Cancel");
+    expect(auth.signOut).not.toHaveBeenCalled();
+    click("Sign out");
+    click("Yes, sign out");
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/"));
+    expect(auth.signOut).toHaveBeenCalledTimes(1);
+    expect(context.setUser).toHaveBeenCalledWith(null);
+  });
+});
+
+describe("deleting the account", () => {
+  const dialog = () => screen.findByRole("alertdialog");
+
+  it("does nothing on Cancel or Escape", async () => {
+    await open();
+    click("Delete my account");
+    fireEvent.click(within(await dialog()).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    click("Delete my account");
+    fireEvent.keyDown(await dialog(), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("deletes it, signs out here, and the home page says so", async () => {
+    await open();
+    click("Delete my account");
+    expect((await dialog()).textContent).not.toContain("Sign in with Apple");
+    click("Delete account");
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/"));
+    expect(rpc.mock.calls).toEqual([["delete_own_account"]]);
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: "local" });
+
+    cleanup();
+    render(<AccountDeletedNotice />);
+    expect(screen.getByText("Your account has been deleted.")).toBeTruthy();
+    click("Close");
+    cleanup();
+    render(<AccountDeletedNotice />);
+    expect(screen.queryByText("Your account has been deleted.")).toBeNull();
+  });
+
+  it("keeps the session and says so when it fails", async () => {
+    rpc.mockResolvedValue({ error: { message: "nope" } });
+    await open();
+    click("Delete my account");
+    await dialog();
+    click("Delete account");
+    await screen.findByText("Your account couldn't be deleted. Please try again.");
+    expect(auth.signOut).not.toHaveBeenCalled();
+  });
+
+  it("explains how to disconnect Apple for an account that uses it", async () => {
+    await open({ ...USER, identities: [{ provider: "apple" }] });
+    click("Delete my account");
+    expect((await dialog()).textContent).toContain("then Sign in with Apple");
+  });
+});

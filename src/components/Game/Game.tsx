@@ -17,8 +17,8 @@ import GameRoundLengthSelector from "../GameRoundLengthSelector";
 import { useUserContext } from "@/contexts/UserContext";
 import { controlsVariants, Pair, rowCountOptions, simpleFadeVariants, Tag } from "@/constants";
 import { AnimateChangeInHeight, formatTime } from "@/utils/helpers";
-import GameToggles from "../GameToggles";
-import { usePersistentState, readPersisted, writePersisted } from "@/hooks/usePersistentState";
+import { readPersisted, writePersisted } from "@/hooks/usePersistentState";
+import { useGameOptions } from "@/hooks/useGameOptions";
 
 const loadFeatures = () => import("../../featuresMax").then((res) => res.default);
 
@@ -111,11 +111,7 @@ function createInitialState(): GameState {
 function Game() {
   const { user, loading: userLoading } = useUserContext();
   const [state, dispatch] = useReducer(gameReducer, null, createInitialState);
-  const [showSparkles, setShowSparkles] = usePersistentState("pl-show-sparkles", true);
-  const [endlessMode, setEndlessMode] = usePersistentState("pl-endless-mode", false);
-  const [mixColumns, setMixColumns] = usePersistentState("pl-mix-columns", false);
-  const [showMistakes, setShowMistakes] = usePersistentState("pl-show-mistakes", false);
-  const [fastAnimations, setFastAnimations] = usePersistentState("pl-fast-animations", false);
+  const { showSparkles, endlessMode, mixColumns, showMistakes, fastAnimations } = useGameOptions();
 
   const router = useRouter();
   const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -237,28 +233,6 @@ function Game() {
     },
     [state.isGameRunning],
   );
-
-  const handleSparklesToggle = useCallback(() => {
-    setShowSparkles((prev) => !prev);
-  }, [setShowSparkles]);
-
-  const handleEndlessToggle = useCallback(() => {
-    setEndlessMode((prev) => !prev);
-    dispatch({ type: "REFRESH_TRIGGER" });
-  }, [setEndlessMode]);
-
-  const handleMixToggle = useCallback(() => {
-    setMixColumns((prev) => !prev);
-    dispatch({ type: "REFRESH_TRIGGER" });
-  }, [setMixColumns]);
-
-  const handleAnimationSpeedToggle = useCallback(() => {
-    setFastAnimations((prev) => !prev);
-  }, [setFastAnimations]);
-
-  const handleMistakesToggle = useCallback(() => {
-    setShowMistakes((prev) => !prev);
-  }, [setShowMistakes]);
 
   const handlePairSolved = useCallback(() => {
     dispatch({ type: "INCREMENT_SOLVED_PAIRS" });
@@ -428,20 +402,6 @@ function Game() {
             roundLength={state.roundLength}
             isDisabled={areControlsDisabled}
             onChange={handleRoundLengthChange}
-          />
-
-          <GameToggles
-            showSparkles={showSparkles}
-            onSparklesToggle={handleSparklesToggle}
-            endless={endlessMode}
-            onEndlessToggle={handleEndlessToggle}
-            mixColumns={mixColumns}
-            onMixToggle={handleMixToggle}
-            fastAnimations={fastAnimations}
-            onAnimationSpeedToggle={handleAnimationSpeedToggle}
-            showMistakes={showMistakes}
-            onMistakeToggle={handleMistakesToggle}
-            isDisabled={areControlsDisabled}
           />
         </m.div>
       </m.section>

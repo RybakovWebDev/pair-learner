@@ -9,17 +9,20 @@ import { useUserContext } from "@/contexts/UserContext";
 import { signInWithGoogle } from "@/app/actions/auth";
 
 interface GoogleSignInProps {
+  /** Google has answered and the sign-in is under way. */
+  onStart: () => void;
   onError: (error: string) => void;
   onSuccess: () => void;
 }
 
-function GoogleSignInButton({ onError, onSuccess }: GoogleSignInProps) {
+function GoogleSignInButton({ onStart, onError, onSuccess }: GoogleSignInProps) {
   const router = useRouter();
   const { setUser } = useUserContext();
   const isInitialized = useRef(false);
 
   const handleCredentialResponse = useCallback(
     async (response: { credential: string }) => {
+      onStart();
       try {
         const result = await signInWithGoogle(response.credential);
 
@@ -34,7 +37,7 @@ function GoogleSignInButton({ onError, onSuccess }: GoogleSignInProps) {
         onError((error as Error).message);
       }
     },
-    [router, setUser, onError, onSuccess]
+    [router, setUser, onStart, onError, onSuccess]
   );
 
   const initializeButton = useCallback(() => {

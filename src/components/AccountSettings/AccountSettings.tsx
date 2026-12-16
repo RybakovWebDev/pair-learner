@@ -5,9 +5,12 @@ import { useRouter } from "next/navigation";
 
 import styles from "./AccountSettings.module.css";
 
+import { Section, SectionCard } from "../Section";
 import Spinner from "../Spinner";
 import AccountDetailsForm from "./AccountDetailsForm";
-import { DeleteAllModal, DeleteAllSection, useDeleteAllData } from "./DeleteAllData";
+import DeleteAccount from "./DeleteAccount";
+import DeleteAllData from "./DeleteAllData";
+import SignOut from "./SignOut";
 
 import { useUserContext } from "@/contexts/UserContext";
 
@@ -16,7 +19,6 @@ const loadFeatures = () => import("../../features").then((res) => res.default);
 function AccountSettings() {
   const { user, loading, setUser } = useUserContext();
   const router = useRouter();
-  const deleteAll = useDeleteAllData(user);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -34,19 +36,21 @@ function AccountSettings() {
 
   return (
     <LazyMotion features={loadFeatures}>
-      <section className={styles.mainWrapper}>
-        <h1>Update account information</h1>
-        <p>
-          Here you can change your email address and password. If you are using Magic Link or Google to login, you can
-          also add a password to enable email/password login.
-        </p>
+      <div className={styles.wrapper}>
+        <h1>Account</h1>
 
-        <AccountDetailsForm user={user} setUser={setUser} />
+        <SectionCard>
+          <AccountDetailsForm user={user} setUser={setUser} />
+          <SignOut />
+        </SectionCard>
 
-        <DeleteAllSection {...deleteAll} />
-      </section>
-
-      <DeleteAllModal {...deleteAll} />
+        <Section title='Delete data'>
+          <SectionCard>
+            <DeleteAllData user={user} />
+            <DeleteAccount user={user} />
+          </SectionCard>
+        </Section>
+      </div>
     </LazyMotion>
   );
 }

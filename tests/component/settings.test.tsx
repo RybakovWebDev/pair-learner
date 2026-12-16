@@ -1,0 +1,59 @@
+// @vitest-environment jsdom
+//
+// The Settings page: the theme and the game options, under the names the Learn page reads.
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it } from "vitest";
+
+import Settings from "@/components/Settings";
+import { THEME_CSS, toTheme } from "@/constants";
+import { ThemeProvider } from "@/contexts/ThemeContext";
+
+const open = (theme?: string) =>
+  render(
+    <ThemeProvider initialTheme={toTheme(theme)}>
+      <Settings />
+    </ThemeProvider>,
+  );
+const radio = (name: string) => screen.getByRole("radio", { name }) as HTMLInputElement;
+const toggle = (name: RegExp) => screen.getByRole("checkbox", { name }) as HTMLInputElement;
+
+beforeEach(() => localStorage.clear());
+afterEach(() => cleanup());
+
+it("is dark unless something else was chosen", () => {
+  expect([undefined, "", "nonsense", "light", "auto"].map(toTheme)).toEqual(["dark", "dark", "dark", "light", "auto"]);
+  open();
+  expect(radio("Dark").checked).toBe(true);
+});
+
+it("changes the theme at once and remembers it", () => {
+  open();
+  for (const [name, value] of [["Light", "light"], ["Automatic", "auto"], ["Dark", "dark"]]) {
+    fireEvent.click(radio(name));
+    expect(radio(name).checked).toBe(true);
+    expect(document.documentElement.getAttribute("data-color-theme")).toBe(value);
+    expect(document.cookie).toContain(`color-theme=${value}`);
+  }
+});
+
+it("leaves 'auto' to the browser: light only when the device asks for it", () => {
+  expect(THEME_CSS).toMatch(/@media \(prefers-color-scheme:light\)\{html\[data-color-theme="auto"\]\{[^}]*color-scheme:light/);
+});
+
+it("shows and saves the game options", () => {
+  localStorage.setItem("pl-mix-columns", "true");
+  open();
+  expect(toggle(/Mix columns/).checked).toBe(true);
+  expect(toggle(/Show sparkles/).checked).toBe(true);
+  const saved = [
+    [/Endless mode/, "pl-endless-mode", "true"],
+    [/Mix columns/, "pl-mix-columns", "false"],
+    [/Show mistake count/, "pl-show-mistakes", "true"],
+    [/Show sparkles/, "pl-show-sparkles", "false"],
+    [/Fast animations/, "pl-fast-animations", "true"],
+  ] as const;
+  for (const [name, key, value] of saved) {
+    fireEvent.click(toggle(name));
+    expect(localStorage.getItem(key)).toBe(value);
+  }
+});

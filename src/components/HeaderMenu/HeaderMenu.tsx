@@ -1,15 +1,10 @@
 "use client";
 import { useState } from "react";
 import { AnimatePresence, LazyMotion, m, Variants } from "framer-motion";
-import { useRouter } from "next/navigation";
-import { supabase } from "@/utils/supabase/client";
 import Link from "next/link";
 
 import styles from "./HeaderMenu.module.css";
 
-import { Check, LogOut, X } from "react-feather";
-
-import { useUserContext } from "@/contexts/UserContext";
 import { MENU_ITEMS } from "@/constants";
 
 const loadFeatures = () => import("../../features").then((res) => res.default);
@@ -26,33 +21,9 @@ const Path = (props: any) => (
 
 function HeaderMenu() {
   const [isOpen, setIsOpen] = useState(false);
-  const [logoutConfirm, setLogoutConfirm] = useState(false);
-  const router = useRouter();
-  const { setUser } = useUserContext();
 
   const handleMenuOpen = () => {
     setIsOpen(!isOpen);
-    setLogoutConfirm(false);
-  };
-
-  const handleInitiateLogout = () => {
-    setLogoutConfirm(true);
-  };
-
-  const handleConfirmLogout = async () => {
-    try {
-      await supabase.auth.signOut();
-      setUser(null);
-      router.push("/");
-    } catch (error) {
-      console.error("Error logging out:", error);
-    }
-    setIsOpen(false);
-    setLogoutConfirm(false);
-  };
-
-  const handleCancelLogout = () => {
-    setLogoutConfirm(false);
   };
 
   const handleLinkClick = () => {
@@ -128,78 +99,6 @@ function HeaderMenu() {
                   </Link>
                 </m.li>
               ))}
-
-              <m.li key='logout' role='none' initial='hidden' animate='show' exit='exit' variants={liVariants}>
-                <button
-                  role='menuitem'
-                  className={styles.logoutWrapper}
-                  onClick={!logoutConfirm ? handleInitiateLogout : undefined}
-                  style={{ cursor: logoutConfirm ? "default" : "pointer" }}
-                >
-                  <AnimatePresence mode='wait' initial={false}>
-                    {logoutConfirm ? (
-                      <m.p key={"areyousure"} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                        Are you sure?
-                      </m.p>
-                    ) : (
-                      <m.p key='logouttext' initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                        Logout
-                      </m.p>
-                    )}
-                  </AnimatePresence>
-
-                  <m.div
-                    className={styles.iconWrapper}
-                    initial={{ width: "4rem" }}
-                    animate={{
-                      width: logoutConfirm ? "5rem" : "2.5rem",
-                    }}
-                    transition={{
-                      width: { duration: 0.3 },
-                    }}
-                  >
-                    <AnimatePresence mode='wait'>
-                      {logoutConfirm ? (
-                        <m.div
-                          key={"confrimButtons"}
-                          className={styles.pairControlButtonWrapper}
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          exit={{ opacity: 0 }}
-                        >
-                          <m.button
-                            className={styles.iconInnerWrapper}
-                            onClick={handleConfirmLogout}
-                            initial={{ backgroundColor: "var(--color-background)" }}
-                            whileTap={{ backgroundColor: "var(--color-background-highlight)" }}
-                          >
-                            <Check size={22} />
-                          </m.button>
-                          <span />
-                          <m.button
-                            className={styles.iconInnerWrapper}
-                            onClick={handleCancelLogout}
-                            initial={{ backgroundColor: "var(--color-background)" }}
-                            whileTap={{ backgroundColor: "var(--color-background-highlight)" }}
-                          >
-                            <X size={22} />
-                          </m.button>
-                        </m.div>
-                      ) : (
-                        <m.div
-                          key={"startLogoutButton"}
-                          className={styles.iconInnerWrapper}
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          exit={{ opacity: 0 }}
-                        >
-                          <LogOut size={22} />
-                        </m.div>
-                      )}
-                    </AnimatePresence>
-                  </m.div>
-                </button>
-              </m.li>
             </m.ul>
           )}
         </AnimatePresence>

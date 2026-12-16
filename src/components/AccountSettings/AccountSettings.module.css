@@ -1,298 +1,96 @@
-.mainWrapper {
-  margin: 3rem 0 0 0;
+.wrapper {
+  margin: 2rem 0 3rem 0;
   padding: 0 1rem;
-  width: 100vw;
+  width: 100%;
   max-width: 35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
 }
 
-.mainWrapper h1,
-.mainWrapper p {
-  text-wrap: pretty;
-}
-
-.mainWrapper p {
-  margin: 1rem 0 0 0;
+.wrapper h1 {
+  margin: 0 0 -0.5rem 0;
+  font-size: 30px;
+  font-weight: 800;
 }
 
 .form {
-  height: 100%;
-  width: 100%;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  gap: 0.75rem;
 }
 
-.inputsWrapper {
-  margin: 2rem 0 0 0;
-  max-width: 20rem;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-}
-
-.emailInputWrapper {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-}
-
-.emailInput,
-.passwordInput {
-  padding: 1rem;
-  height: 3.5rem;
-  width: 90vw;
-  max-width: 20rem;
-  font-size: 14px;
-  color: var(--color-text);
-  background: transparent;
-  border: 1px solid var(--color-background-secondary);
-  border-radius: 10px;
-}
-
-.emailInput {
-  margin: 0.5rem 0 1rem 0;
-}
-
-.passwordInput {
-  padding: 1rem 3rem 1rem 1rem;
-  margin: 0.5rem 0 0 0;
-  font-size: 12px;
-}
-
-.passwordInputWrapper {
-  position: relative;
-  margin: 0 0 1rem 0;
-  display: flex;
-  align-items: center;
-}
-
-.passwordVisibilityWrapper {
-  position: absolute;
-  right: 1rem;
-  margin: 2rem 0 0 0;
-  color: var(--color-placeholder);
-  background-color: var(--color-background);
-  border: none;
-  cursor: pointer;
-}
-
-/* The eye icon is 20×20; this invisible layer makes the tap area 44×44 without moving anything. */
-.passwordVisibilityWrapper::before {
-  content: "";
-  position: absolute;
-  inset: -12px;
-}
-
-.messageWrapper {
-  margin: 1rem 0 2rem 0;
-  padding: 0 1rem;
-  height: 5rem;
-  width: 25rem;
-  max-width: 95vw;
-  display: flex;
-  justify-content: center;
-}
-
-.buttonsWrapper {
-  height: 3rem;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  color: var(--color-text);
-  background-color: transparent;
-  border: 1px solid var(--color-background-secondary);
-  border-radius: 20px;
-  text-wrap: nowrap;
-  cursor: pointer;
-  /* overflow: hidden; */
-}
-
-.submitButtonWrapper {
-  height: 100%;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.submitButtonWrapper span {
-  height: 100%;
-  border-right: 1px solid var(--color-background-secondary);
-}
-
-.buttonsWrapper button {
-  height: 100%;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-text);
-  background: transparent;
-  border: transparent;
-  border-radius: 20px;
-  cursor: pointer;
-}
-
-.buttonsWrapper button:focus-visible {
-  outline-color: var(--color-text);
-}
-
-.submitButtonWrapper button:first-of-type {
-  border-radius: 20px 0 0 20px;
-}
-
-.submitButtonWrapper button:last-of-type {
-  border-radius: 0 20px 20px 0;
-}
-
-/* Delete All Word Pairs Section */
-.deleteAllSection {
-  margin: 2rem 0 3rem 0;
-  padding: 2rem 0 0 0;
-  border-top: 1px solid var(--color-background-secondary);
-}
-
-.deleteAllSection h2 {
-  font-size: 22px;
-  font-weight: 700;
-  margin: 0;
-}
-
-.deleteAllSection > p {
-  margin: 0.5rem 0 0 0;
-  font-size: 14px;
-}
-
-.deleteAllButtonsWrapper {
-  margin: 1.5rem 0 0 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 1rem;
-}
-
-.deleteAllButton {
-  height: 3rem;
-  min-width: 15rem;
-  padding: 0 1.5rem;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--color-text);
-  background-color: var(--color-background);
-  border: 1px solid var(--color-background-secondary);
-  border-radius: 20px;
-  cursor: pointer;
-  font-size: 14px;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.deleteAllButton:focus-visible {
-  outline: 2px solid var(--color-text);
-}
-
-.deleteAllMessageWrapper {
-  margin: 1rem 0 0 0;
-  min-height: 1.5rem;
-}
-
-.deleteAllError {
-  color: var(--color-text-danger);
-  font-size: 12px;
-  margin: 0;
-}
-
-.deleteAllSuccess {
-  color: var(--color-text);
-  font-size: 12px;
-  margin: 0;
-}
-
-.modalOverlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
-  z-index: var(--z-modal-backdrop);
-}
-
-.modal {
-  position: fixed;
-  top: 30vh;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 2rem;
-  width: 90%;
-  max-width: 400px;
-  background-color: var(--color-background);
-  border-radius: 20px;
-  z-index: var(--z-modal);
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-}
-
-.modalContent {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-  text-align: center;
-  color: var(--color-text);
-}
-
-.modalContent h3 {
-  margin: 0;
-  font-size: 20px;
+.form label,
+.rowTitle {
   font-weight: 600;
 }
 
-.modalContent p {
-  margin: 0;
+.input {
+  padding: 0 1rem;
+  height: 3.25rem;
+  width: 100%;
   font-size: 16px;
+  color: var(--color-text);
+  background-color: var(--color-background);
+  border: 1px solid var(--color-background-secondary);
+  border-radius: 16px;
 }
 
-.modalButtons {
-  margin-top: 1rem;
-  width: 100%;
+.input:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 1px;
+}
+
+.input[data-locked] {
+  opacity: 0.7;
+  cursor: pointer;
+}
+
+.passwordWrapper {
+  position: relative;
+}
+
+.passwordWrapper .input {
+  padding-right: 3.25rem;
+}
+
+.passwordVisibility {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  width: 3.25rem;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: none;
+  border: none;
+  border-radius: 16px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.passwordVisibility:focus-visible {
+  outline: 2px solid var(--color-text);
+}
+
+.saveAndCancel {
   display: flex;
   gap: 1rem;
 }
 
-.cancelButton,
-.deleteButton {
-  padding: 0.5rem 1rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 1;
-  border: 1px solid var(--color-background-secondary);
-  border-radius: 20px;
-  cursor: pointer;
-  gap: 0.5rem;
-  -webkit-tap-highlight-color: transparent;
-  color: var(--color-text);
+.message:empty {
+  display: none;
 }
 
-.deleteButton {
-  background-color: var(--color-text);
-  color: white;
+.message p {
+  overflow-wrap: anywhere;
 }
 
-@media (max-width: 530px) {
-  .introWrapper {
-    padding: 0.5rem 0 0.5rem 0;
-    width: 100%;
-    min-width: 0;
-  }
-
-  .modal {
-    top: 25vh;
-    width: 95%;
-  }
+.errorMessage {
+  color: var(--color-text-danger);
 }
+
 /* While loading, take up a full screen (below the fixed 3.5rem header) so the footer starts below the fold instead of
    showing mid-screen and jumping down when the content arrives. */
 .loadingScreen {

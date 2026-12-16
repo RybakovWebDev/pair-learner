@@ -1,18 +1,12 @@
-import { useState } from "react";
-import Cookies from "js-cookie";
 import { AnimatePresence, LazyMotion, m, Variants } from "framer-motion";
 
 import { Moon, Sun } from "react-feather";
 
 import styles from "./DarkmodeToggle.module.css";
 
-import { LIGHT_COLORS, DARK_COLORS } from "@/constants";
+import { useTheme } from "@/contexts/ThemeContext";
 
 const loadFeatures = () => import("../../features").then((res) => res.default);
-
-interface DarkmodeToggleProps {
-  initialTheme: string;
-}
 
 const iconVariants: Variants = {
   hidden: { scale: 0.6 },
@@ -23,27 +17,11 @@ const iconVariants: Variants = {
   },
 };
 
-function DarkmodeToggle({ initialTheme }: DarkmodeToggleProps) {
-  const [theme, setTheme] = useState(initialTheme);
+/** Switches between light and dark. "Automatic" can be chosen on the Settings page. */
+function DarkmodeToggle() {
+  const { shown: theme, setTheme } = useTheme();
 
-  function handleClick() {
-    const nextTheme = theme === "light" ? "dark" : "light";
-
-    setTheme(nextTheme);
-
-    Cookies.set("color-theme", nextTheme, {
-      expires: 1000,
-    });
-
-    const root = document.documentElement;
-    const colors = nextTheme === "light" ? LIGHT_COLORS : DARK_COLORS;
-
-    root.setAttribute("data-color-theme", nextTheme);
-
-    Object.entries(colors).forEach(([key, value]) => {
-      root.style.setProperty(key, value);
-    });
-  }
+  const handleClick = () => setTheme(theme === "light" ? "dark" : "light");
 
   return (
     <LazyMotion features={loadFeatures}>

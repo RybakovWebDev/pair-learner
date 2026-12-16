@@ -6,13 +6,16 @@ interface ToggleProps {
   checked: boolean;
   onChange: () => void;
   disabled?: boolean;
+  /** A line under the label that says what it does. */
+  note?: string;
 }
 
-function Toggle({ column, labelText, checked, onChange, disabled = false }: ToggleProps) {
+function Toggle({ column, labelText, checked, onChange, disabled = false, note }: ToggleProps) {
   return (
     <label className={styles.toggleLabel} style={{ flexDirection: column ? "column" : "row" }}>
       <span className={styles.labelText} style={{ marginBottom: column ? "0.5rem" : 0 }}>
         {labelText}
+        {note && <span className={styles.note}>{note}</span>}
       </span>
       <div className={styles.switchContainer}>
         <input

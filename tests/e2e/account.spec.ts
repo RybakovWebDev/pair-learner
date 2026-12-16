@@ -4,13 +4,16 @@ import { credentials, FIXTURE_PAIRS, testAccountClient } from "./helpers";
 
 test("shows the account email and can cancel editing", async ({ page }) => {
   await page.goto("/account");
-  await expect(page.getByRole("heading", { name: "Update account information" })).toBeVisible();
-  await expect(page.locator("main input").first()).toHaveValue(credentials().email);
+  await expect(page.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue(credentials().email);
 
-  await page.getByRole("button", { name: "Edit account information" }).click();
-  await expect(page.getByRole("button", { name: "Cancel changes" })).toBeVisible();
-  await page.getByRole("button", { name: "Cancel changes" }).click();
-  await expect(page.getByRole("button", { name: "Edit account information" })).toBeVisible();
+  for (const name of ["Change email", "Change password"]) {
+    await page.getByRole("button", { name }).click();
+    await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("button", { name })).toBeVisible();
+  }
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue(credentials().email);
 });
 
 test("cancelling 'delete all' keeps the data", async ({ page }) => {
@@ -23,6 +26,22 @@ test("cancelling 'delete all' keeps the data", async ({ page }) => {
   const { supabase } = await testAccountClient();
   const { count } = await supabase.from("word-pairs").select("*", { count: "exact", head: true });
   expect(count).toBeGreaterThanOrEqual(FIXTURE_PAIRS.length);
+});
+
+// Never confirmed: these would really sign out everywhere, or delete the test account.
+test("cancelling 'Sign out' and 'Delete my account' changes nothing", async ({ page }) => {
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Delete your account?" });
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Delete my account" })).toBeFocused();
+
+  await page.reload();
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue(credentials().email);
 });
 
 test.describe("logged out", () => {

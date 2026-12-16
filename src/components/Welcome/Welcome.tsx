@@ -5,6 +5,7 @@ import { Bookmark, Heart, Settings, Upload } from "react-feather";
 
 import styles from "./Welcome.module.css";
 
+import AccountDeletedNotice from "./AccountDeletedNotice";
 import Spinner from "../Spinner";
 import Auth from "../Auth";
 import PairList from "../PairList";
@@ -39,6 +40,7 @@ function Welcome() {
 
   return (
     <section className={styles.mainWrapper}>
+      {!user && <AccountDeletedNotice />}
       <section className={styles.hero}>
         <h1>
           Learn{" "}

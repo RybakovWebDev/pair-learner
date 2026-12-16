@@ -75,11 +75,17 @@ export async function matchWords(page: Page, a: string, b: string, { pauseMs = 0
   await cell(page, b).click();
 }
 
-// Settings toggles hide the real checkbox behind a styled switch, so click the label like a user would.
-export async function turnOn(page: Page, label: string) {
-  const box = page.getByRole("checkbox", { name: label });
-  if (!(await box.isChecked())) await page.locator("label", { hasText: label }).click();
-  await expect(box).toBeChecked();
+// Turns game options on (on the Settings page) and goes back to Learn. The toggles hide the real checkbox behind a styled
+// switch, so click the label like a user would.
+export async function turnOn(page: Page, ...labels: string[]) {
+  await page.goto("/settings");
+  for (const label of labels) {
+    const box = page.getByRole("checkbox", { name: label });
+    if (!(await box.isChecked())) await page.locator("label", { hasText: label }).click();
+    await expect(box).toBeChecked();
+  }
+  await page.goto("/learn");
+  await expectBoardReady(page);
 }
 
 // Waits until the board stops changing (same words and match states 500ms apart). Endless mode replaces cells in

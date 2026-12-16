@@ -12,7 +12,8 @@ import { RefsProvider } from "@/contexts/RefsContext";
 import Header from "@/components/Header";
 import MotionPreferences from "@/components/MotionPreferences";
 
-import { LIGHT_COLORS, DARK_COLORS } from "@/constants";
+import { THEME_CSS, toTheme } from "@/constants";
+import { ThemeProvider } from "@/contexts/ThemeContext";
 import { UserProvider } from "@/contexts/UserContext";
 
 const inter = Inter({
@@ -60,9 +61,7 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const savedTheme = (await cookies()).get("color-theme");
-  const theme = savedTheme?.value || "dark";
-  const themeColors = theme === "light" ? LIGHT_COLORS : DARK_COLORS;
+  const theme = toTheme((await cookies()).get("color-theme")?.value);
 
   const supabase = await createClient();
   const {
@@ -70,14 +69,19 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   } = await supabase.auth.getUser();
 
   return (
-    <html lang='en' data-color-theme={theme} style={themeColors}>
+    <html lang='en' data-color-theme={theme}>
+      <head>
+        <style dangerouslySetInnerHTML={{ __html: THEME_CSS }} />
+      </head>
       <body className={inter.className}>
         <UserProvider initialUser={user}>
           <RefsProvider>
-            <MotionPreferences>
-              <Header initialTheme={theme} />
-              {children}
-            </MotionPreferences>
+            <ThemeProvider initialTheme={theme}>
+              <MotionPreferences>
+                <Header />
+                {children}
+              </MotionPreferences>
+            </ThemeProvider>
             <Analytics />
           </RefsProvider>
         </UserProvider>

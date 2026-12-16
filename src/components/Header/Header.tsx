@@ -11,11 +11,7 @@ import DarkmodeToggle from "../DarkmodeToggle";
 import { useRefsContext } from "@/contexts/RefsContext";
 import { useUserContext } from "@/contexts/UserContext";
 
-interface HeaderProps {
-  initialTheme: string;
-}
-
-function Header({ initialTheme }: HeaderProps) {
+function Header() {
   const { headerRef } = useRefsContext();
   const { user, loading } = useUserContext();
 
@@ -25,7 +21,7 @@ function Header({ initialTheme }: HeaderProps) {
         <Link href={"/"}>
           <h2 className={styles.initials}>Pair Learner</h2>
         </Link>
-        <DarkmodeToggle initialTheme={initialTheme} />
+        <DarkmodeToggle />
       </div>
       {loading ? (
         <Spinner margin='0' height='30px' width='30px' borderWidth='2px' />

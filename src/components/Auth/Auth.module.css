@@ -29,7 +29,8 @@
   flex-direction: column;
   align-items: center;
   background-color: var(--color-background);
-  touch-action: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   z-index: var(--z-modal);
 }
 
@@ -38,13 +39,14 @@
   height: 3rem;
   width: 100%;
   display: flex;
-  border: 1px solid var(--color-background-highlight);
+  flex-shrink: 0;
+  border: 1px solid var(--color-background-secondary);
   overflow: hidden;
 }
 
 .authOptionSelector button:nth-child(2) {
-  border-left: 1px solid var(--color-background-highlight);
-  border-right: 1px solid var(--color-background-highlight);
+  border-left: 1px solid var(--color-background-secondary);
+  border-right: 1px solid var(--color-background-secondary);
 }
 
 .authOptionSelector button {
@@ -70,7 +72,11 @@
   position: absolute;
   height: 101%;
   width: 101%;
-  background-color: var(--color-background-highlight);
+  background-color: var(--color-segment);
+}
+
+.authOptionSelector button[aria-selected="true"] h3 {
+  color: var(--color-on-segment);
 }
 
 .bottomWrapper {

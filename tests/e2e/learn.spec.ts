@@ -88,9 +88,6 @@ test("a timed round shows a countdown that disappears on stop", async ({ page })
 
 test("endless mode fades a lone matched pair out over 5s, then replaces it without shifting the layout", async ({ page }) => {
   await turnOn(page, "Endless mode");
-  // Toggling re-deals the board; reload (the setting is saved) so we start from a settled board.
-  await page.reload();
-  await expectBoardReady(page);
   await page.getByRole("button", { name: "Start" }).click();
   const columnHeights = () =>
     page.locator("section ul").evaluateAll((uls) => uls.map((ul) => ul.getBoundingClientRect().height));
@@ -115,8 +112,6 @@ test("endless mode fades a lone matched pair out over 5s, then replaces it witho
 
 test("endless mode replaces all matched pairs together once half the board is matched", async ({ page }) => {
   await turnOn(page, "Endless mode");
-  await page.reload();
-  await expectBoardReady(page);
   await page.getByRole("button", { name: "Start" }).click();
 
   // Three of five rows: the third match makes half the board matched and leaves two open pairs, so all three are
@@ -135,10 +130,7 @@ test("endless mode replaces all matched pairs together once half the board is ma
 });
 
 test("endless mode with mixed columns keeps the board consistent across refills", async ({ page }) => {
-  await turnOn(page, "Endless mode");
-  await turnOn(page, "Mix columns");
-  await page.reload();
-  await expectBoardReady(page);
+  await turnOn(page, "Endless mode", "Mix columns");
   await page.getByRole("button", { name: "Start" }).click();
 
   // Eight matches at a human pace: a few batch replacements of several pairs at once.
@@ -163,8 +155,6 @@ for (const endless of [false, true]) {
   test(`picks the next pair while the previous one is still flashing (${endless ? "endless" : "normal"} mode)`, async ({ page }) => {
     if (endless) {
       await turnOn(page, "Endless mode");
-      await page.reload();
-      await expectBoardReady(page);
     }
     await page.getByRole("button", { name: "Start" }).click();
     const [a, b] = await openLeftWords(page);
@@ -187,8 +177,6 @@ test("changing the row count resizes the board", async ({ page }) => {
 // exit animations, which sometimes never finished, leaving the old cell on screen forever.
 test("endless mode survives quick back-to-back matches", async ({ page }) => {
   await turnOn(page, "Endless mode");
-  await page.reload();
-  await expectBoardReady(page);
   await page.getByRole("button", { name: "Start" }).click();
 
   // Start each match as soon as the board stops changing, with no human-like pauses.

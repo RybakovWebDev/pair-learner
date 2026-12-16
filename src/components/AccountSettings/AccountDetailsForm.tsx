@@ -1,248 +1,197 @@
 "use client";
-import { useState, FormEvent, useEffect } from "react";
-import { AnimatePresence, m } from "framer-motion";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
-import { supabase } from "@/utils/supabase/client";
+import { Check, Eye, EyeOff, Key, Mail, X } from "react-feather";
 
 import styles from "./AccountSettings.module.css";
 
-import { Check, Edit, X, Eye, EyeOff } from "react-feather";
-import Spinner from "../Spinner";
+import ActionButton from "../ActionButton";
+import { SectionNote, SectionRow } from "../Section";
+
+import { changeEmail, changePassword } from "@/data/account";
+
+type Field = "email" | "password";
+type Message = { field: Field; text: string; isError?: boolean };
 
 interface AccountDetailsFormProps {
   user: User;
   setUser: (user: User | null) => void;
 }
 
-/** The email and password form on the account page: edit, confirm or cancel, and the password-reset prompt. */
+/** The email and password rows on the account page. One is changed at a time, each with its own Save and Cancel. */
 function AccountDetailsForm({ user, setUser }: AccountDetailsFormProps) {
-  const [editing, setEditing] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [editing, setEditing] = useState<Field | null>(null);
+  const [draft, setDraft] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [shakeEditButton, setShakeEditButton] = useState(false);
+  const [message, setMessage] = useState<Message | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
+  // The link in a password reset email leads here.
   useEffect(() => {
-    setEmail(user.email || "");
-  }, [user]);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("reset") === "true") {
-      setEditing(true);
-
-      setSuccessMessage("Please set your new password");
+    if (new URLSearchParams(window.location.search).get("reset") === "true") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- only the browser knows the address
+      setEditing("password");
+      setMessage({ field: "password", text: "Please set your new password" });
     }
   }, []);
 
-  const handleDisabledInputClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setShakeEditButton(true);
-    setTimeout(() => setShakeEditButton(false), 500);
+  useEffect(() => {
+    if (editing) inputRef.current?.focus();
+  }, [editing]);
+
+  const startEditing = (field: Field) => {
+    if (isSubmitting || editing === field) return;
+    setEditing(field);
+    setDraft(field === "email" ? (user.email ?? "") : "");
+    setShowPassword(false);
+    setMessage(null);
   };
 
-  const handleEditing = () => {
-    setEditing(!editing);
-    if (!editing) {
-      setEmail(user?.email || "");
-      setPassword("");
-    }
-    setError(null);
-    setSuccessMessage(null);
+  const cancel = () => {
+    setEditing(null);
+    setDraft("");
+    setMessage(null);
   };
 
-  const handleShowPassword = () => {
-    setShowPassword(!showPassword);
-  };
-
-  const handleEditConfirm = async (e: FormEvent) => {
+  const save = async (e: FormEvent) => {
     e.preventDefault();
-    setError(null);
-    setSuccessMessage(null);
+    if (!editing || isSubmitting) return;
+    const field = editing;
+    const value = draft.trim();
+    setMessage(null);
+
+    if (!value || (field === "email" && value === user.email)) {
+      setMessage({ field, text: "No changes made." });
+      setEditing(null);
+      return;
+    }
+
     setIsSubmitting(true);
-
     try {
-      const trimmedEmail = email.trim();
-      const trimmedPassword = password.trim();
-
-      const updates: { email?: string; password?: string } = {};
-      if (trimmedEmail !== user?.email) updates.email = trimmedEmail;
-      if (trimmedPassword) updates.password = trimmedPassword;
-
-      if (Object.keys(updates).length === 0) {
-        setSuccessMessage("No changes made.");
-        setEditing(false);
-        setIsSubmitting(false);
-        return;
-      }
-
-      const { data, error } = await supabase.auth.updateUser(updates);
-
+      const { data, error } = await (field === "email" ? changeEmail(value) : changePassword(value));
       if (error) throw error;
-
-      if (data.user) {
-        setUser(data.user);
-        setSuccessMessage(
-          "Account settings updated successfully! If you updated the email, please check the new address for confirmation link."
-        );
-      }
-
-      setEditing(false);
-      setPassword("");
+      if (data.user) setUser(data.user);
+      setMessage({
+        field,
+        text:
+          field === "email"
+            ? `Please check ${value} for a confirmation link.`
+            : "Your password has been changed.",
+      });
+      setEditing(null);
+      setDraft("");
     } catch (error) {
-      setError((error as Error).message);
+      setMessage({ field, text: (error as Error).message, isError: true });
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleEditCancel = () => {
-    setEditing(false);
-    setEmail(user?.email || "");
-    setPassword("");
-    setError(null);
-    setSuccessMessage(null);
-  };
+  const saveAndCancel = (
+    <div className={styles.saveAndCancel}>
+      <ActionButton type='submit' icon={<Check size={20} />} busy={isSubmitting}>
+        {isSubmitting ? "Saving..." : "Save"}
+      </ActionButton>
+      <ActionButton icon={<X size={20} />} onClick={cancel} disabled={isSubmitting}>
+        Cancel
+      </ActionButton>
+    </div>
+  );
+
+  const messageFor = (field: Field) => (
+    <div aria-live='polite' aria-atomic='true' className={styles.message}>
+      {message?.field === field && (
+        <p className={message.isError ? styles.errorMessage : undefined}>{message.text}</p>
+      )}
+    </div>
+  );
 
   return (
-    <m.form key={"authDataForm"} onSubmit={handleEditConfirm} className={styles.form}>
-      <m.div
-        className={styles.inputsWrapper}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        onClick={(e) => !editing && handleDisabledInputClick(e)}
-        style={{ pointerEvents: editing ? "none" : "auto" }}
-      >
-        <div className={styles.emailInputWrapper}>
-          <label>
-            Email:
-            <m.input
-              className={styles.emailInput}
-              type='email'
-              animate={{ opacity: editing ? 1 : 0.5 }}
-              placeholder='Your email'
-              maxLength={254}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              disabled={!editing}
-              style={{ pointerEvents: editing ? "auto" : "none" }}
-            />
-          </label>
-        </div>
-
-        <div className={styles.passwordInputWrapper}>
-          <label>
-            Password:
-            <m.input
-              className={styles.passwordInput}
-              type={showPassword ? "text" : "password"}
-              animate={{ opacity: editing ? 1 : 0.5 }}
-              placeholder='New password (leave blank to keep current)'
-              minLength={6}
-              maxLength={45}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={!editing}
-              style={{ pointerEvents: editing ? "auto" : "none" }}
-            />
-          </label>
-          <m.button
-            className={styles.passwordVisibilityWrapper}
-            type='button'
-            animate={{ opacity: editing ? 1 : 0.5 }}
-            onClick={handleShowPassword}
-            disabled={!editing}
-            style={{ pointerEvents: editing ? "auto" : "none" }}
-            aria-label={showPassword ? "Hide password" : "Show password"}
-            aria-pressed={showPassword}
-          >
-            {showPassword ? (
-              <Eye size={20} color='var(--color-placeholder)' />
-            ) : (
-              <EyeOff size={20} color='var(--color-placeholder)' />
-            )}
-          </m.button>
-        </div>
-      </m.div>
-
-      <m.div
-        className={styles.buttonsWrapper}
-        initial={{ width: "4rem", opacity: 0 }}
-        animate={{ width: editing ? "8rem" : "4rem", opacity: 1 }}
-      >
-        <AnimatePresence mode='wait'>
-          {editing ? (
-            isSubmitting ? (
-              <m.div
-                key={"spinnerWrapper"}
-                className={styles.spinnerWrapper}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-              >
-                <Spinner height='25px' width='25px' borderWidth='2px' aria-label='Submitting changes' />
-              </m.div>
-            ) : (
-              <m.div
-                key={"confirmEdit"}
-                className={styles.submitButtonWrapper}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-              >
-                <m.button
-                  type='submit'
-                  initial={{ backgroundColor: "var(--color-background)" }}
-                  whileTap={{ backgroundColor: "var(--color-background-highlight)" }}
-                  disabled={isSubmitting}
-                  aria-label='Confirm changes'
-                >
-                  <Check />
-                </m.button>
-                <span />
-                <m.button
-                  type='button'
-                  initial={{ backgroundColor: "var(--color-background)" }}
-                  whileTap={{ backgroundColor: "var(--color-background-highlight)" }}
-                  onClick={handleEditCancel}
-                  disabled={isSubmitting}
-                  aria-label='Cancel changes'
-                >
-                  <X />
-                </m.button>
-              </m.div>
-            )
+    <>
+      <SectionRow>
+        <form className={styles.form} onSubmit={save}>
+          <label htmlFor='account-email'>Email</label>
+          <input
+            id='account-email'
+            ref={editing === "email" ? inputRef : undefined}
+            className={styles.input}
+            type='email'
+            autoComplete='email'
+            placeholder='Your email'
+            minLength={5}
+            maxLength={254}
+            required
+            readOnly={editing !== "email" || isSubmitting}
+            data-locked={editing !== "email" || undefined}
+            value={editing === "email" ? draft : (user.email ?? "")}
+            onChange={(e) => setDraft(e.target.value)}
+            onClick={() => startEditing("email")}
+          />
+          {editing === "email" ? (
+            saveAndCancel
           ) : (
-            <m.button
-              type='button'
-              key={"editIcon"}
-              initial={{ opacity: 0 }}
-              animate={{
-                opacity: 1,
-                x: shakeEditButton ? [0, -5, 5, -5, 5, 0] : 0,
-              }}
-              transition={{
-                x: { duration: 0.4, ease: "easeInOut" },
-              }}
-              exit={{ opacity: 0 }}
-              onClick={!editing ? handleEditing : undefined}
-              aria-label='Edit account information'
-            >
-              <Edit />
-            </m.button>
+            <ActionButton icon={<Mail size={20} />} onClick={() => startEditing("email")} disabled={isSubmitting}>
+              Change email
+            </ActionButton>
           )}
-        </AnimatePresence>
-      </m.div>
+        </form>
+        {messageFor("email")}
+        <SectionNote>
+          A confirmation link is sent to the new address. Your email changes once you open it.
+        </SectionNote>
+      </SectionRow>
 
-      <div className={styles.messageWrapper} aria-live='polite' aria-atomic='true'>
-        <p>{error && error}</p>
-        <p>{successMessage && successMessage}</p>
-      </div>
-    </m.form>
+      <SectionRow>
+        <form className={styles.form} onSubmit={save}>
+          {editing === "password" ? (
+            <>
+              <label htmlFor='account-password'>New password</label>
+              <div className={styles.passwordWrapper}>
+                <input
+                  id='account-password'
+                  ref={inputRef}
+                  className={styles.input}
+                  type={showPassword ? "text" : "password"}
+                  autoComplete='new-password'
+                  placeholder='New password'
+                  minLength={6}
+                  maxLength={65}
+                  readOnly={isSubmitting}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                />
+                <button
+                  type='button'
+                  className={styles.passwordVisibility}
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? (
+                    <Eye size={20} color='var(--color-placeholder)' />
+                  ) : (
+                    <EyeOff size={20} color='var(--color-placeholder)' />
+                  )}
+                </button>
+              </div>
+              {saveAndCancel}
+            </>
+          ) : (
+            <>
+              <p className={styles.rowTitle}>Password</p>
+              <ActionButton icon={<Key size={20} />} onClick={() => startEditing("password")} disabled={isSubmitting}>
+                Change password
+              </ActionButton>
+            </>
+          )}
+        </form>
+        {messageFor("password")}
+        <SectionNote>
+          At least 6 characters. You can set a password even if you sign in with Apple, Google or a Magic Link; both
+          ways will then work.
+        </SectionNote>
+      </SectionRow>
+    </>
   );
 }
 

@@ -1,0 +1,37 @@
+.button {
+  padding: 0.5rem 1rem;
+  min-height: 3rem;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 16px;
+  color: var(--color-text);
+  background-color: var(--color-background);
+  border: 1px solid var(--color-background-secondary);
+  border-radius: 20px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 150ms ease-out;
+}
+
+.button[data-danger] {
+  color: var(--color-text-danger);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.button:active:not(:disabled) {
+  background-color: var(--color-background-highlight);
+  transition-duration: 0s;
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

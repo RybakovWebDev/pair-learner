@@ -48,7 +48,6 @@ const leftWords = () => boardWords().slice(0, boardWords().length / 2);
 /** Left words that can still be picked (matched words stay on the board in normal mode). */
 const openLeftWords = () => leftWords().filter((w) => !cell(w).getAttribute("aria-label")!.includes("matched"));
 const statValue = (label: string) => screen.getByText(label).parentElement!.textContent!.replace(label, "").trim();
-const toggle = (label: string) => screen.getByRole("checkbox", { name: label }) as HTMLInputElement;
 const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
 
 /** Steps fake time forward, letting React re-render and schedule its next timers in between. */
@@ -187,19 +186,6 @@ describe("timed rounds", () => {
 });
 
 describe("settings while a game runs", () => {
-  const LABELS = ["Show sparkles", "Endless mode", "Mix columns", "Fast animations", "Show mistake count"];
-
-  // Regression test (fixed 2026-11-09): toggles were only blocked for the mouse; Tab + Space still changed them.
-  it("disables every settings toggle during a game, and enables them again after Stop", async () => {
-    await renderGame();
-    for (const label of LABELS) expect(toggle(label).disabled).toBe(false);
-    fireEvent.click(button("Start"));
-    await advance(500); // the button's label swaps with a short animation
-    for (const label of LABELS) expect(toggle(label).disabled, label).toBe(true);
-    fireEvent.click(button("Stop"));
-    for (const label of LABELS) expect(toggle(label).disabled, label).toBe(false);
-  });
-
   it("ignores the row count, round length and Refresh during a game", async () => {
     await renderGame();
     fireEvent.click(button("Start"));
@@ -220,14 +206,6 @@ describe("settings while a game runs", () => {
     fireEvent.click(button("Refresh list"));
     await advance(1000);
     expect(boardWords().join()).not.toBe(words);
-  });
-
-  it("doesn't re-deal when fast animations are switched", async () => {
-    await renderGame();
-    const words = boardWords().join();
-    fireEvent.click(toggle("Fast animations"));
-    await advance(1000);
-    expect(boardWords().join()).toBe(words);
   });
 });
 

@@ -45,6 +45,9 @@ describe.each([
     ["white text on the red delete buttons", WHITE, colors["--color-background-danger"]],
     ["placeholders", colors["--color-placeholder"], background],
     ["text on the homepage feature cards", FEATURE_TEXT, colors["--color-background-feature"]],
+    ["the chosen option of a switch", colors["--color-on-segment"], colors["--color-segment"]],
+    ["text on cards", colors["--color-text"], colors["--color-card"]],
+    ["red text on cards", colors["--color-text-danger"], colors["--color-card"]],
     ["a word while it flashes as correct", colors["--color-text"], colors["--color-background-highlight-win"]],
   ])("%s: at least 4.5", (_what, foreground, behind) => {
     expect(contrast(foreground, behind)).toBeGreaterThanOrEqual(4.5);

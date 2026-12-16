@@ -1,0 +1,93 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  z-index: var(--z-modal-backdrop);
+}
+
+/* Centred with margins: framer-motion may set its own transform. */
+.dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 2rem;
+  height: fit-content;
+  max-height: calc(100dvh - 2rem);
+  width: calc(100% - 2rem);
+  max-width: 400px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  text-align: center;
+  color: var(--color-text);
+  background-color: var(--color-background);
+  border-radius: 20px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  z-index: var(--z-modal);
+}
+
+.dialog svg {
+  flex-shrink: 0;
+}
+
+.dialog h3 {
+  font-size: 20px;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  text-wrap: pretty;
+}
+
+.buttons {
+  margin: 1rem 0 0 0;
+  width: 100%;
+  display: flex;
+  gap: 1rem;
+}
+
+.buttons button {
+  padding: 0.5rem 0.75rem;
+  min-height: 2.75rem;
+  flex: 1 1 auto;
+  white-space: nowrap;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-text);
+  background-color: var(--color-background);
+  border: 1px solid var(--color-background-secondary);
+  border-radius: 20px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.buttons button:active:not(:disabled) {
+  background-color: var(--color-background-highlight);
+}
+
+.buttons button:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.buttons button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.buttons .confirm {
+  color: white;
+  background-color: var(--color-background-danger);
+}
+
+.buttons .confirm:active:not(:disabled) {
+  background-color: #b91c1c;
+}

@@ -21,7 +21,7 @@ export default function Privacy() {
           <h1>Privacy policy</h1>
           <p className={styles.updated}>
             Pair Learner for iPhone, iPad and Mac, and the pairlearner.app website. Last updated{" "}
-            <time dateTime='2026-12-15'>15 December 2026</time>.
+            <time dateTime='2026-12-16'>16 December 2026</time>.
           </p>
         </header>
 
@@ -60,7 +60,7 @@ export default function Privacy() {
         <section>
           <h2>On the website</h2>
           <p>
-            The website is hosted by Vercel. It stores cookies that keep you signed in and remember your colour theme.
+            The website is hosted by Vercel. It stores cookies that keep you signed in and remember your colour theme, and keeps your game settings in your browser.
             It counts visits with Vercel Web Analytics, which doesn’t use cookies and doesn’t identify you.
           </p>
         </section>
@@ -79,8 +79,11 @@ export default function Privacy() {
             In the app, while signed in, open Account and tap “Delete my account”. Choose “Delete account and all
             words” to remove your account and synced library, including the copy on your device. To keep a local copy,
             choose “Delete account, keep words on this iPhone” (or iPad, or Mac) instead. If you linked Apple, you can confirm with Apple
-            to disconnect it or follow the steps to disconnect it yourself. If you only use the website, email me and I
-            will delete your account.
+            to disconnect it or follow the steps to disconnect it yourself.
+          </p>
+          <p>
+            On the website, open Account and choose “Delete my account”. This removes your account with all its words
+            and tags. If you linked Apple, the page shows how to disconnect it yourself.
           </p>
         </section>
 

@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from "react";
-import { m, Variants } from "framer-motion";
+import { m, useReducedMotion, Variants } from "framer-motion";
 
 interface AnimateChangeInHeightProps {
   children: React.ReactNode;
@@ -42,6 +42,7 @@ export const AnimateChangeInHeight: React.FC<AnimateChangeInHeightProps> = ({
   exitDelay = 0,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const reducedMotion = useReducedMotion();
   const [height, setHeight] = useState<number | "auto">("auto");
   const [prevHeight, setPrevHeight] = useState<number | "auto">("auto");
 
@@ -71,7 +72,7 @@ export const AnimateChangeInHeight: React.FC<AnimateChangeInHeightProps> = ({
   const variants: Variants = {
     show: {
       height,
-      transition: {
+      transition: reducedMotion ? { duration: 0 } : {
         duration: isGrowing(prevHeight, height) ? enterDuration : exitDuration,
         delay: isGrowing(prevHeight, height) ? enterDelay : exitDelay,
       },

@@ -177,6 +177,7 @@ function Auth({
                       role='tab'
                       aria-selected={authOption === a}
                       aria-controls={`${a.toLocaleLowerCase()}-form`}
+                      disabled={isLoading} // one way of signing in at a time
                     >
                       <h3>{a}</h3>
                       <AnimatePresence>
@@ -237,7 +238,7 @@ function Auth({
 
                         <button
                           type='button'
-                          aria-label='Show password'
+                          aria-label={showPassword ? "Hide password" : "Show password"}
                           className={styles.passwordVisibilityWrapper}
                           onClick={handleShowPassword}
                         >
@@ -326,7 +327,16 @@ function Auth({
                   </AnimateChangeInHeight>
                 </form>
                 {authOption !== "Magic Link" && authOption !== "Register" && (
-                  <GoogleSignInButton onError={setError} onSuccess={() => setIsOpen(false)} />
+                  <div inert={isLoading} style={{ opacity: isLoading ? 0.5 : 1 }}>
+                    <GoogleSignInButton
+                      onStart={() => setIsLoading(true)}
+                      onError={(message) => {
+                        setIsLoading(false);
+                        setError(message);
+                      }}
+                      onSuccess={() => setIsOpen(false)}
+                    />
+                  </div>
                 )}
               </m.div>
             </m.div>
