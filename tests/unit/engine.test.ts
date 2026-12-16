@@ -144,7 +144,7 @@ describe("selecting and resolving", () => {
 });
 
 describe("normal mode", () => {
-  it("keeps matched pairs, then deals a new round 500ms after the last match", () => {
+  it("keeps matched pairs, then deals a new round 150ms after the last match", () => {
     let s = deal(config(), 1, seeded(5));
     let now = 0;
     for (let i = 0; i < 5; i++) {
@@ -152,9 +152,9 @@ describe("normal mode", () => {
       now += 500;
     }
     expect(cells(s, "left").every((c) => c.matched)).toBe(true);
-    expect(s.nextRoundAt).toBe(now + 500);
-    expect(advance(s, now + 499, seeded(9)).dealId).toBe(1);
-    const next = advance(s, now + 500, seeded(9));
+    expect(s.nextRoundAt).toBe(now + 150);
+    expect(advance(s, now + 149, seeded(9)).dealId).toBe(1);
+    const next = advance(s, now + 150, seeded(9));
     expect(next.dealId).toBe(2);
     expect(cells(next, "left").some((c) => c.matched)).toBe(false);
     expectValid(next);
@@ -216,7 +216,7 @@ describe("endless mode", () => {
       let s = deal(config({ endless: true, rows: 8, pairs: makePairs(12), fastAnimations: fast }), 1, seeded(5));
       const firstEnd = TIMINGS.correct[fast ? "fast" : "normal"];
       s = advance(pickCorrect(s, 0), firstEnd, seeded(5));
-      const due = firstEnd + TIMINGS.refillIdle;
+      const due = firstEnd + TIMINGS.refillIdle[fast ? "fast" : "normal"];
       // Matched 100ms before the first pair goes: its flash isn't over 0.3s before the batch.
       s = pickCorrect(s, due - 100);
       expect(nextDueAt(s)).toBe(due); // the batch stays on time
@@ -226,8 +226,8 @@ describe("endless mode", () => {
       const lateEnd = due - 100 + firstEnd;
       s = advance(s, lateEnd, seeded(5));
       expect(matchedCount(s)).toBe(1);
-      // A lone matched pair waits like any first match: 5s after its flash.
-      expect(s.replaceAt).toBe(lateEnd + TIMINGS.refillIdle);
+      // A lone matched pair waits like any first match: 5s (3s fast) after its flash.
+      expect(s.replaceAt).toBe(lateEnd + TIMINGS.refillIdle[fast ? "fast" : "normal"]);
       expectValid(s);
     }
   });
@@ -238,9 +238,9 @@ describe("endless mode", () => {
       for (const rows of [4, 8]) {
         const half = Math.ceil(rows / 2);
         const cfg = config({ endless: true, fastAnimations: fast, rows, pairs: makePairs(rows + 4) });
-        // One match short of half: they wait for 5s after the first flash.
+        // One match short of half: they wait for 5s (3s fast) after the first flash.
         const short = clearPairs(deal(cfg, 1, seeded(rows)), half - 1, 0, seeded(rows));
-        expect(short.s.replaceAt).toBe(flash(short.s) + TIMINGS.refillIdle);
+        expect(short.s.replaceAt).toBe(flash(short.s) + TIMINGS.refillIdle[fast ? "fast" : "normal"]);
         // The match that makes it half.
         let { s, lastMatchAt } = clearPairs(deal(cfg, 1, seeded(rows)), half, 0, seeded(rows));
         expect(matchedCount(s)).toBe(half);
@@ -675,7 +675,7 @@ describe("overlapping picks (added 2026-11-09)", () => {
     expect(s.resolutions).toHaveLength(1); // the fourth pick, still flashing
     s = advance(s, 1150, seeded(5));
     expect(s.left.filter((c) => c.matched)).toHaveLength(1);
-    expect(s.replaceAt).toBe(1150 + TIMINGS.refillIdle);
+    expect(s.replaceAt).toBe(1150 + TIMINGS.refillIdle.normal);
     expectValid(s);
   });
 

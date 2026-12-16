@@ -51,7 +51,7 @@ export async function renderBoard(overrides: Partial<BoardProps> = {}) {
   return {
     onPairSolved,
     onPairMistake,
-    /** Re-renders with new props. By default waits 1s, long enough for a re-deal's 0.3s fade-out to finish. */
+    /** Re-renders with new props. By default waits 1s, long enough for the old words to fade out (80ms). */
     async update(changes: Partial<BoardProps>, waitMs = 1000) {
       props = { ...props, ...changes };
       view.rerender(createElement(PairList, props));

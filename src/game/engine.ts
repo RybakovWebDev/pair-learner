@@ -69,11 +69,12 @@ export interface BoardState {
 export const TIMINGS = {
   correct: { normal: 500, fast: 250 },
   wrong: { normal: 700, fast: 400 },
-  nextRound: 500,
+  /** All words fade out together in this time, then the new round comes in. */
+  nextRound: 150,
   /** Endless mode: matched pairs are replaced this long after the match that makes half the board matched. */
   refill: { normal: 1000, fast: 600 },
   /** Endless mode: otherwise matched pairs are replaced this long after the first one's flash ends. */
-  refillIdle: 5000,
+  refillIdle: { normal: 5000, fast: 3000 },
   /** Endless mode: the shortest fade-out a matched pair gets after its flash. A pair that can't have it by the time of a
    * batch waits for the next one, instead of holding the batch up. */
   minFade: 300,
@@ -272,7 +273,7 @@ function finishResolution(state: BoardState, res: Resolution): BoardState {
     // it is (if this pair can't make it, it waits for the next one), and a first match waits a while.
     const halfAt = res.startedAt + TIMINGS.refill[speed(state.config)];
     const halfMatched = next.left.filter((c) => c.matched).length >= Math.ceil(state.config.rows / 2);
-    if (state.replaceAt === null) next.replaceAt = halfMatched ? halfAt : res.endsAt + TIMINGS.refillIdle;
+    if (state.replaceAt === null) next.replaceAt = halfMatched ? halfAt : res.endsAt + TIMINGS.refillIdle[speed(state.config)];
     else if (halfMatched) next.replaceAt = Math.min(state.replaceAt, halfAt);
     return unstick(next, res.startedAt);
   }
@@ -384,7 +385,7 @@ function replaceMatched(state: BoardState, now: number, rng: Rng): BoardState {
     const pair = candidates[i];
     if (!pair) {
       // Keep the leftovers a while longer.
-      next.replaceAt = Math.min(next.replaceAt ?? Infinity, now + TIMINGS.refillIdle);
+      next.replaceAt = Math.min(next.replaceAt ?? Infinity, now + TIMINGS.refillIdle[speed(state.config)]);
       return;
     }
     const [l, r] = orient(pair, state.config, rng);
@@ -402,7 +403,7 @@ function nextBatchFor(state: BoardState, staying: Cell[]): number | null {
   // have changed since they were matched.
   if (left.length >= Math.ceil(state.config.rows / 2))
     return Math.max(...left.map((c) => Math.max((c.matchedAt ?? 0) + TIMINGS.refill[speed(state.config)], c.canLeaveAt ?? 0)));
-  return Math.min(...left.map((c) => (c.canLeaveAt ?? 0) - TIMINGS.minFade)) + TIMINGS.refillIdle;
+  return Math.min(...left.map((c) => (c.canLeaveAt ?? 0) - TIMINGS.minFade)) + TIMINGS.refillIdle[speed(state.config)];
 }
 
 /** Changes animation speed without re-dealing. Already-running timers keep their times. */

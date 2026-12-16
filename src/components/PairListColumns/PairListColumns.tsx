@@ -1,6 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { m } from "framer-motion";
+import { CSSProperties, ReactNode, useEffect, useRef, useState } from "react";
 import WordCell from "../WordCell";
 import Spinner from "../Spinner";
 import styles from "./PairListColumns.module.css";
@@ -16,7 +15,8 @@ export type SlotView = {
   matchResult: "correct" | "incorrect" | null;
   isMatched: boolean;
   isAnimating: boolean;
-  /** Endless mode: when this matched cell leaves the board. It fades out until then. */
+  /** When this word leaves the board: with its batch in endless mode, with the whole board at the end of a round. It fades
+   * out until then. */
   leavesAt: number | null;
   /** A placeholder shown with a spinner until the first board is dealt (homepage demo). */
   loading?: boolean;
@@ -25,8 +25,13 @@ export type SlotView = {
 interface PairListColumnsProps {
   leftColumn: SlotView[];
   rightColumn: SlotView[];
+  /** Goes up with every deal. */
+  dealId: number;
+  /** How a new deal comes in: new buttons rise ("rise", a new round), or the buttons stay and their words change. */
+  arrival: "rise" | "words";
+  /** The first board is simply there. */
+  isFirstDeal: boolean;
   isGameRunning: boolean;
-  initialOpacity: number;
   showSparkles?: boolean;
   emojis?: boolean;
   fastAnimations?: boolean;
@@ -35,69 +40,111 @@ interface PairListColumnsProps {
 
 interface BoardSlotProps {
   slot: SlotView;
-  fastAnimations: boolean;
-  children: (fadeInContent: boolean) => React.ReactNode;
+  dealId: number;
+  arrival: "rise" | "words";
+  rises: boolean;
+  children: (content: { current: ReactNode; previous?: ReactNode; fadesIn: boolean }) => ReactNode;
 }
 
-// One permanent slot on the board. A new cell fades in (cells dealt with the board don't). A leaving cell fades out
-// until the game replaces it; the game never waits for that animation, so a stalled one can't freeze it.
-function BoardSlot({ slot, fastAnimations, children }: BoardSlotProps) {
-  // The first cell in this slot doesn't fade in. When it replaces a loading placeholder, the cell box stays and only
-  // its word fades in.
-  const [first, setFirst] = useState({ key: slot.key, loading: !!slot.loading, afterLoading: false });
-  if (first.loading && !slot.loading) setFirst({ key: slot.key, loading: false, afterLoading: true });
-  const fadeRef = useRef<HTMLDivElement>(null);
+const contentOf = (slot: SlotView): ReactNode =>
+  slot.loading ? <Spinner height='25px' width='25px' borderWidth='1px' margin='0' /> : slot.word;
+
+// One permanent slot on the board, holding a button. When its word is replaced, either the button stays and only the word
+// changes, or a new button rises in. The game never waits for these animations, so a stalled one can't freeze it.
+function BoardSlot({ slot, dealId, arrival, rises, children }: BoardSlotProps) {
+  const [shown, setShown] = useState({
+    buttonKey: slot.key,
+    cellKey: slot.key,
+    dealId,
+    content: contentOf(slot),
+    previous: undefined as ReactNode,
+    fadesIn: false,
+    rises,
+  });
+  if (slot.key !== shown.cellKey) {
+    const keepsButton = dealId !== shown.dealId && arrival === "words";
+    setShown({
+      buttonKey: keepsButton ? shown.buttonKey : slot.key,
+      cellKey: slot.key,
+      dealId,
+      content: contentOf(slot),
+      previous: keepsButton ? shown.content : undefined,
+      fadesIn: keepsButton,
+      rises: !keepsButton,
+    });
+  } else if (dealId !== shown.dealId) setShown({ ...shown, dealId });
+
+  useEffect(() => {
+    if (shown.previous === undefined) return;
+    const timer = setTimeout(() => setShown((now) => ({ ...now, previous: undefined })), FADE.labelOut);
+    return () => clearTimeout(timer);
+  }, [shown.previous, shown.cellKey]);
 
   // Fades to transparent by `leavesAt`, from wherever the fade is now. If a batch replacement moves `leavesAt` closer,
-  // the fade speeds up. Web Animations, because framer-motion won't restart an animation whose target (0) is unchanged.
-  // If the pair drops out of a batch (`leavesAt` back to null: the batch moved earlier than it can leave), the fade
-  // pauses where it is and carries on from there when the pair gets its next batch.
-  const { leavesAt } = slot;
+  // the fade speeds up. If the pair drops out of a batch (`leavesAt` back to null: the batch moved earlier than it can
+  // leave), the fade pauses where it is and carries on from there when the pair gets its next batch. A new word on the
+  // same button starts without a fade.
+  const fadeRef = useRef<HTMLDivElement>(null);
+  const fadingKey = useRef(slot.key);
+  const { leavesAt, key } = slot;
   useEffect(() => {
     const el = fadeRef.current;
     if (!el?.animate) return; // jsdom (component tests) has no Web Animations
+    const isNewWord = fadingKey.current !== key;
+    fadingKey.current = key;
     if (leavesAt === null) {
-      el.getAnimations().forEach((a) => a.pause());
+      el.getAnimations().forEach((a) => (isNewWord ? a.cancel() : a.pause()));
       return;
     }
-    const from = getComputedStyle(el).opacity;
+    const from = isNewWord ? "1" : getComputedStyle(el).opacity;
     el.getAnimations().forEach((a) => a.cancel());
     el.animate([{ opacity: from }, { opacity: 0 }], {
       duration: Math.max(0, leavesAt - Date.now()),
-      easing: "ease-in",
+      easing: "ease-in-out",
       fill: "forwards",
     });
-  }, [leavesAt]);
+  }, [leavesAt, key]);
 
-  const speed = fastAnimations ? "fast" : "normal";
   return (
-    <m.div
-      key={slot.key}
-      initial={slot.key === first.key ? false : { opacity: 0, y: 5 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: FADE.cellIn[speed] / 1000 }}
+    <div
+      key={shown.buttonKey}
+      className={styles.slot}
+      data-rises={shown.rises || undefined}
+      // Once only: moving the board within the page would play it again.
+      onAnimationEnd={(e) => e.target === e.currentTarget && setShown((now) => ({ ...now, rises: false }))}
     >
-      <div ref={fadeRef}>{children(first.afterLoading && slot.key === first.key)}</div>
-    </m.div>
+      <div ref={fadeRef} className={styles.slot}>
+        {children({ current: contentOf(slot), previous: shown.previous, fadesIn: shown.fadesIn })}
+      </div>
+    </div>
   );
 }
 
 function PairListColumns({
   leftColumn,
   rightColumn,
+  dealId,
+  arrival,
+  isFirstDeal,
   isGameRunning,
-  initialOpacity,
   showSparkles = true,
   emojis,
   fastAnimations = false,
   onSelectWord,
 }: PairListColumnsProps) {
+  const speed = fastAnimations ? "fast" : "normal";
+  const style = {
+    "--rows": leftColumn.length,
+    "--cell-in": `${FADE.cellIn[speed]}ms`,
+    "--label-in": `${FADE.labelIn[speed]}ms`,
+  } as CSSProperties;
+
   const renderColumn = (side: Side, column: SlotView[]) => (
-    <ul className={side === "left" ? styles.leftColumn : styles.rightColumn}>
+    <ul>
       {column.map((slot, i) => (
         <li key={i}>
-          <BoardSlot slot={slot} fastAnimations={fastAnimations}>
-            {(fadeInContent) => (
+          <BoardSlot slot={slot} dealId={dealId} arrival={arrival} rises={!isFirstDeal}>
+            {({ current, previous, fadesIn }) => (
               <WordCell
                 isSelected={slot.isSelected}
                 matchResult={slot.matchResult}
@@ -107,9 +154,10 @@ function PairListColumns({
                 callback={() => onSelectWord(side, slot.key)}
                 enableSparkles={showSparkles}
                 isEmoji={emojis}
-                fadeInContent={fadeInContent}
+                previous={previous}
+                fadesIn={fadesIn}
               >
-                {slot.loading ? <Spinner height='25px' width='25px' borderWidth='1px' margin='0' /> : slot.word}
+                {current}
               </WordCell>
             )}
           </BoardSlot>
@@ -119,19 +167,10 @@ function PairListColumns({
   );
 
   return (
-    <m.section
-      className={styles.mainWrapper}
-      initial={{ opacity: initialOpacity }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.3 }}
-      style={{
-        overflowY: isGameRunning && !emojis ? "hidden" : "auto",
-        touchAction: isGameRunning && !emojis ? "none" : "auto",
-      }}
-    >
+    <section className={styles.board} style={style}>
       {renderColumn("left", leftColumn)}
       {renderColumn("right", rightColumn)}
-    </m.section>
+    </section>
   );
 }
 

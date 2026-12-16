@@ -3,7 +3,7 @@
 // Behavior spec for the game board (PairList), tested from the outside: props in, what the player sees and clicks
 // (cell text, aria-pressed, aria-label "matched"), and the onPairSolved/onPairMistake callbacks out.
 // These tests must keep passing through the game rewrite. Tests marked it.fails / it.todo describe intended changes.
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -231,7 +231,8 @@ describe("matching", () => {
 });
 
 describe("rounds (normal mode)", () => {
-  it("deals a fresh round 500ms after the last pair is matched", async () => {
+  // Changed 2026-12-16 (like the app): 150ms instead of 500, in which all words fade out together.
+  it("deals a fresh round 150ms after the last pair is matched", async () => {
     const { onPairSolved } = await renderBoard();
     const { left } = columns();
     for (const w of left) {
@@ -240,10 +241,9 @@ describe("rounds (normal mode)", () => {
     }
     expect(onPairSolved).toHaveBeenCalledTimes(5);
     expect(matchedCount()).toBe(10);
-    await advance(499);
+    await advance(149);
     expect(matchedCount()).toBe(10);
-    // The new round is dealt at 500ms; the old board then fades out (0.3s) before the new one shows.
-    await advance(1000);
+    await advance(1);
     expectValidBoard(5);
     expect(matchedCount()).toBe(0);
   });
@@ -291,16 +291,84 @@ describe("re-dealing", () => {
 });
 
 describe("switching boards", () => {
-  // Regression test: the old board used to be remounted when it started fading out, which replayed its own fade-in
-  // and showed as a pause halfway through the fade.
-  it("fades the old board out in place, without rebuilding it", async () => {
+  // Changed 2026-12-16 (like the app): the whole board used to fade out before the new one showed.
+  it("keeps the buttons and changes only their words, on Refresh, Stop and a changed setting", async () => {
     const board = await renderBoard();
-    const before = document.querySelector("section");
-    await board.update({ endlessMode: true }, 10);
-    expect(document.querySelector("section")).toBe(before);
-    await advance(300);
-    expect(document.querySelector("section")).not.toBe(before);
-    expectValidBoard(5);
+    const [w] = columns().left;
+    clickPair(w, partnerOf(w));
+    await advance(500);
+    const before = cells();
+    for (const change of [{ endlessMode: true }, { refreshTrigger: 1 }, { mixColumns: true }]) {
+      await board.update(change);
+      expect(cells()).toEqual(before);
+      expectValidBoard(5);
+      expect(matchedCount()).toBe(0);
+    }
+  });
+
+  it("shows the old word fading out on its button for a moment, hidden from screen readers", async () => {
+    const board = await renderBoard({ pairs: PAIRS.slice(0, 5) });
+    const old = words();
+    await board.update({ pairs: makePairs([["a", "1"], ["b", "2"], ["c", "3"], ["d", "4"], ["e", "5"]]) }, 10);
+    const leaving = () => [...document.querySelectorAll('button [aria-hidden="true"]')].map((e) => e.textContent);
+    expect(leaving()).toEqual(old);
+    await advance(100);
+    expect(leaving()).toEqual([]);
+  });
+
+  it("brings in new buttons after a finished round", async () => {
+    await renderBoard();
+    const before = cells();
+    for (const w of columns().left) {
+      clickPair(w, partnerOf(w));
+      await advance(500);
+    }
+    await advance(200);
+    for (const c of cells()) expect(before).not.toContain(c);
+  });
+});
+
+describe("pressing", () => {
+  const isPressed = (word: string) => cell(word).hasAttribute("data-pressed");
+  const pointer = (word: string, type: "pointerDown" | "pointerMove" | "pointerUp", init: object = {}) =>
+    fireEvent[type](cell(word), { pointerType: "touch", clientX: 10, clientY: 10, ...init });
+
+  it("answers a mouse at once", async () => {
+    await renderBoard();
+    const [w] = columns().left;
+    pointer(w, "pointerDown", { pointerType: "mouse" });
+    expect(isPressed(w)).toBe(true);
+    pointer(w, "pointerUp", { pointerType: "mouse" });
+    await advance(100);
+    expect(isPressed(w)).toBe(false);
+  });
+
+  it("waits a moment under a finger, and doesn't light up under a swipe", async () => {
+    await renderBoard();
+    const [a, b] = columns().left;
+    pointer(a, "pointerDown");
+    await advance(30);
+    expect(isPressed(a)).toBe(false);
+    await advance(10);
+    expect(isPressed(a)).toBe(true);
+
+    pointer(b, "pointerDown");
+    await advance(10);
+    pointer(b, "pointerMove", { clientY: 20 });
+    await advance(100);
+    expect(isPressed(b)).toBe(false);
+  });
+
+  it("shows the quickest tap for 100ms", async () => {
+    await renderBoard();
+    const [w] = columns().left;
+    pointer(w, "pointerDown");
+    pointer(w, "pointerUp");
+    expect(isPressed(w)).toBe(true);
+    await advance(99);
+    expect(isPressed(w)).toBe(true);
+    await advance(1);
+    expect(isPressed(w)).toBe(false);
   });
 });
 
@@ -376,6 +444,16 @@ describe("endless mode (Duolingo Match Madness style)", () => {
     clickPair(w, partnerOf(w));
     await advance(500);
     expect(onPairSolved).toHaveBeenCalledTimes(1);
+  });
+
+  it("with fast animations it's replaced 3s after its flash", async () => {
+    await renderBoard({ endlessMode: true, fastAnimations: true });
+    const [w] = open();
+    clickPair(w, partnerOf(w));
+    await advance(250 + 2999);
+    expect(isMatched(w)).toBe(true);
+    await advance(1);
+    expect(words()).not.toContain(w);
   });
 
   it("replaces a pair matched while another fades together with it, at the first one's time", async () => {

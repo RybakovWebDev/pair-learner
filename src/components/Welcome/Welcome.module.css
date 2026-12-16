@@ -57,8 +57,11 @@
   background-color: var(--color-background-highlight);
 }
 
+/* 1rem from the edges of a phone, like the board on the Learn page. */
 .pairsWrapper {
-  min-height: 28rem;
+  margin: 0.75rem 0 2rem 0;
+  width: calc(100% + 2rem);
+  max-width: 22rem;
 }
 
 .mainStaticWrapper {

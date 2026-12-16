@@ -1,34 +1,140 @@
-.mainWrapper {
-  margin: 1rem 0;
-  padding: 0 0.5rem;
-  height: 4rem;
-  width: 10.5rem;
+/* A raised button: its outline is 3px thicker at the bottom (the shadow). Pressed, it moves down by those 3px. */
+.cell {
+  --outline: color-mix(in srgb, var(--color-text) 28%, var(--color-background));
+  position: relative;
+  margin: 0 0 3px 0;
+  padding: 4px 8px;
+  min-height: 61px;
+  min-width: 0;
+  width: 100%;
   display: flex;
   justify-content: center;
   align-items: center;
-  font-weight: 600;
-  text-align: center;
-  font-size: 14px;
-  text-wrap: pretty;
-  border: 1px solid var(--color-text);
-  border-bottom: 3px solid var(--color-text);
-  border-radius: 20px;
   color: var(--color-text);
-  background-color: var(--color-background-highlight);
+  background-color: var(--color-word-button);
+  border: 2px solid var(--outline);
+  border-radius: 20px;
+  box-shadow: 0 3px 0 var(--outline);
   user-select: none;
   cursor: pointer;
-  overflow: hidden;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+  /* Coming back up has a little bounce. A colour goes a bit slower than it comes. */
+  transition:
+    transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 300ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 200ms ease-out,
+    border-color 200ms ease-out,
+    opacity 100ms ease-out;
 }
 
-@media (max-width: 600px) {
-  .mainWrapper {
-    margin: 0.8rem 0;
+.cell[data-look="selected"] {
+  --outline: var(--color-text);
+  background-color: var(--color-background-highlight);
+  transition-duration: 300ms, 300ms, 0ms, 0ms, 100ms;
+}
+
+.cell[data-look="correct"] {
+  --outline: var(--color-border-success);
+  background-color: var(--color-background-highlight-win);
+  transition-duration: 300ms, 300ms, 120ms, 120ms, 100ms;
+}
+
+.cell[data-look="incorrect"] {
+  --outline: var(--color-border-failure);
+  background-color: var(--color-background-highlight-fail);
+  transition-duration: 300ms, 300ms, 120ms, 120ms, 100ms;
+}
+
+/* Words before the game starts are dimmed, but pass 4.5:1 in both themes. Matched words needn't be read any more. */
+.cell[data-state="idle"] {
+  opacity: 0.6;
+}
+
+.cell[data-state="matched"] {
+  opacity: var(--opacity-matched);
+}
+
+.cell[data-pressed] {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 var(--outline);
+  transition-duration: 0ms, 0ms, 120ms, 120ms, 100ms;
+}
+
+.cell[data-pressed="selects"]:not([data-look]) {
+  background-color: var(--color-background-highlight);
+  transition-duration: 0ms;
+}
+
+.cell:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 3px;
+}
+
+.label {
+  min-width: 0;
+  max-width: 100%;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.cell[data-state="matched"] .label {
+  font-weight: 400;
+}
+
+.label[data-emoji] {
+  font-size: 32px;
+  line-height: 1.2;
+  filter: drop-shadow(0 0 0.6px var(--color-emoji-edge));
+}
+
+.previous {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  padding: 0 8px;
+  height: fit-content;
+  animation: fade-out 80ms ease-out forwards;
+}
+
+.label[data-fades-in] {
+  animation: fade-in var(--label-in, 140ms) ease-out 80ms backwards;
+}
+
+.result {
+  position: absolute;
+  top: -8px;
+  right: -4px;
+  height: 20px;
+  width: 20px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: var(--color-background);
+  background-color: var(--color-text);
+  border-radius: 50%;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
   }
 }
 
-@media (max-width: 360px) {
-  .mainWrapper {
-    width: 45vw;
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cell,
+  .cell[data-look],
+  .cell[data-pressed] {
+    transition-property: background-color, border-color, opacity;
+    transition-duration: 100ms;
   }
 }

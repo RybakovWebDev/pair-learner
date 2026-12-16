@@ -1,19 +1,18 @@
 // @vitest-environment jsdom
 //
-// The Learn screen around the board: counters, the round timer, Start/Stop, Refresh, settings while a game runs, and
-// the tag filter. Supabase, the user and the router are mocked; timers are faked once the data has loaded.
+// The Learn screen around the board: counters, the round timer, Start/Stop, the last result, Refresh, and the tag filter. Supabase, the user and the router are mocked; timers are faked once the data has loaded.
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Pair, Tag } from "@/constants";
 import { pairsFrom } from "../fixtures/pairs";
 
-const db = vi.hoisted(() => ({ pairs: [] as unknown[], tags: [] as unknown[] }));
+const db = vi.hoisted(() => ({ pairs: [] as unknown[], tags: [] as unknown[], fail: false }));
 
 vi.mock("@/utils/supabase/client", async () => {
   const { mockQuery } = await import("./supabaseMock");
   return {
-    supabase: { from: (table: string) => ({ select: () => mockQuery(table === "word-pairs" ? db.pairs : db.tags) }) },
+    supabase: { from: (table: string) => ({ select: () => mockQuery(table === "word-pairs" ? db.pairs : db.tags, db.fail) }) },
   };
 });
 vi.mock("@/contexts/UserContext", () => ({
@@ -47,6 +46,7 @@ const partner = (pairs: Pair[], word: string) => {
 const leftWords = () => boardWords().slice(0, boardWords().length / 2);
 /** Left words that can still be picked (matched words stay on the board in normal mode). */
 const openLeftWords = () => leftWords().filter((w) => !cell(w).getAttribute("aria-label")!.includes("matched"));
+const result = () => screen.queryByText("Last round results")?.parentElement!.textContent!.replace("Last round results", "");
 const statValue = (label: string) => screen.getByText(label).parentElement!.textContent!.replace(label, "").trim();
 const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
 
@@ -87,7 +87,10 @@ async function renderGame({ pairs = PAIRS as unknown[], tags = [] as Tag[], save
   vi.useFakeTimers();
 }
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  window.scrollTo = () => {};
+});
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -154,6 +157,7 @@ describe("counters", () => {
     expect(statValue("Matches:")).toBe("1");
     await advance(31_000, 250);
     expect(screen.queryByText("Matches:")).toBeNull();
+    expect(result()).toBe("1 match · 1 mistake");
     fireEvent.click(button("Start"));
     expect(statValue("Matches:")).toBe("0");
     expect(statValue("Mistakes:")).toBe("0");
@@ -185,21 +189,77 @@ describe("timed rounds", () => {
   });
 });
 
-describe("settings while a game runs", () => {
-  it("ignores the row count, round length and Refresh during a game", async () => {
+describe("a round has the screen to itself", () => {
+  it("shows only the counters, the board and Stop", async () => {
+    await renderGame();
+    const words = boardWords();
+    fireEvent.click(button("Start"));
+    expect(boardWords()).toEqual(words);
+    expect(document.querySelector("[data-round]")).toBeTruthy(); // hides the header and the footer
+    for (const name of ["Learn", "Refresh list", "Number of rows", "Round length"]) {
+      expect(screen.queryByText(name), name).toBeNull();
+    }
+    fireEvent.click(button("Stop"));
+    expect(document.querySelector("[data-round]")).toBeNull();
+    expect(boardWords()).toEqual(words); // nothing was matched
+    for (const name of ["Learn", "Refresh list", "Number of rows", "Round length"]) screen.getByText(name);
+  });
+
+  it("keeps the keyboard focus on Start / Stop", async () => {
+    await renderGame();
+    button("Start").focus();
+    fireEvent.click(button("Start"));
+    expect(document.activeElement).toBe(button("Stop"));
+    fireEvent.click(button("Stop"));
+    expect(document.activeElement).toBe(button("Start"));
+  });
+});
+
+describe("the last round's result", () => {
+  it("stays until it's cleared or the next round starts", async () => {
+    await renderGame({ saved: { "pl-show-mistakes": true } });
+    fireEvent.click(button("Start"));
+    await matchOne(PAIRS);
+    await matchOne(PAIRS);
+    await makeMistake(PAIRS);
+    fireEvent.click(button("Stop"));
+    expect(result()).toBe("2 matches · 1 mistake");
+    fireEvent.click(button("Clear last round results"));
+    expect(result()).toBeUndefined();
+
+    fireEvent.click(button("Start"));
+    await advance(1000);
+    await matchOne(PAIRS);
+    fireEvent.click(button("Stop"));
+    expect(result()).toBe("1 match · 0 mistakes");
+    fireEvent.click(button("Start"));
+    fireEvent.click(button("Stop"));
+    expect(result()).toBeUndefined(); // a round without a pick
+  });
+
+  it("leaves the mistakes out when they aren't counted", async () => {
     await renderGame();
     fireEvent.click(button("Start"));
     await matchOne(PAIRS);
-    const words = boardWords().join();
-    fireEvent.click(button("7"));
-    fireEvent.click(button("Refresh list"));
-    fireEvent.change(document.querySelector("input#length")!, { target: { value: "30" } });
-    await advance(1000);
-    expect(boardWords().join()).toBe(words);
-    expect(leftWords()).toHaveLength(5);
-    expect(screen.queryByText(/^00:\d\d$/)).toBeNull();
+    fireEvent.click(button("Stop"));
+    expect(result()).toBe("1 match");
   });
+});
 
+describe("loading", () => {
+  it("offers another try when it fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    db.fail = true;
+    db.pairs = PAIRS;
+    render(<Game />);
+    await screen.findByText("Your word pairs could not be loaded.");
+    db.fail = false;
+    fireEvent.click(button("Try again"));
+    await waitFor(() => expect(boardWords()).toHaveLength(10));
+  });
+});
+
+describe("refreshing", () => {
   it("re-deals on Refresh when no game is running", async () => {
     await renderGame({ pairs: pairsFrom(Array.from({ length: 300 }, (_, i): [string, string] => [`w${i}`, `v${i}`])) });
     const words = boardWords().join();
@@ -227,34 +287,74 @@ describe("tag filter", () => {
   ).map((p) => ({ ...p, tag_ids: ["t-food"] }));
   const FEW = pairsFrom([["Red", "Rojo"]], "r").map((p) => ({ ...p, tag_ids: ["t-few"] }));
 
-  async function chooseTag(name: string) {
-    fireEvent.click(screen.getByText("Filter by tags:"));
-    await advance(100);
-    fireEvent.click(screen.getByText(name));
+  const tick = (name: string) => fireEvent.click(screen.getByRole("checkbox", { name }));
+  const ticks = () =>
+    (screen.getAllByRole("checkbox") as HTMLInputElement[]).filter((box) => box.checked).map((box) => box.parentElement!.textContent);
+  const tagsRow = () => screen.getByRole("button", { name: /^Tags/ });
+
+  /** Leaves only this tag ticked. */
+  async function playOnly(name: string) {
+    fireEvent.click(tagsRow());
+    tick("All tags");
+    tick(name);
     await advance(1000);
   }
+
+  it("has every tag ticked at first, and one row to tick or untick them all", async () => {
+    await renderGame({ pairs: [...PAIRS, ...FOOD, ...FEW], tags: TAGS });
+    expect(tagsRow().textContent).toBe("TagsAll");
+    fireEvent.click(tagsRow());
+    expect(ticks()).toEqual(["All tags", "Food", "Few"]);
+    tick("Few");
+    expect(ticks()).toEqual(["Food"]);
+    expect(tagsRow().textContent).toBe("TagsFood");
+    tick("All tags");
+    expect(ticks()).toEqual(["All tags", "Food", "Few"]);
+  });
+
+  it("closes on Escape and on a click elsewhere, not on a tick", async () => {
+    await renderGame({ pairs: [...PAIRS, ...FOOD], tags: TAGS });
+    fireEvent.click(tagsRow());
+    tick("Few");
+    expect(screen.queryByRole("group", { name: "Tags to play with" })).not.toBeNull();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByRole("group", { name: "Tags to play with" })).toBeNull();
+    fireEvent.click(tagsRow());
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("group", { name: "Tags to play with" })).toBeNull();
+  });
+
+  it("isn't there without tags", async () => {
+    await renderGame();
+    expect(screen.queryByRole("button", { name: /^Tags/ })).toBeNull();
+  });
 
   it("plays only the pairs with the chosen tag, and caps the rows at their number", async () => {
     await renderGame({ pairs: [...PAIRS, ...FOOD, ...FEW], tags: TAGS, saved: { "pl-row-count": 8 } });
     expect(leftWords()).toHaveLength(8);
-    await chooseTag("Food");
+    await playOnly("Food");
     const foodWords = FOOD.flatMap((p) => [p.word1, p.word2]);
     expect(leftWords()).toHaveLength(6);
     for (const w of boardWords()) expect(foodWords).toContain(w);
   });
 
-  it("asks for more pairs when the chosen tag has fewer than 5", async () => {
+  it("says so when the chosen tags leave too few pairs, and opens the tags again", async () => {
     await renderGame({ pairs: [...PAIRS, ...FEW], tags: TAGS });
-    await chooseTag("Few");
-    expect(screen.getByText("You need to add at least 5 word pairs to play the game.")).toBeTruthy();
-    expect(button("Start").disabled).toBe(true);
+    await playOnly("Few");
+    screen.getByText("Only 1 pair with this tag");
+    expect(screen.queryByText("Start")).toBeNull();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    fireEvent.click(button("Choose tags"));
+    tick("All tags");
+    await advance(1000);
+    expect(button("Start")).toBeTruthy();
   });
 
   // Regression test (fixed 2026-11-09): tag_ids can be null in the database, which crashed the tag filter.
   it("treats pairs without a tag list as untagged", async () => {
     const untagged = PAIRS.map((p) => ({ ...p, tag_ids: null }));
     await renderGame({ pairs: [...untagged, ...FOOD], tags: TAGS });
-    await chooseTag("Food");
+    await playOnly("Food");
     const foodWords = FOOD.flatMap((p) => [p.word1, p.word2]);
     for (const w of boardWords()) expect(foodWords).toContain(w);
   });

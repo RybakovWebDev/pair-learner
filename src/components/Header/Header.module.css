@@ -89,3 +89,8 @@
     font-size: 11px;
   }
 }
+
+/* A round on the Learn page has the screen to itself. */
+:global(body):has([data-round]) .header {
+  display: none;
+}

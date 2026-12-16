@@ -1,28 +1,47 @@
-.mainWrapper {
+/* Two equal columns whose rows share their height, so a long word makes its whole row taller. The rows are 25.6px apart;
+   where the board gets less height than that needs (a round on a small screen), they move closer, down to 8px. */
+.board {
   width: 100%;
-  max-width: 1080px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  min-height: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--rows), auto);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1rem;
+  row-gap: var(--row-gap, 1.6rem);
+  align-content: space-between;
 }
 
-.ulWrapperInner {
-  display: flex;
-}
-
-.mainWrapper ul {
+.board ul {
+  display: contents;
   list-style: none;
-  overflow: hidden;
 }
 
-.leftColumn,
-.rightColumn {
-  padding: 0 1rem;
+.board li,
+.slot {
+  min-width: 0;
+  display: grid;
 }
 
-@media (max-width: 450px) {
-  .leftColumn,
-  .rightColumn {
-    padding: 0 0.5rem;
+.slot[data-rises] {
+  animation: rise var(--cell-in) ease-out;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot[data-rises] {
+    animation-name: appear;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
   }
 }

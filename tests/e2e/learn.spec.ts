@@ -44,11 +44,34 @@ test("plays a full round: wrong match, five correct matches, then a new round", 
   await expectBoardReady(page);
 });
 
-test("stopping hides the stats and shows Start again", async ({ page }) => {
+test("a round has the screen to itself; stopping brings the page back", async ({ page }) => {
+  const header = page.getByRole("button", { name: "Open menu" });
+  await expect(header).toBeVisible();
   await page.getByRole("button", { name: "Start" }).click();
   await expect(page.getByText("Matches:")).toBeVisible();
+  await expect(header).toBeHidden();
+  await expect(page.getByText("Privacy policy")).toBeHidden();
   await page.getByRole("button", { name: "Stop" }).click();
   await expect(page.getByText("Matches:")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
+  await expect(header).toBeVisible();
+});
+
+test("8 rows and Stop fit on a phone without scrolling; on a very low screen the page scrolls to Stop", async ({ page }) => {
+  await page.getByRole("radio", { name: "8", exact: true }).check();
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.getByRole("button", { name: "Start" }).click();
+  const stop = page.getByRole("button", { name: "Stop" });
+  await expect(stop).toBeInViewport({ ratio: 1 });
+  const overflow = () => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+
+  // The words don't overlap however low the window is.
+  await page.setViewportSize({ width: 375, height: 480 });
+  expect(await overflow()).toBeGreaterThan(0);
+  const boxes = await wordCells(page).evaluateAll((els) => els.slice(0, 8).map((e) => e.getBoundingClientRect()).map((b) => [b.top, b.bottom]));
+  for (let i = 1; i < boxes.length; i++) expect(boxes[i][0]).toBeGreaterThanOrEqual(boxes[i - 1][1] + 3);
+  await stop.click();
   await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
 });
 
@@ -79,7 +102,7 @@ test("shows the mistake count when enabled", async ({ page }) => {
 
 test("a timed round shows a countdown that disappears on stop", async ({ page }) => {
   await page.locator("#length").fill("30");
-  await expect(page.getByText("seconds")).toBeVisible();
+  await expect(page.getByText("30 seconds")).toBeVisible();
   await page.getByRole("button", { name: "Start" }).click();
   await expect(page.getByText(/^00:(30|2\d)$/)).toBeVisible();
   await page.getByRole("button", { name: "Stop" }).click();
@@ -90,7 +113,7 @@ test("endless mode fades a lone matched pair out over 5s, then replaces it witho
   await turnOn(page, "Endless mode");
   await page.getByRole("button", { name: "Start" }).click();
   const columnHeights = () =>
-    page.locator("section ul").evaluateAll((uls) => uls.map((ul) => ul.getBoundingClientRect().height));
+    page.locator("section li").evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
   const heights = await columnHeights();
 
   const [matched] = await openLeftWords(page);
@@ -167,9 +190,9 @@ for (const endless of [false, true]) {
 }
 
 test("changing the row count resizes the board", async ({ page }) => {
-  await page.getByRole("button", { name: "7", exact: true }).click();
+  await page.getByRole("radio", { name: "7", exact: true }).check();
   await expectBoardReady(page, 7);
-  await page.getByRole("button", { name: "5", exact: true }).click();
+  await page.getByRole("radio", { name: "5", exact: true }).check();
   await expectBoardReady(page, 5);
 });
 

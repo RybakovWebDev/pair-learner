@@ -77,6 +77,12 @@ interface ThemeColors extends CSSProperties {
   "--color-border-success": string;
   "--color-border-failure": string;
   "--color-sparkles": string;
+  /** The face of a word button at rest. */
+  "--color-word-button": string;
+  /** A thin edge that keeps an emoji's outline visible on a button of nearly its own colour. */
+  "--color-emoji-edge": string;
+  /** How far matched words dim: more in the light theme, where a half-faded black word still looks like one in play. */
+  "--opacity-matched": string;
 }
 
 export const LIGHT_COLORS: ThemeColors = {
@@ -99,6 +105,9 @@ export const LIGHT_COLORS: ThemeColors = {
   "--color-border-success": "hsl(0, 0%, 0%)",
   "--color-border-failure": "hsl(0, 0%, 0%)",
   "--color-sparkles": "hsl(47, 100%, 50%)",
+  "--color-word-button": "hsl(0, 0%, 100%)",
+  "--color-emoji-edge": "hsla(0, 0%, 0%, 0.45)",
+  "--opacity-matched": "0.25",
 };
 
 export const DARK_COLORS: ThemeColors = {
@@ -121,6 +130,9 @@ export const DARK_COLORS: ThemeColors = {
   "--color-border-success": "hsl(120, 73%, 63%)",
   "--color-border-failure": "hsl(0, 100%, 63%)",
   "--color-sparkles": "hsl(47, 100%, 50%)",
+  "--color-word-button": "hsl(186, 69%, 9%)",
+  "--color-emoji-edge": "hsla(0, 0%, 100%, 0.45)",
+  "--opacity-matched": "0.5",
 };
 
 /** "auto" follows the device. Dark is the default. */

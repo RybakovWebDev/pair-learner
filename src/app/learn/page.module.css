@@ -14,3 +14,9 @@
     margin: 0;
   }
 }
+
+/* During a round the header is hidden. */
+.main:has([data-round]) {
+  margin-top: 0;
+  min-height: 0;
+}

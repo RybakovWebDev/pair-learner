@@ -1,0 +1,100 @@
+"use client";
+import styles from "./Game.module.css";
+
+import { SectionCard, SectionRow } from "../Section";
+import SegmentSwitch from "../SegmentSwitch";
+import TickMenu from "../TickMenu";
+
+import { INFINITE_ROUND, type LearnAction, type LearnState, tagSummary } from "@/game/learnScreen";
+
+interface RoundSettingsProps {
+  state: LearnState;
+  dispatch: (action: LearnAction) => void;
+  rowCount: number;
+  rowOptions: number[];
+  onRowCountChange: (rows: number) => void;
+  /** Too few pairs to play: only the tags can change that. */
+  isShort: boolean;
+  isChoosingTags: boolean;
+  onChoosingTagsChange: (isOpen: boolean) => void;
+}
+
+/** What the next round is made of, on one card. */
+function RoundSettings({
+  state,
+  dispatch,
+  rowCount,
+  rowOptions,
+  onRowCountChange,
+  isShort,
+  isChoosingTags,
+  onChoosingTagsChange,
+}: RoundSettingsProps) {
+  const { tags, untickedTags, roundLength } = state;
+
+  return (
+    <SectionCard>
+      {tags.length > 0 && (
+        <SectionRow>
+          <TickMenu
+            label='Tags to play with'
+            trigger={
+              <>
+                <span>Tags</span>
+                <span className={styles.value}>{tagSummary(tags, untickedTags)}</span>
+              </>
+            }
+            items={tags.map((tag) => ({ id: tag.id, name: tag.name, isOn: !untickedTags.includes(tag.id) }))}
+            isOpen={isChoosingTags}
+            onOpenChange={onChoosingTagsChange}
+            onToggle={(id) => dispatch({ type: "toggleTag", id })}
+            all={{ name: "All tags", onToggle: (ticked) => dispatch({ type: "allTags", ticked }) }}
+          />
+        </SectionRow>
+      )}
+
+      <SectionRow>
+        <div className={styles.setting} data-off={isShort || undefined}>
+          <p>Number of rows</p>
+          <SegmentSwitch
+            label='Number of rows'
+            options={rowOptions.map((rows) => ({ value: rows, title: String(rows) }))}
+            value={rowCount}
+            onChange={onRowCountChange}
+            disabled={isShort}
+          />
+        </div>
+      </SectionRow>
+
+      <SectionRow>
+        <div className={styles.setting} data-off={isShort || undefined}>
+          <div className={styles.settingTitle}>
+            <label htmlFor='length'>Round length</label>
+            <span className={styles.value}>
+              {roundLength === INFINITE_ROUND ? "Infinite" : `${roundLength} seconds`}
+            </span>
+          </div>
+          <div className={styles.slider}>
+            <span aria-hidden='true'>30</span>
+            <input
+              type='range'
+              id='length'
+              min='30'
+              max={INFINITE_ROUND}
+              step='30'
+              value={roundLength}
+              aria-valuetext={roundLength === INFINITE_ROUND ? "Infinite" : `${roundLength} seconds`}
+              onChange={(e) => dispatch({ type: "roundLength", seconds: Number(e.target.value) })}
+              disabled={isShort}
+            />
+            <span aria-hidden='true' className={styles.infinity}>
+              ∞
+            </span>
+          </div>
+        </div>
+      </SectionRow>
+    </SectionCard>
+  );
+}
+
+export default RoundSettings;

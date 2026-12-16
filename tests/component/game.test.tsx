@@ -2,7 +2,7 @@
 //
 // Learn screen limits: the minimum number of pairs, and which row counts are offered. In endless mode the board needs
 // at least one spare pair (rows + 1) so there's always something to refill with.
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makePairs } from "./board";
@@ -33,29 +33,28 @@ const ALL = makePairs([
   ["Tree", "Árbol"],
 ]);
 
-// Row-count buttons are plain buttons labelled 3–8 (board cells have aria-pressed).
 const rowOptions = () =>
-  [...document.querySelectorAll<HTMLButtonElement>("main button:not([aria-pressed]), button:not([aria-pressed])")]
-    .map((b) => b.textContent?.trim() ?? "")
-    .filter((t) => /^[3-8]$/.test(t))
-    .map(Number);
+  within(screen.getByRole("radiogroup", { name: "Number of rows" }))
+    .getAllByRole("radio")
+    .map((radio) => Number(radio.parentElement!.textContent));
 const boardRows = () => document.querySelectorAll("button[aria-pressed]").length / 2;
 
 async function renderGame(pairCount: number, saved: Record<string, unknown> = {}) {
   db.pairs = ALL.slice(0, pairCount);
   for (const [k, v] of Object.entries(saved)) localStorage.setItem(k, JSON.stringify(v));
   render(<Game />);
-  await waitFor(() => expect(screen.getByText("Start")).toBeTruthy());
+  await waitFor(() => expect(screen.getByText("Number of rows")).toBeTruthy());
 }
 
 beforeEach(() => localStorage.clear());
 afterEach(() => cleanup());
 
 describe("Learn screen limits", () => {
-  it("asks for at least 5 pairs and disables Start below that", async () => {
+  it("asks for at least 5 pairs and has no Start below that", async () => {
     await renderGame(4);
-    await screen.findByText("You need to add at least 5 word pairs to play the game.");
-    expect(screen.getByText("Start").closest("button")!.disabled).toBe(true);
+    screen.getByText("Add 1 more word pair to play");
+    expect(screen.getByRole("link", { name: "Add words" }).getAttribute("href")).toBe("/edit");
+    expect(screen.queryByText("Start")).toBeNull();
   });
 
   it("offers row counts up to the number of pairs in normal mode", async () => {

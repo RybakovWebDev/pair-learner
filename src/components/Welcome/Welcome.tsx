@@ -13,12 +13,15 @@ import Toggle from "../Toggle";
 
 import { useUserContext } from "@/contexts/UserContext";
 import { DEMO_PAIRS_EMOJI } from "@/constants";
+import { useHydrated } from "@/hooks/useHydrated";
+import { readPersisted } from "@/hooks/usePersistentState";
 
 const loadFeatures = () => import("../../features").then((res) => res.default);
 
 function Welcome() {
   const { user, loading } = useUserContext();
   const [endless, setEndless] = useState(false);
+  const hydrated = useHydrated();
 
   const featuresRef = useRef(null);
   const featuresInView = useInView(featuresRef, { amount: 0.7, once: true });
@@ -65,7 +68,13 @@ function Welcome() {
       </section>
 
       <div className={styles.pairsWrapper}>
-        <PairList pairs={DEMO_PAIRS_EMOJI} isGameRunning emojis endlessMode={endless} />
+        <PairList
+          pairs={DEMO_PAIRS_EMOJI}
+          isGameRunning
+          emojis
+          endlessMode={endless}
+          fastAnimations={hydrated && readPersisted("pl-fast-animations", false)}
+        />
       </div>
 
       <Toggle column={true} labelText='Endless mode' checked={endless} onChange={() => setEndless(!endless)} />
