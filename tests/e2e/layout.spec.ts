@@ -541,6 +541,21 @@ test.describe("signed out", () => {
     expect(new Set(places.map((place) => JSON.stringify(place))).size).toBe(1);
   });
 
+  test("the sign-in panel takes the focus without being scrolled into view, which in Safari moved it while it slid up", async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto("/");
+    await page.evaluate(() => {
+      const focus = HTMLElement.prototype.focus;
+      HTMLElement.prototype.focus = function (options) {
+        if (this.getAttribute("role") === "dialog") document.body.dataset.still = String(options?.preventScroll);
+        focus.call(this, options);
+      };
+    });
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeFocused();
+    await expect(page.locator("body")).toHaveAttribute("data-still", "true");
+  });
+
   test("the sign-in panel closes with Cancel and with Escape", async ({ page }) => {
     await page.goto("/");
     const panel = page.getByRole("dialog", { name: "Sign in or register" });

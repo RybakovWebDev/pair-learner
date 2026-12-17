@@ -74,7 +74,8 @@ function Auth({ openButtonText, look = "small" }: AuthProps) {
     if (!isOpen) return;
     // The focus goes into the panel (not into a field: that would open a phone's keyboard), and back when it closes.
     const before = document.activeElement as HTMLElement | null;
-    panelRef.current?.focus();
+    // Without scrolling: the sheet is still below the screen, and Safari would scroll it into view while it slides up.
+    panelRef.current?.focus({ preventScroll: true });
     const closeOnEscape = (e: KeyboardEvent) => e.key === "Escape" && setIsOpen(false);
     document.addEventListener("keydown", closeOnEscape);
     return () => {
