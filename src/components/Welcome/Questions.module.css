@@ -1,0 +1,127 @@
+.card {
+  padding: 20px 20px 8px 20px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  background-color: var(--color-card);
+  border-radius: 26px;
+}
+
+.item {
+  interpolate-size: allow-keywords;
+}
+
+.item + .item {
+  border-top: 1px solid var(--color-divider);
+}
+
+.item summary {
+  padding: 0.75rem 0;
+  min-height: 3rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  list-style: none;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.item summary::-webkit-details-marker {
+  display: none;
+}
+
+.item summary:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.item svg {
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .item summary:hover svg {
+    opacity: 1;
+  }
+}
+
+/* The shape inside turns, not the svg: see DeleteControl.module.css. */
+.item svg > * {
+  transform-box: view-box;
+  transform-origin: center;
+  transition: transform 200ms ease-out;
+}
+
+.item[open] svg > * {
+  transform: rotate(180deg);
+}
+
+.item p {
+  padding: 0 2.25rem 1rem 0;
+  max-width: 42rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+  opacity: 0.84;
+}
+
+.item a {
+  border-bottom: 2px solid var(--color-background-highlight);
+}
+
+/* Browsers that don't know this open and close at once. */
+.item::details-content {
+  height: 0;
+  overflow: clip;
+  transition:
+    height 200ms ease-out,
+    content-visibility 200ms allow-discrete;
+}
+
+.item[open]::details-content {
+  height: auto;
+}
+
+@media (min-width: 680px) {
+  .card {
+    padding: 28px 28px 16px 28px;
+  }
+}
+
+/* The title as large as the one in the card above, and two columns that open on their own: an answer doesn't move the
+   questions beside it. */
+@media (min-width: 1000px) {
+  .card {
+    padding: 2.25rem 2.5rem 1.5rem 2.5rem;
+    gap: 1.25rem;
+  }
+
+  .card .title {
+    font-size: 30px;
+  }
+
+  .columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 4rem;
+  }
+}
+
+/* The line between the two halves while they're below each other. */
+@media (max-width: 999.98px) {
+  .columns > div + div {
+    border-top: 1px solid var(--color-divider);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item svg > *,
+  .item::details-content {
+    transition: none;
+  }
+}

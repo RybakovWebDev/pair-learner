@@ -1,0 +1,8 @@
+/* The demo has a card of its own on a phone. On a wide screen it expects the home page's panel around it, so this is one. */
+@media (min-width: 1000px) {
+  .demo {
+    padding: 1.75rem;
+    background-color: var(--color-card);
+    border-radius: 26px;
+  }
+}
