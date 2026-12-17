@@ -210,6 +210,33 @@ test("Start and Stop travel without a bump at the end or blinking words, and the
   }
 });
 
+test("what a round doesn't need fades out while Start travels, and leaves nothing behind", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto("/learn");
+  await expectBoardReady(page);
+  /** How visible a text is in each of the next frames: 0 once it's gone. */
+  const film = (button: string, text: string) =>
+    page.getByRole("button", { name: button, exact: true }).evaluate(async (el: HTMLElement, text) => {
+      const seen: number[] = [];
+      el.click();
+      for (const start = performance.now(); performance.now() - start < 700; ) {
+        await new Promise(requestAnimationFrame);
+        const found = [...document.querySelectorAll("main p")].find((p) => p.textContent === text);
+        seen.push(found ? Number(getComputedStyle(found.closest("[data-fades]")!).opacity) : 0);
+      }
+      return seen;
+    }, text);
+  for (const [button, text] of [["Start", "Number of rows"], ["Stop", "Matches:"]]) {
+    const seen = await film(button, text);
+    expect(seen[0], button).toBeGreaterThan(0.5);
+    expect(seen.filter((opacity) => opacity > 0.05 && opacity < 0.95).length, button).toBeGreaterThan(3);
+    expect(seen.at(-1), button).toBe(0);
+  }
+  // The last round's result has faded out already when it goes: no copy of it may flash up.
+  await page.getByRole("button", { name: "Clear last round results" }).waitFor({ state: "detached" });
+  await expect(page.locator("main > [inert]")).toHaveCount(0);
+});
+
 test("R brings other words, and the keys on the buttons show for a moment, then under the mouse", async ({ page }) => {
   await page.setViewportSize(DESKTOP);
   await page.goto("/learn");

@@ -178,7 +178,7 @@ function Game() {
   // While the words are loading, the page is there already: the round can be set up, and the board has placeholders.
   // On a wide screen the second card takes the board's place.
   const settings = (
-    <div key='settings' className={`${styles.part} ${short && !short.tagsHelp ? styles.beside : ""}`}>
+    <div key='settings' data-fades className={`${styles.part} ${short && !short.tagsHelp ? styles.beside : ""}`}>
       <RoundSettings
         state={state}
         dispatch={dispatch}
@@ -197,7 +197,7 @@ function Game() {
   );
 
   const result = lastRound && (
-    <div key='result' className={styles.part} data-leaves={isClearing || undefined}>
+    <div key='result' data-fades className={styles.part} data-leaves={isClearing || undefined}>
       <SectionCard>
         <div className={styles.result} role='status'>
           <div>
@@ -267,7 +267,7 @@ function Game() {
         style={{ "--rows": rowCount } as React.CSSProperties}
       >
         {[
-          <div key='counters' className={styles.counters}>
+          <div key='counters' data-fades className={styles.counters}>
             {isTimed && (
               <p className={styles.timer} role='timer'>
                 {formatTime(state.timeRemaining)}
@@ -296,7 +296,7 @@ function Game() {
   }
 
   const shortageCard = short && (
-    <div key='shortage' className={`${styles.part} ${short.tagsHelp ? styles.beside : ""}`}>
+    <div key='shortage' data-fades className={`${styles.part} ${short.tagsHelp ? styles.beside : ""}`}>
       <SectionCard>
         <SectionRow>
           <div>
@@ -323,13 +323,15 @@ function Game() {
     // The chosen number of rows is only known in the browser: until then the server's page shows just its title.
     <section ref={pageRef} className={styles.page} data-bare={!hydrated || undefined} data-played={hasPlayed || undefined} aria-busy={isWaiting || undefined}>
       {[
-        <h1 key='title'>Learn</h1>,
+        <h1 key='title' data-fades>
+          Learn
+        </h1>,
         // When only the tags leave too few pairs, the settings stay where they are: that's where the tags are ticked.
         ...(short
           ? [...(short.tagsHelp ? [settings, shortageCard] : [shortageCard, settings]), result]
           : [
               settings,
-              <div key='refresh' className={styles.part}>
+              <div key='refresh' data-fades className={styles.part}>
                 <ActionButton
                   icon={<RefreshCw size={20} />}
                   onClick={() => dispatch({ type: "refresh" })}

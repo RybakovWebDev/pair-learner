@@ -48,7 +48,7 @@
 /* After a round it comes back once Start has passed (useGlide): on top of it, it hid where the button was going. */
 @media (max-width: 679.98px) and (prefers-reduced-motion: no-preference) {
   :global(body:has([data-played])) .bar {
-    animation: come-back 150ms ease-out 330ms backwards;
+    animation: come-back 150ms ease-out 400ms backwards;
   }
 }
 

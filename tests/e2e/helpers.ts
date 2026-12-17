@@ -108,7 +108,7 @@ export async function waitForBoardToSettle(page: Page) {
 /** Waits until nothing moves any more, for tests that measure: Start and Stop glide to their places. */
 export const standStill = (page: Page) =>
   page.evaluate(async () => {
-    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); // useGlide sets off after two
+    while (document.querySelector("[data-gliding]")) await new Promise(requestAnimationFrame); // useGlide
     const ending = document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime as number));
     await Promise.all(ending.map((a) => a.finished.catch(() => {})));
   });
