@@ -83,7 +83,8 @@ async function renderGame({ pairs = PAIRS as unknown[], tags = [] as Tag[], save
   for (const [k, v] of Object.entries(saved)) localStorage.setItem(k, JSON.stringify(v));
   render(<Game />);
   await waitFor(() => expect(screen.getByText("Start")).toBeTruthy());
-  await waitFor(() => expect(boardWords().length).toBeGreaterThan(0));
+  // The placeholders shown while loading are cells too, but empty ones.
+  await waitFor(() => expect(boardWords().some((word) => word !== "")).toBe(true));
   vi.useFakeTimers();
 }
 
