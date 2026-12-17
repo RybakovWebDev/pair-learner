@@ -233,30 +233,100 @@ test("Space starts a round and Escape stops it, but not while something else has
   await expect(counters).toBeHidden();
 });
 
-test("with a mouse, buttons and words answer before they're pressed", async ({ page }) => {
-  await page.setViewportSize(DESKTOP);
-  const colour = (target: ReturnType<Page["locator"]>) => target.evaluate((el) => getComputedStyle(el).backgroundColor);
-  const answers = async (target: ReturnType<Page["locator"]>) => {
-    await page.mouse.move(1, 500);
+for (const theme of ["dark", "light"]) {
+  test(`with a mouse, buttons, words and switchers get another background and a teal outline (${theme})`, async ({ page, baseURL }) => {
+    await page.context().addCookies([{ name: "color-theme", value: theme, url: baseURL! }]);
+    await page.setViewportSize(DESKTOP);
+    const look = (target: ReturnType<Page["locator"]>, part?: string) =>
+      target.evaluate((el, part) => {
+        const { backgroundColor, borderTopColor, boxShadow } = getComputedStyle(el, part);
+        return { background: backgroundColor, outline: part ? boxShadow : borderTopColor };
+      }, part);
+    const hoverBorder = () =>
+      page.evaluate(() => {
+        const probe = document.body.appendChild(document.createElement("i"));
+        probe.style.color = "var(--color-hover-border)";
+        const { color } = getComputedStyle(probe);
+        probe.remove();
+        return color;
+      });
+    const answers = async (target: ReturnType<Page["locator"]>, part?: string) => {
+      await page.mouse.move(1, 500);
+      await page.waitForTimeout(350);
+      const teal = await hoverBorder();
+      const before = await look(target, part);
+      expect(before.outline).not.toContain(teal);
+      await target.hover();
+      await expect.poll(async () => (await look(target, part)).outline).toContain(teal);
+      expect((await look(target, part)).background).not.toBe(before.background);
+    };
+    await page.goto("/learn");
+    await expectBoardReady(page);
+    await answers(page.getByRole("button", { name: "Refresh list" }));
+    // Start has a heavy outline already, which keeps its colour.
+    const start = page.getByRole("button", { name: "Start" });
+    const atRest = await look(start);
+    await start.hover();
+    await expect.poll(async () => (await look(start)).background).not.toBe(atRest.background);
     await page.waitForTimeout(350);
-    const before = await colour(target);
-    await target.hover();
-    await expect.poll(() => colour(target)).not.toBe(before);
-  };
-  await page.goto("/learn");
-  await expectBoardReady(page);
-  await answers(page.getByRole("button", { name: "Refresh list" }));
-  await answers(page.getByRole("button", { name: "Start" }));
-  await page.getByRole("button", { name: "Start" }).click();
-  await standStill(page);
-  await answers(wordCells(page).first());
+    expect((await look(start)).outline).toBe(atRest.outline);
+    await answers(page.locator("main [role='radiogroup'] label:not([data-selected])").first(), "::after");
+    await page.getByRole("button", { name: "Start" }).click();
+    await standStill(page);
+    await answers(wordCells(page).first());
+    await page.goto("/edit");
+    await answers(page.getByRole("button", { name: "Delete", exact: true }).first(), "::after");
+    await answers(page.getByRole("button", { name: "Add word pair" }));
+  });
+}
+
+test("the Delete button pulls apart without a flash, also under the mouse", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
   await page.goto("/edit");
-  await answers(page.getByRole("button", { name: "Delete", exact: true }).first());
-  // Not in the colour of the card it's on: that made it look like a hole.
-  const add = page.getByRole("button", { name: "Add word pair" });
-  await answers(add);
-  await page.waitForTimeout(250);
-  expect(await colour(add)).not.toBe(await colour(page.locator("main [data-card]").first()));
+  const control = page.locator("main li[data-card]").first().locator("div:has(> [data-shortcut='delete'])");
+  const button = control.locator("[data-shortcut='delete']");
+  await button.hover();
+  await page.waitForTimeout(300);
+  for (const name of ["Cancel delete", "Delete"]) {
+    // How the button looks in each frame from the click on, once the drops are gone. It has to be the same all the time.
+    const looks = control.evaluate(async (el) => {
+      const button = el.querySelector("[data-shortcut='delete']")!;
+      await new Promise((resolve) => button.addEventListener("click", resolve, { once: true }));
+      const looks = new Set<string>();
+      const start = performance.now();
+      while (performance.now() - start < 800) {
+        await new Promise(requestAnimationFrame);
+        if (performance.now() - start < 60 || el.hasAttribute("data-moving")) continue;
+        const own = getComputedStyle(button);
+        const hover = getComputedStyle(button, "::after");
+        looks.add([own.backgroundColor, own.borderTopColor, own.boxShadow, hover.backgroundColor, hover.boxShadow].join(" | "));
+      }
+      return [...looks];
+    });
+    await page.waitForTimeout(100);
+    await page.mouse.down();
+    await page.mouse.up();
+    expect(await looks).toHaveLength(1);
+    await expect(control.getByRole("button", { name, exact: true })).toBeVisible();
+  }
+  // The mouse answers again once it comes back.
+  const resting = await button.evaluate((el) => getComputedStyle(el, "::after").boxShadow);
+  await page.mouse.move(1, 500);
+  await button.hover();
+  await expect.poll(() => button.evaluate((el) => getComputedStyle(el, "::after").boxShadow)).not.toBe(resting);
+});
+
+test("everything on a card of the Word Editor ends on one line at the right", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/edit");
+  const card = page.locator("main li[data-card]").first();
+  await expect(card.getByLabel("Word 1")).toBeVisible();
+  const ends = await card.evaluate((el) => {
+    const right = (target: Element) => target.getBoundingClientRect().right;
+    // The round button has its outline around it, the others inside.
+    return [right(el.querySelector("input")!), right(el.querySelector("button[aria-expanded] > svg")!) + 1, right(el.querySelector("[class*=number]")!)];
+  });
+  for (const end of ends) expect(Math.abs(end - ends[0])).toBeLessThan(0.1);
 });
 
 test("Account and Settings keep a width that's easy to read", async ({ page }) => {

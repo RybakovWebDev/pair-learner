@@ -272,6 +272,8 @@
 @media (hover: hover) and (pointer: fine) {
   .addWords:hover {
     background-color: var(--color-hover);
+    border-color: var(--color-hover-border);
+    box-shadow: inset 0 0 0 1px var(--color-hover-border);
   }
 
   .result button:hover {

@@ -30,6 +30,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .cell:where(:hover:not([data-state])) {
+    --outline: var(--color-hover-border);
     background-color: color-mix(in srgb, var(--color-background-highlight) 28%, var(--color-word-button));
   }
 }

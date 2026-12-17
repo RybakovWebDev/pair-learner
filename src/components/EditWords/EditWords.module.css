@@ -422,8 +422,9 @@ div.field {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .selectCard:hover {
+  .selectCard:hover:not([aria-pressed="true"]) {
     background-color: color-mix(in srgb, var(--color-text) 4%, transparent);
+    box-shadow: inset 0 0 0 1px var(--color-hover-border);
   }
 }
 
@@ -521,7 +522,8 @@ div.field {
 }
 
 .tagsRow {
-  padding: 0.25rem 12px 0.25rem 20px;
+  /* The round button at the end has its outline around it (1px): that ends where the fields and the number do. */
+  padding: 0.25rem 21px 0.25rem 20px;
   border-top: 1px solid var(--color-divider);
   border-bottom: 1px solid var(--color-divider);
 }

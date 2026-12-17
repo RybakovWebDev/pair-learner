@@ -58,7 +58,8 @@
 
 @media (hover: hover) and (pointer: fine) {
   .toggleLabel:hover .slider {
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-text) 8%, transparent);
+    outline: 2px solid var(--color-hover-border);
+    outline-offset: 2px;
   }
 }
 

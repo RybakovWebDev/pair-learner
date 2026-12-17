@@ -514,6 +514,52 @@ describe("deleting a pair", () => {
     expect(db.requests("delete")).toHaveLength(0);
   });
 
+  describe("a press anywhere else is Cancel too", () => {
+    const isAsking = (row: HTMLElement) => within(row).queryByRole("button", { name: "Confirm delete" }) !== null;
+    const tap = (target: Element, to = { clientX: 10, clientY: 10 }) => {
+      fireEvent.pointerDown(target, { clientX: 10, clientY: 10 });
+      fireEvent.pointerUp(target, to);
+      fireEvent.click(target);
+    };
+
+    it("on the page, and on the same card", async () => {
+      await openEditor();
+      for (const target of [() => document.body, () => word1Of(rowOf("Dog"))]) {
+        press(rowOf("Dog"), "Delete");
+        tap(target());
+        await waitFor(() => expect(isAsking(rowOf("Dog"))).toBe(false));
+      }
+      expect(db.requests("delete")).toHaveLength(0);
+    });
+
+    it("for a tag", async () => {
+      await openEditor();
+      fireEvent.click(screen.getByRole("tab", { name: "Tags" }));
+      press(tagRow("Verbs"), "Delete");
+      tap(document.body);
+      await waitFor(() => expect(isAsking(tagRow("Verbs"))).toBe(false));
+    });
+
+    it("but not a swipe, nor the buttons themselves", async () => {
+      await openEditor();
+      press(rowOf("Dog"), "Delete");
+      tap(document.body, { clientX: 10, clientY: 80 });
+      await pause(50);
+      expect(isAsking(rowOf("Dog"))).toBe(true);
+      tap(within(rowOf("Dog")).getByRole("button", { name: "Confirm delete" }));
+      await waitFor(() => expect(saved()).toEqual(["Cat/Gato"]));
+    });
+
+    it("and the Delete button of another card asks there instead", async () => {
+      await openEditor();
+      press(rowOf("Dog"), "Delete");
+      tap(within(rowOf("Cat")).getByRole("button", { name: "Delete" }));
+      await pause(50);
+      expect(isAsking(rowOf("Dog"))).toBe(false);
+      expect(isAsking(rowOf("Cat"))).toBe(true);
+    });
+  });
+
   it("lowers the numbers together with the pair, once, also when it's confirmed twice", async () => {
     await openEditor();
     const release = db.hold("word-pairs", "delete");

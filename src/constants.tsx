@@ -56,8 +56,9 @@ interface ThemeColors extends CSSProperties {
   "--color-background-highlight-win": string;
   "--color-background-highlight-fail": string;
   "--color-background-secondary": string;
-  /** A button under the mouse: on its way to the highlight it takes when pressed. */
+  /** A button under the mouse: its background, on its way to the highlight it takes when pressed, and its outline. */
   "--color-hover": string;
+  "--color-hover-border": string;
   /** The glowing outline of the card that the keyboard is on. */
   "--color-ring": string;
   /** The lines between the rows of a card: there to be felt more than seen. */
@@ -94,6 +95,7 @@ export const LIGHT_COLORS: ThemeColors = {
   "--color-background-secondary": "hsla(0, 0%, 0%, 0.45)",
   "--color-ring": "hsl(180, 80%, 38%)",
   "--color-hover": "color-mix(in srgb, var(--color-background-highlight) 22%, var(--color-background))",
+  "--color-hover-border": "color-mix(in srgb, hsl(180, 90%, 32%) 50%, var(--color-background))",
   "--color-divider": "hsla(0, 0%, 0%, 0.12)",
   "--color-control": "hsl(180, 92%, 28%)",
   "--color-card": "hsl(0, 0%, 100%)",
@@ -121,6 +123,7 @@ export const DARK_COLORS: ThemeColors = {
   "--color-background-secondary": "hsla(0, 0%, 80%, 0.45)",
   "--color-ring": "hsl(180, 85%, 72%)",
   "--color-hover": "color-mix(in srgb, var(--color-background-highlight) 78%, var(--color-background))",
+  "--color-hover-border": "color-mix(in srgb, hsl(180, 70%, 58%) 50%, var(--color-background))",
   "--color-divider": "hsla(0, 0%, 100%, 0.12)",
   "--color-control": "hsl(186, 69%, 35%)",
   "--color-card": "hsl(186, 60%, 14%)",

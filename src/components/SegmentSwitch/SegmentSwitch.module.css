@@ -63,9 +63,7 @@
   border: none;
   border-radius: 100px;
   cursor: pointer;
-  transition:
-    color 200ms ease-out,
-    background-color 150ms ease-out;
+  transition: color 200ms ease-out;
 }
 
 /* The theme's own selector: its labels change along with the fill that slides under them, not at once (globals.css). */
@@ -81,9 +79,55 @@
   box-shadow: -1px 0 0 color-mix(in srgb, var(--color-background-secondary) 45%, transparent);
 }
 
+/* What shows under the mouse, in the shape the fill of a "pill" has. */
+.option::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 100px;
+  pointer-events: none;
+  transition:
+    background-color 150ms ease-out,
+    box-shadow 150ms ease-out;
+}
+
+/* Otherwise from edge to edge, as the fill is. The first and last follow the round corners around them. */
+.track:not([data-look="pill"]) .option::after {
+  --corner: 100px;
+  inset: 0;
+  border-radius: 0;
+  z-index: 1; /* over the line to the next option */
+}
+
+/* Over the line to the one before as well, so both sides are equally heavy. */
+.track:not([data-look="pill"]) .option + .option::after {
+  left: -1px;
+}
+
+.track[data-look="band"] .option::after {
+  --corner: 38px; /* of the panel it's the top of */
+}
+
+.track:not([data-look="pill"]) .fill + .option::after {
+  border-top-left-radius: var(--corner);
+}
+
+.track:not([data-look="pill"]) .option:last-child::after {
+  border-top-right-radius: var(--corner);
+}
+
+.track[data-look="cells"] .fill + .option::after {
+  border-bottom-left-radius: var(--corner);
+}
+
+.track[data-look="cells"] .option:last-child::after {
+  border-bottom-right-radius: var(--corner);
+}
+
 @media (hover: hover) and (pointer: fine) {
-  .option:hover:not([aria-selected="true"], [data-selected], :disabled, :has(:disabled)) {
+  .option:hover:not([aria-selected="true"], [data-selected], :disabled, :has(:disabled))::after {
     background-color: color-mix(in srgb, var(--color-text) 6%, transparent);
+    box-shadow: inset 0 0 0 2px var(--color-hover-border);
   }
 }
 
@@ -111,7 +155,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .fill,
-  .option {
+  .option,
+  .option::after {
     transition: none;
   }
 }

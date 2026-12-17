@@ -53,6 +53,7 @@
   .contentRow:hover .trigger > svg,
   .trigger:hover > svg {
     background-color: color-mix(in srgb, var(--color-text) 16%, var(--color-card));
+    box-shadow: 0 0 0 2px var(--color-hover-border), 0 1px 2px rgba(0, 0, 0, 0.1);
   }
 }
 
@@ -134,8 +135,11 @@
 }
 
 @media (hover: hover) {
-  .row:hover {
+  .row:hover:not(:has(input:focus-visible)) {
     background-color: color-mix(in srgb, var(--color-text) 7%, transparent);
+    outline: 2px solid var(--color-hover-border);
+    outline-offset: -2px;
+    border-radius: 12px;
   }
 }
 

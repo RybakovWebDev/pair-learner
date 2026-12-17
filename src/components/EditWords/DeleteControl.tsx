@@ -1,8 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Trash2, X } from "react-feather";
 
 import styles from "./DeleteControl.module.css";
+
+import { onPressOutside } from "@/hooks/pressOutside";
 
 interface DeleteControlProps {
   isAsking: boolean;
@@ -12,13 +14,17 @@ interface DeleteControlProps {
 }
 
 /** The Delete button of a card. Pressing it doesn't delete yet: the button pulls apart into Cancel and Delete, like one
- * drop becoming two. Cancel stays under the pointer, so a double click does no harm.
+ * drop becoming two. Cancel stays under the pointer, so a double click does no harm. A press anywhere else
+ * is Cancel too.
  *
  * The drops are blurred together and cut off at half strength (`#drops`, in `DropFilter`), which joins them with a neck
  * while they're close. That picture has soft edges, so it only shows while they move; at rest there are plain buttons. */
 function DeleteControl({ isAsking, onAsk, onConfirm, onCancel }: DeleteControlProps) {
   const [wasAsking, setWasAsking] = useState(isAsking);
   const [isMoving, setIsMoving] = useState(false);
+  // The mouse is still where it clicked. Its colours would come back just as the buttons have settled, so they wait until it
+  // comes to a button again.
+  const [isCalm, setIsCalm] = useState(false);
   if (isAsking !== wasAsking) {
     setWasAsking(isAsking);
     setIsMoving(true);
@@ -29,8 +35,26 @@ function DeleteControl({ isAsking, onAsk, onConfirm, onCancel }: DeleteControlPr
     return () => clearTimeout(timer);
   }, [isMoving, isAsking]);
 
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (isAsking && ref.current) return onPressOutside(ref.current, onCancel);
+  }, [isAsking, onCancel]);
+
+  const press = () => {
+    setIsCalm(true);
+    if (isAsking) onCancel();
+    else onAsk();
+  };
+  const stir = () => setIsCalm(false);
+
   return (
-    <div className={styles.control} data-asking={isAsking || undefined} data-moving={isMoving || undefined}>
+    <div
+      ref={ref}
+      className={styles.control}
+      data-asking={isAsking || undefined}
+      data-moving={isMoving || undefined}
+      data-calm={isCalm || undefined}
+    >
       <div className={styles.drops} aria-hidden='true'>
         {["outline", "face"].map((layer) => (
           <div key={layer} className={styles.layer} data-layer={layer}>
@@ -39,12 +63,18 @@ function DeleteControl({ isAsking, onAsk, onConfirm, onCancel }: DeleteControlPr
           </div>
         ))}
       </div>
-      <button type='button' aria-label={isAsking ? "Cancel delete" : "Delete"} onClick={isAsking ? onCancel : onAsk} data-shortcut='delete'>
+      <button
+        type='button'
+        aria-label={isAsking ? "Cancel delete" : "Delete"}
+        onClick={press}
+        onPointerEnter={stir}
+        data-shortcut='delete'
+      >
         <Trash2 size={17} />
         <X size={18} />
       </button>
       {isAsking && (
-        <button type='button' aria-label='Confirm delete' className={styles.confirm} onClick={onConfirm}>
+        <button type='button' aria-label='Confirm delete' className={styles.confirm} onClick={onConfirm} onPointerEnter={stir}>
           Delete
         </button>
       )}

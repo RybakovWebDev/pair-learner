@@ -65,12 +65,15 @@
   border: none;
   border-radius: 100px;
   cursor: pointer;
-  transition: background-color 150ms ease-out;
+  transition:
+    background-color 150ms ease-out,
+    box-shadow 150ms ease-out;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .buttons button:hover:not(:disabled) {
     background-color: color-mix(in srgb, var(--color-text) 15%, transparent);
+    box-shadow: inset 0 0 0 2px var(--color-hover-border);
   }
 }
 
