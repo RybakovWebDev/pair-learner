@@ -10,6 +10,7 @@ const Footer = dynamic(() => import("@/components/Footer"));
 export const metadata = {
   title: "Support · Pair Learner",
   description: "How to get help with Pair Learner on iPhone, iPad, Mac and the web.",
+  alternates: { canonical: "/support" },
 };
 
 /** The public support page, which the App Store listing links to. */

@@ -10,6 +10,7 @@ const Footer = dynamic(() => import("@/components/Footer"));
 export const metadata = {
   title: "Privacy policy · Pair Learner",
   description: "What data Pair Learner handles in the app and on the web, and how to delete it.",
+  alternates: { canonical: "/privacy" },
 };
 
 /** The public privacy policy for the website and the app (iPhone, iPad and Mac). The app shows the same text offline. */

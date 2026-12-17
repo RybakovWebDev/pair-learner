@@ -1,6 +1,9 @@
 import { CSSProperties } from "react";
 import { Edit, Globe, Linkedin, Play, Settings, User } from "react-feather";
 
+/** The site's one address; `www.` leads here too. */
+export const SITE_URL = "https://pairlearner.app";
+
 export interface Pair {
   id: string;
   user_id: string;

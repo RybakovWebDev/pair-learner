@@ -1,7 +1,7 @@
 import { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { Inter } from "next/font/google";
-import { Viewport } from "next";
+import type { Metadata, Viewport } from "next";
 import { createClient } from "@/utils/supabase/server";
 import { Analytics } from "@vercel/analytics/next";
 
@@ -12,7 +12,7 @@ import { RefsProvider } from "@/contexts/RefsContext";
 import Header from "@/components/Header";
 import MotionPreferences from "@/components/MotionPreferences";
 
-import { BAR_COLORS, THEME_CSS, toTheme } from "@/constants";
+import { BAR_COLORS, SITE_URL, THEME_CSS, toTheme } from "@/constants";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { UserProvider } from "@/contexts/UserContext";
 
@@ -24,27 +24,25 @@ const inter = Inter({
   preload: false, // Apple's devices use their own font instead
 });
 
-export const metadata = {
+/** Pages say their own title, description and canonical address. The preview of a shared link takes the first two from there, and
+ * its picture is opengraph-image.png in this folder. */
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Pair Learner",
   description:
-    "Language learning memory game where you match word pairs. Create custom word pairs, organize with tags, and import word lists to practice any language.",
+    "A free word matching game with your own vocabulary. Add word pairs in any language, sort them with tags, or import a list from CSV or Excel.",
   openGraph: {
-    title: "Pair Learner",
-    description:
-      "Language learning memory game where you match word pairs. Create custom word pairs, organize with tags, and import word lists to practice any language.",
     type: "website",
     locale: "en_US",
-    url: "https://www.pairlearner.app",
     siteName: "Pair Learner",
   },
+  twitter: { card: "summary_large_image" },
   manifest: "/manifest.json",
   appleWebApp: {
     title: "Pair Learner",
     statusBarStyle: "default",
     capable: true,
   },
-  keywords:
-    "language learning, vocabulary practice, word pairs, memory game, flashcards, word matching, custom flashcards",
   robots: {
     index: true,
     follow: true,

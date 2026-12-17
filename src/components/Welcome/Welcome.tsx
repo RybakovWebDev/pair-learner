@@ -8,6 +8,7 @@ import AccountDeletedNotice from "./AccountDeletedNotice";
 import BeatingHeart from "./BeatingHeart";
 import Demo from "./Demo";
 import Features from "./Features";
+import Questions from "./Questions";
 import Auth from "../Auth";
 
 import { donationLinks } from "@/constants";
@@ -80,6 +81,8 @@ function Welcome() {
           </div>
         </div>
       </section>
+
+      <Questions />
     </div>
   );
 }
