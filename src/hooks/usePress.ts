@@ -4,8 +4,9 @@ import { PointerEvent, useEffect, useRef, useState } from "react";
 const TOUCH_DELAY = 35;
 /** Moving further than this in that time means a swipe (px). */
 const STILL = 3;
-/** The pressed look stays at least this long, so the quickest tap is answered too. */
-const MINIMUM_SHOWN = 100;
+/** The pressed look stays at least this long, so the quickest tap is answered too. Words are tapped one after another, so it's
+ * short, as in the app: a word is up again before the finger is at the next one. */
+const MINIMUM_SHOWN = 50;
 
 /** When a button should look pressed. Unlike `:active`, a swipe that starts on the button doesn't light it up, and a quick
  * tap always shows. Only the look: the button's own click does the work. */

@@ -385,13 +385,13 @@ describe("pressing", () => {
     for (const word of right) expect(press(word)).toBe("completes"); // right or wrong: it doesn't give that away
   });
 
-  it("shows the quickest tap for 100ms", async () => {
+  it("shows the quickest tap for 50ms, so a word is up again before the finger is at the next one", async () => {
     await renderBoard();
     const [w] = columns().left;
     pointer(w, "pointerDown");
     pointer(w, "pointerUp");
     expect(isPressed(w)).toBe(true);
-    await advance(99);
+    await advance(49);
     expect(isPressed(w)).toBe(true);
     await advance(1);
     expect(isPressed(w)).toBe(false);
