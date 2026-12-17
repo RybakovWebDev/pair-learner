@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 import styles from "./AppleSignInButton.module.css";
 
-import { signInWithApple } from "@/app/actions/auth";
+import { signInWithApple } from "@/data/auth";
 import { useUserContext } from "@/contexts/UserContext";
 import "@/types/apple";
 

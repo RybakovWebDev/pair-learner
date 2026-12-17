@@ -14,6 +14,7 @@ import { useCardKeys } from "./useCardKeys";
 
 import { useUserContext } from "@/contexts/UserContext";
 import { WordEditorStore } from "@/editor/wordEditorStore";
+import { onlyIf } from "@/utils/onlyIf";
 
 const loadFeatures = () => import("../../featuresMax").then((res) => res.default);
 
@@ -33,13 +34,15 @@ function EditWords() {
   }, [user, loading, router]);
 
   const userId = user?.id;
-  const store = useMemo(() => (userId ? new WordEditorStore(userId) : null), [userId]);
+  const store = useMemo(() => new WordEditorStore(userId ?? ""), [userId]);
 
-  return store && <Editor store={store} userId={userId!} />; // nothing for someone on their way to the home page
+  if (!user && !loading) return null; // on their way to the home page
+  return <Editor store={store} userId={userId} />;
 }
 
-/** The Word Editor: help and import, then the Words and Tags sections, of which one shows. */
-function Editor({ store, userId }: { store: WordEditorStore; userId: string }) {
+/** The Word Editor: help and import, then the Words and Tags sections, of which one shows. Without a `userId` it looks as it
+ * does while the words are loading. */
+function Editor({ store, userId = "" }: { store: WordEditorStore; userId?: string }) {
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const [section, setSection] = useState<SectionName>("words");
   const [isImporting, setIsImporting] = useState(false);
@@ -50,6 +53,7 @@ function Editor({ store, userId }: { store: WordEditorStore; userId: string }) {
   const keys = useCardKeys(store, section === "words" ? wordsRef : tagsRef);
 
   useEffect(() => {
+    if (!userId) return;
     void store.load();
     const saveWhenHidden = () => document.visibilityState === "hidden" && store.saveComplete();
     // The browser asks before it closes a page that's still saving, which also gives the save its time.
@@ -64,7 +68,7 @@ function Editor({ store, userId }: { store: WordEditorStore; userId: string }) {
       window.removeEventListener("beforeunload", askBeforeClosing);
       store.dispose();
     };
-  }, [store]);
+  }, [store, userId]);
 
   const leaveKeys = keys.leave;
   const show = useCallback(
@@ -91,7 +95,7 @@ function Editor({ store, userId }: { store: WordEditorStore; userId: string }) {
 
   return (
     <LazyMotion features={loadFeatures}>
-      <div className={styles.page}>
+      <div className={styles.page} data-if={onlyIf("signed-in", !userId)}>
         <h1>Word Editor</h1>
 
         <HelpAndImport

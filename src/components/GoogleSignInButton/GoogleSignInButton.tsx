@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import styles from "./GoogleSignInButton.module.css";
 
 import { useUserContext } from "@/contexts/UserContext";
-import { signInWithGoogle } from "@/app/actions/auth";
+import { signInWithGoogle } from "@/data/auth";
 
 interface GoogleSignInProps {
   /** Google has answered and the sign-in is under way. */

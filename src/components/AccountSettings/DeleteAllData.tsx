@@ -37,6 +37,7 @@ function DeleteAllData({ user }: { user: User }) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
+    if (!user.id) return;
     let cancelled = false;
     Promise.all([countPairs(user.id), fetchTags(user.id)]).then(([pairs, tags]) => {
       if (!cancelled) setEmpty({ pairs: pairs.count === 0, tags: tags.data?.length === 0 });

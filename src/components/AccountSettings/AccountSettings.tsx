@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import { LazyMotion } from "framer-motion";
 import { useRouter } from "next/navigation";
+import type { User } from "@supabase/supabase-js";
 
 import styles from "./AccountSettings.module.css";
 
@@ -12,6 +13,10 @@ import DeleteAllData from "./DeleteAllData";
 import SignOut from "./SignOut";
 
 import { useUserContext } from "@/contexts/UserContext";
+import { onlyIf } from "@/utils/onlyIf";
+
+/** Stands in until the account is known, so the page is there already. Nothing on it can be used until then. */
+const NOBODY = { id: "", email: "" } as User;
 
 const loadFeatures = () => import("../../features").then((res) => res.default);
 
@@ -25,23 +30,24 @@ function AccountSettings() {
     }
   }, [user, loading, router]);
 
-  // The server knows who is signed in, so this is only for someone who isn't, on their way to the home page.
-  if (!user) return <div className={styles.loadingScreen} />;
+  // For someone on their way to the home page.
+  if (!user && !loading) return <div className={styles.loadingScreen} />;
+  const account = user ?? NOBODY;
 
   return (
     <LazyMotion features={loadFeatures}>
-      <div className={styles.wrapper}>
+      <div className={styles.wrapper} inert={!user} data-if={onlyIf("signed-in", !user)}>
         <h1>Account</h1>
 
         <SectionCard>
-          <AccountDetailsForm user={user} setUser={setUser} />
+          <AccountDetailsForm user={account} setUser={setUser} />
           <SignOut />
         </SectionCard>
 
         <Section title='Delete data'>
           <SectionCard>
-            <DeleteAllData user={user} />
-            <DeleteAccount user={user} />
+            <DeleteAllData user={account} />
+            <DeleteAccount user={account} />
           </SectionCard>
         </Section>
       </div>

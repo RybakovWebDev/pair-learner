@@ -1,10 +1,12 @@
 "use client";
 import { createContext, useState, useEffect, useContext, ReactNode } from "react";
-import { User } from "@supabase/supabase-js";
-import { createBrowserClient } from "@supabase/ssr";
+import type { User } from "@supabase/supabase-js";
+
+import { supabase } from "@/utils/supabase/client";
 
 interface UserContextType {
   user: User | null;
+  /** Nobody has checked yet who this is. Until then `firstPaint.ts` goes by whether there is a sign-in cookie. */
   loading: boolean;
   setUser: (user: User | null) => void;
 }
@@ -17,59 +19,34 @@ const defaultValue: UserContextType = {
 
 const UserContext = createContext<UserContextType>(defaultValue);
 
-export function UserProvider({ children, initialUser }: { children: ReactNode; initialUser: User | null }) {
-  const [user, setUser] = useState<User | null>(initialUser);
+/** The copy of the account kept with the session can be behind, such as after the email was changed on another device. */
+const newer = (current: User | null, next: User) =>
+  current?.id === next.id && Date.parse(current.updated_at ?? "") > Date.parse(next.updated_at ?? "") ? current : next;
+
+export function UserProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let isMounted = true;
-    const supabase = createBrowserClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
 
-    const syncSessionWithServer = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      if (isMounted) {
-        if (session?.user && initialUser) {
-          if (session.user.email !== initialUser.email) {
-            setUser(initialUser);
-          }
-        } else if (!session?.user && initialUser) {
-          setUser(initialUser);
-        } else if (session?.user && !initialUser) {
-          setUser(session.user);
-        } else {
-          setUser(null);
-        }
-        setLoading(false);
-      }
-    };
-
-    syncSessionWithServer();
-
-    const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (isMounted) {
-        if (session?.user) {
-          if (initialUser && session.user.email !== initialUser.email) {
-          } else {
-            setUser(session.user);
-          }
-        } else {
-          setUser(null);
-        }
-        setLoading(false);
-      }
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!isMounted) return;
+      setUser((current) => (session?.user ? newer(current, session.user) : null));
+      setLoading(false);
+      // Then the account as it is now. Later, because Supabase waits for this function before it answers anything else.
+      if (event !== "INITIAL_SESSION" || !session) return;
+      setTimeout(async () => {
+        const { data } = await supabase.auth.getUser();
+        if (isMounted && data.user) setUser((current) => current && (data.user.updated_at === current.updated_at ? current : newer(current, data.user)));
+      });
     });
 
     return () => {
       isMounted = false;
       authListener.subscription.unsubscribe();
     };
-  }, [initialUser]);
+  }, []);
 
   const contextValue = {
     user,

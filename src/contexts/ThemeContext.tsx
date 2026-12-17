@@ -1,8 +1,8 @@
 "use client";
-import { createContext, ReactNode, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { createContext, ReactNode, useContext, useEffect, useSyncExternalStore } from "react";
 import Cookies from "js-cookie";
 
-import { BAR_COLORS, type Theme } from "@/constants";
+import { BAR_COLORS, toTheme, type Theme } from "@/constants";
 
 interface ThemeContextType {
   /** What was chosen; "auto" follows the device. */
@@ -22,8 +22,18 @@ function subscribeToDevice(onChange: () => void) {
   return () => query.removeEventListener("change", onChange);
 }
 
-export function ThemeProvider({ initialTheme, children }: { initialTheme: Theme; children: ReactNode }) {
-  const [theme, setThemeState] = useState(initialTheme);
+// The chosen theme is the attribute on <html>, which firstPaint.ts sets before anything is drawn.
+const themeListeners = new Set<() => void>();
+
+function subscribeToTheme(onChange: () => void) {
+  themeListeners.add(onChange);
+  return () => void themeListeners.delete(onChange);
+}
+
+const readTheme = () => toTheme(document.documentElement.getAttribute("data-color-theme") ?? undefined);
+
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const theme = useSyncExternalStore<Theme>(subscribeToTheme, readTheme, () => "dark");
   const deviceIsLight = useSyncExternalStore(
     subscribeToDevice,
     () => window.matchMedia(DEVICE_IS_LIGHT).matches,
@@ -35,9 +45,9 @@ export function ThemeProvider({ initialTheme, children }: { initialTheme: Theme;
     const root = document.documentElement;
     root.setAttribute("data-theme-changes", "");
     requestAnimationFrame(() => requestAnimationFrame(() => root.removeAttribute("data-theme-changes")));
-    setThemeState(next);
-    Cookies.set("color-theme", next, { expires: 1000 }); // the server reads it on the next load
+    Cookies.set("color-theme", next, { expires: 1000 }); // firstPaint.ts reads it on the next load
     root.setAttribute("data-color-theme", next);
+    themeListeners.forEach((onChange) => onChange());
   };
 
   const shown = theme === "auto" ? (deviceIsLight ? "light" : "dark") : theme;

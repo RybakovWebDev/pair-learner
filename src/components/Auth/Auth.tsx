@@ -14,7 +14,7 @@ import GoogleSignInButton from "../GoogleSignInButton";
 import { Section, SectionCard, SectionNote, SectionRow } from "../Section";
 import SegmentSwitch from "../SegmentSwitch";
 
-import { login, register, resetPassword, sendMagicLink } from "@/app/actions/auth";
+import { login, register, resetPassword, sendMagicLink } from "@/data/auth";
 import { useUserContext } from "@/contexts/UserContext";
 import { useHydrated } from "@/hooks/useHydrated";
 

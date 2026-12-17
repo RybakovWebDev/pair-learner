@@ -27,7 +27,9 @@ function Settings() {
       <h1>Settings</h1>
 
       <Section title='Theme'>
-        <SegmentSwitch label='Theme' options={THEME_OPTIONS} value={theme} onChange={setTheme} />
+        <div className={styles.theme} data-by-css={!hydrated || undefined}>
+          <SegmentSwitch label='Theme' options={THEME_OPTIONS} value={theme} onChange={setTheme} />
+        </div>
       </Section>
 
       <Section title='Game'>

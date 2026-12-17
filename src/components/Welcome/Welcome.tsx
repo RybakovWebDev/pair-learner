@@ -13,13 +13,14 @@ import Auth from "../Auth";
 
 import { donationLinks } from "@/constants";
 import { useUserContext } from "@/contexts/UserContext";
+import { onlyIf } from "@/utils/onlyIf";
 
 const SIGN_IN = "Sign in or register to start";
 
 /** The home page: what this is and the way in, with the game to try beside it, then what else there is. Everything starts
  * at the left of its card. */
 function Welcome() {
-  const { user } = useUserContext();
+  const { user, loading } = useUserContext();
 
   return (
     <div className={styles.page}>
@@ -36,16 +37,19 @@ function Welcome() {
           </h1>
           <p>Make your own word pairs in any language, or of any facts, and learn them with a quick matching game.</p>
           {/* Only on a wide screen: on a phone the demo comes first, and the card further down has the button. */}
-          <div className={styles.wayIn}>
-            {user ? (
+          {(user || loading) && (
+            <div className={styles.wayIn} data-if={onlyIf("signed-in", !user)}>
               <Link href='/learn'>
                 <Play size={24} />
                 Start learning
               </Link>
-            ) : (
+            </div>
+          )}
+          {!user && (
+            <div className={styles.wayIn} data-if={onlyIf("signed-out", loading)}>
               <Auth openButtonText={SIGN_IN} look='plain' />
-            )}
-          </div>
+            </div>
+          )}
         </div>
         <Demo />
       </div>
@@ -53,7 +57,7 @@ function Welcome() {
       <Features />
 
       {!user && (
-        <section className={styles.start} aria-labelledby='start-title'>
+        <section className={styles.start} aria-labelledby='start-title' data-if={onlyIf("signed-out", loading)}>
           <div>
             <h2 id='start-title'>Practice with your own words</h2>
             <p>With a free account, your words are saved to the cloud, for this website and your other devices.</p>

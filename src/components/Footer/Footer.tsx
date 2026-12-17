@@ -4,12 +4,13 @@ import { SOCIAL_LINKS } from "@/constants";
 import styles from "./Footer.module.css";
 
 import { useRefsContext } from "@/contexts/RefsContext";
+import { useCurrentYear } from "@/hooks/useCurrentYear";
 import ExternalLinkIcon from "../ExternalLinkIcon";
 
 function Footer() {
   const { footerRef } = useRefsContext();
 
-  const currentYear = new Date().getFullYear().toString();
+  const currentYear = useCurrentYear();
 
   return (
     <footer className={styles.wrapper}>

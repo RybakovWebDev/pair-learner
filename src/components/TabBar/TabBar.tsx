@@ -9,7 +9,7 @@ import { MENU_ITEMS } from "@/constants";
 
 /** The signed-in pages, as in the app: a bar at the bottom of a phone, within reach of the thumbs, and at the top of a
  * wider screen. */
-function TabBar() {
+function TabBar({ "data-if": dataIf }: { "data-if"?: string }) {
   const pathname = usePathname();
   // The tab that was tapped takes the highlight at once, like in an app, not when its page is there.
   const [tapped, setTapped] = useState<{ href: string; from: string } | null>(null);
@@ -22,7 +22,7 @@ function TabBar() {
   };
 
   return (
-    <nav className={styles.bar} aria-label='Pages' data-tab-bar>
+    <nav className={styles.bar} aria-label='Pages' data-tab-bar data-if={dataIf}>
       {MENU_ITEMS.map((item) => (
         // Loaded ahead, so a tap answers at once on a slow connection too. The pages hold nothing personal.
         <Link

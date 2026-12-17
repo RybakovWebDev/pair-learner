@@ -38,7 +38,7 @@ function AccountDetailsForm({ user, setUser }: AccountDetailsFormProps) {
 
   useEffect(() => {
     if (editing) inputRef.current?.focus();
-  }, [editing]);
+  }, [editing, user.id]); // until the account is known, nothing can have the focus
 
   const startEditing = (field: Field) => {
     if (isSubmitting || editing === field) return;
@@ -118,7 +118,7 @@ function AccountDetailsForm({ user, setUser }: AccountDetailsFormProps) {
             className={styles.input}
             type='email'
             autoComplete='email'
-            placeholder='Your email'
+            placeholder={user.id && "Your email"}
             minLength={5}
             maxLength={254}
             required

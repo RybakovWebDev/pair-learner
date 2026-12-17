@@ -1,9 +1,6 @@
 import { ReactNode } from "react";
-import { cookies } from "next/headers";
 import { Inter } from "next/font/google";
 import type { Metadata, Viewport } from "next";
-import { createClient } from "@/utils/supabase/server";
-import { Analytics } from "@vercel/analytics/next";
 
 import "./globals.css";
 
@@ -11,10 +8,12 @@ import { RefsProvider } from "@/contexts/RefsContext";
 
 import Header from "@/components/Header";
 import MotionPreferences from "@/components/MotionPreferences";
+import SiteAnalytics from "@/components/SiteAnalytics";
 
-import { BAR_COLORS, SITE_URL, THEME_CSS, toTheme } from "@/constants";
+import { SITE_URL, THEME_CSS } from "@/constants";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { UserProvider } from "@/contexts/UserContext";
+import { FIRST_PAINT_SCRIPT } from "@/utils/firstPaint";
 
 const inter = Inter({
   weight: ["200", "300", "400", "600", "800"],
@@ -49,52 +48,35 @@ export const metadata: Metadata = {
   },
 };
 
-const readTheme = async () => toTheme((await cookies()).get("color-theme")?.value);
+// The colour of the browser's own bar comes from firstPaint.ts: it depends on the chosen theme.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  viewportFit: "cover",
+  // Says that the site has both. Safari's "Auto dark mode" (27.3) then shouldn't recolour the light theme of someone who chose
+  // it here. Which one shows is up to THEME_CSS.
+  colorScheme: "light dark",
+};
 
-/** The browser's own bar gets the page's colour: that of the chosen theme, which needn't be the device's. */
-export async function generateViewport(): Promise<Viewport> {
-  const theme = await readTheme();
-  return {
-    width: "device-width",
-    initialScale: 1,
-    maximumScale: 5,
-    viewportFit: "cover",
-    // Says that the site has both. Safari's "Auto dark mode" (27.3) then shouldn't recolour the light theme of someone who chose
-    // it here. Which one shows is up to THEME_CSS.
-    colorScheme: "light dark",
-    themeColor:
-      theme === "auto"
-        ? [
-            { media: "(prefers-color-scheme: light)", color: BAR_COLORS.light },
-            { media: "(prefers-color-scheme: dark)", color: BAR_COLORS.dark },
-          ]
-        : BAR_COLORS[theme],
-  };
-}
-
-export default async function RootLayout({ children }: { children: ReactNode }) {
-  const theme = await readTheme();
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang='en' className={inter.variable} data-color-theme={theme}>
+    // The script changes <html> before React sees it, hence the `suppressHydrationWarning`.
+    <html lang='en' className={inter.variable} data-color-theme='dark' suppressHydrationWarning>
       <head>
         <style dangerouslySetInnerHTML={{ __html: THEME_CSS }} />
+        <script dangerouslySetInnerHTML={{ __html: FIRST_PAINT_SCRIPT }} />
       </head>
       <body>
-        <UserProvider initialUser={user}>
+        <UserProvider>
           <RefsProvider>
-            <ThemeProvider initialTheme={theme}>
+            <ThemeProvider>
               <MotionPreferences>
                 <Header />
                 {children}
               </MotionPreferences>
             </ThemeProvider>
-            <Analytics />
+            <SiteAnalytics />
           </RefsProvider>
         </UserProvider>
       </body>

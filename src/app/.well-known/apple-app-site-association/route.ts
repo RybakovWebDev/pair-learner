@@ -10,7 +10,7 @@ import { NextResponse } from "next/server";
 // verifyOtp with the token_hash. Password resets ("recovery") and email changes stay on the site.
 //
 // "8GL7JQPUP6" is the Apple developer team, "app.pairlearner.ios" the app's bundle id.
-// It must be served as JSON, without a redirect, which is why it is a route and not a file in /public.
+// It must be served as JSON, without a redirect. Its name doesn't say that it is, so vercel.json does.
 const association = {
   applinks: {
     details: [

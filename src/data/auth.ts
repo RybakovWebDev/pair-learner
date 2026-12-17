@@ -1,7 +1,6 @@
-"use server";
+import type { EmailOtpType, User } from "@supabase/supabase-js";
 
-import { createClient } from "@/utils/supabase/server";
-import { User } from "@supabase/supabase-js";
+import { supabase } from "@/utils/supabase/client";
 
 // 254 characters is the longest a valid email address can be.
 const MAX_EMAIL_LENGTH = 254;
@@ -22,8 +21,6 @@ export async function login(email: string, password: string) {
     return { error: validationError };
   }
 
-  const supabase = await createClient();
-
   const { data, error } = await supabase.auth.signInWithPassword({
     email,
     password,
@@ -37,8 +34,6 @@ export async function login(email: string, password: string) {
 }
 
 export async function signInWithGoogle(credential: string): Promise<{ error?: string; user: User | null }> {
-  const supabase = await createClient();
-
   const { data, error } = await supabase.auth.signInWithIdToken({
     provider: "google",
     token: credential,
@@ -53,8 +48,6 @@ export async function signInWithGoogle(credential: string): Promise<{ error?: st
 
 /** `nonce` is the original of the fingerprint Apple put in the token. Supabase compares them, so a token works only once. */
 export async function signInWithApple(token: string, nonce: string): Promise<{ error?: string; user: User | null }> {
-  const supabase = await createClient();
-
   const { data, error } = await supabase.auth.signInWithIdToken({
     provider: "apple",
     token,
@@ -73,8 +66,6 @@ export async function register(email: string, password: string) {
   if (validationError) {
     return { error: validationError };
   }
-
-  const supabase = await createClient();
 
   const { data, error } = await supabase.auth.signUp({
     email,
@@ -97,8 +88,6 @@ export async function sendMagicLink(email: string) {
     return { error: validationError };
   }
 
-  const supabase = await createClient();
-
   const { error } = await supabase.auth.signInWithOtp({
     email,
     options: {
@@ -119,8 +108,6 @@ export async function resetPassword(email: string) {
     return { error: validationError };
   }
 
-  const supabase = await createClient();
-
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/confirm`,
   });
@@ -130,4 +117,16 @@ export async function resetPassword(email: string) {
   }
 
   return { success: true };
+}
+
+/** Uses the one-time code in the address of a link from an email. Returns where to go next. */
+export async function confirmEmailLink(search: string): Promise<string> {
+  const params = new URLSearchParams(search);
+  const token_hash = params.get("token_hash");
+  const type = params.get("type") as EmailOtpType | null;
+  if (!token_hash || !type) return "/?error=auth_error";
+
+  const { error } = await supabase.auth.verifyOtp({ type, token_hash });
+  if (error) return "/?error=auth_error";
+  return type === "recovery" ? "/account?reset=true" : "/";
 }

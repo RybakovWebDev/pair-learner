@@ -25,3 +25,22 @@
     box-shadow: inset 0 0 0 2px var(--color-hover-border);
   }
 }
+
+.sun,
+:global(html[data-color-theme="light"]) .moon {
+  display: none;
+}
+
+:global(html[data-color-theme="light"]) .sun {
+  display: block;
+}
+
+@media (prefers-color-scheme: light) {
+  :global(html[data-color-theme="auto"]) .sun {
+    display: block;
+  }
+
+  :global(html[data-color-theme="auto"]) .moon {
+    display: none;
+  }
+}

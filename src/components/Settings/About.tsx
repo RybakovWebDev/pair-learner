@@ -6,11 +6,14 @@ import { ArrowUpRight, ChevronRight, Globe, HelpCircle, Home, Linkedin, Mail, Sh
 import styles from "./Settings.module.css";
 
 import { donationLinks, SOCIAL_LINKS, supportEmail } from "@/constants";
+import { useCurrentYear } from "@/hooks/useCurrentYear";
 
 const socialLink = (slug: string) => SOCIAL_LINKS.find((link) => link.slug === slug)!.href;
 
 /** What the footer says on the home page, as a card: these pages have no footer, like the app's. */
 function About() {
+  const year = useCurrentYear();
+
   return (
     <div className={styles.about}>
       <div className={styles.site}>
@@ -18,7 +21,7 @@ function About() {
           <Image src='/icon-192x192.png' alt='' width={44} height={44} />
           <p>
             <strong>Pair Learner</strong>
-            <span className={styles.detail}>© {new Date().getFullYear()} Andrey Rybakov</span>
+            <span className={styles.detail}>© {year} Andrey Rybakov</span>
           </p>
         </div>
         <div className={styles.tips}>

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// Signing in with Apple. Apple's own window and the server action are stand-ins; nothing here reaches Apple or Supabase.
+// Signing in with Apple. Apple's own window and the request to Supabase are stand-ins; nothing here reaches Apple or Supabase.
 import { createHash } from "node:crypto";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -10,7 +10,7 @@ const { signInWithApple, router, setUser } = vi.hoisted(() => ({
   router: { push: vi.fn() },
   setUser: vi.fn(),
 }));
-vi.mock("@/app/actions/auth", () => ({ signInWithApple }));
+vi.mock("@/data/auth", () => ({ signInWithApple }));
 vi.mock("@/contexts/UserContext", () => ({ useUserContext: () => ({ setUser }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("next/script", () => ({ default: () => null }));

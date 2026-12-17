@@ -8,16 +8,19 @@ import Settings from "@/components/Settings";
 import { THEME_CSS, toTheme } from "@/constants";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 
-const open = (theme?: string) =>
+const open = () =>
   render(
-    <ThemeProvider initialTheme={toTheme(theme)}>
+    <ThemeProvider>
       <Settings />
     </ThemeProvider>,
   );
 const radio = (name: string) => screen.getByRole("radio", { name }) as HTMLInputElement;
 const toggle = (name: RegExp) => screen.getByRole("checkbox", { name }) as HTMLInputElement;
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  document.documentElement.removeAttribute("data-color-theme");
+});
 afterEach(() => cleanup());
 
 it("is dark unless something else was chosen", () => {
