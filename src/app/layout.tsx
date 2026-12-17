@@ -14,6 +14,7 @@ import { SITE_URL, THEME_CSS } from "@/constants";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { UserProvider } from "@/contexts/UserContext";
 import { FIRST_PAINT_SCRIPT } from "@/utils/firstPaint";
+import { SCROLL_BACK_SCRIPT } from "@/utils/scrollBack";
 
 const inter = Inter({
   weight: ["200", "300", "400", "600", "800"],
@@ -79,6 +80,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <SiteAnalytics />
           </RefsProvider>
         </UserProvider>
+        <script dangerouslySetInnerHTML={{ __html: SCROLL_BACK_SCRIPT }} />
       </body>
     </html>
   );

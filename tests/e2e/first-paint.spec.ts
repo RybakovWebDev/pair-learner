@@ -97,6 +97,21 @@ for (const [name, viewport] of [["phone", PHONE], ["desktop", DESKTOP]] as const
   });
 }
 
+test("a refresh in the middle of a page is there from the first paint; another page starts at its top", async ({ page }) => {
+  // Safari goes back by itself only once the page has shown its top. Chrome doesn't at all, when told so here.
+  await page.addInitScript(() => {
+    history.scrollRestoration = "manual";
+    document.addEventListener("DOMContentLoaded", () => (document.documentElement.dataset.at = String(scrollY)));
+  });
+  await page.setViewportSize(PHONE);
+  await openWithoutScripts(page, "/");
+  await page.evaluate(() => scrollTo(0, 900));
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-at", "900");
+  await page.goto("/privacy");
+  await expect(page.locator("html")).toHaveAttribute("data-at", "0");
+});
+
 test("a link from an email that no longer works leads to the home page", async ({ page }) => {
   await page.goto("/auth/confirm?token_hash=not-a-real-one&type=email");
   await expect(page).toHaveURL(/\/\?error=auth_error$/);
