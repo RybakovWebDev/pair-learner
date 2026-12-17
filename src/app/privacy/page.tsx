@@ -22,7 +22,7 @@ export default function Privacy() {
           <h1>Privacy policy</h1>
           <p className={styles.updated}>
             Pair Learner for iPhone, iPad and Mac, and the pairlearner.app website. Last updated{" "}
-            <time dateTime='2026-12-17'>17 December 2026</time>.
+            <time dateTime='2026-12-18'>18 December 2026</time>.
           </p>
         </header>
 
@@ -93,7 +93,8 @@ export default function Privacy() {
           <p>
             Your synced data stays in your account until you delete it or close the account. Signing out or removing the
             app doesn’t delete your account. If you keep a copy on your device when you sign out, changes you make may
-            sync when you sign back in. Copies on other devices and in backups may remain after deletion.
+            sync when you sign back in. Copies on other devices and in backups may remain after deletion. Our own backups
+            are deleted after about 90 days.
           </p>
         </section>
 
