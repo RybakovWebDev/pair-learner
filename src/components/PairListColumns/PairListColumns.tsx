@@ -111,7 +111,10 @@ function BoardSlot({ slot, dealId, arrival, rises, children }: BoardSlotProps) {
       className={styles.slot}
       data-rises={shown.rises || undefined}
       // Once only: moving the board within the page would play it again.
-      onAnimationEnd={(e) => e.target === e.currentTarget && setShown((now) => ({ ...now, rises: false }))}
+      onAnimationEnd={(e) => {
+        if (e.target === e.currentTarget) setShown((now) => ({ ...now, rises: false }));
+        else if ((e.target as HTMLElement).hasAttribute("data-fades-in")) setShown((now) => ({ ...now, fadesIn: false }));
+      }}
     >
       <div ref={fadeRef} className={styles.slot}>
         {children({ current: contentOf(slot), previous: shown.previous, fadesIn: shown.fadesIn })}

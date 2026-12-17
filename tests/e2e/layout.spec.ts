@@ -165,6 +165,51 @@ test("Start glides to its new place, and a word can be picked meanwhile", async 
   expect((await page.getByRole("button", { name: "Start" }).boundingBox())!.y).toBeCloseTo(result.before, 0);
 });
 
+test("Start and Stop travel without a bump at the end or blinking words, and the tabs come back after", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto("/learn");
+  await expectBoardReady(page);
+  await page.getByRole("button", { name: "Refresh list" }).click(); // words that faded in are the ones that blinked
+  await page.waitForTimeout(600);
+
+  /** Presses the button like a finger, and films the next 700 ms. */
+  const film = async (name: string) => {
+    const button = page.getByRole("button", { name, exact: true });
+    const at = (await button.boundingBox())!;
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(80);
+    const frames = button.evaluate(async (el) => {
+      const seen: { top: number; word: number; tabs: number }[] = [];
+      for (const start = performance.now(); performance.now() - start < 900; ) {
+        await new Promise(requestAnimationFrame);
+        const bar = document.querySelector("[data-tab-bar]")!;
+        seen.push({
+          top: el.getBoundingClientRect().top,
+          word: Number(getComputedStyle(document.querySelector("main button[aria-pressed] [data-text]")!).opacity),
+          tabs: bar.getClientRects().length && getComputedStyle(bar).visibility === "visible" ? Number(getComputedStyle(bar).opacity) : 0,
+        });
+      }
+      return seen;
+    });
+    await page.waitForTimeout(50);
+    await page.mouse.up();
+    return frames;
+  };
+
+  for (const name of ["Start", "Stop"]) {
+    const frames = await film(name);
+    const last = frames.at(-1)!.top;
+    const arrived = frames.findIndex((frame) => Math.abs(frame.top - last) < 1);
+    for (const frame of frames.slice(arrived)) expect(Math.abs(frame.top - last), name).toBeLessThan(1);
+    expect(Math.min(...frames.map((frame) => frame.word)), name).toBe(1);
+    if (name === "Start") continue;
+    const left = frames.findIndex((frame) => Math.abs(frame.top - frames[0].top) > 10);
+    expect(Math.max(...frames.slice(left, arrived).map((frame) => frame.tabs))).toBe(0);
+    expect(frames.at(-1)!.tabs).toBe(1);
+  }
+});
+
 test("R brings other words, and the keys on the buttons show for a moment, then under the mouse", async ({ page }) => {
   await page.setViewportSize(DESKTOP);
   await page.goto("/learn");

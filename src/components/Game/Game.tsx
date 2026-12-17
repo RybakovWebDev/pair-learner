@@ -121,6 +121,10 @@ function Game() {
     return () => document.removeEventListener("keydown", handleKey);
   }, [isGameRunning, canStart]);
 
+  // After a round the tabs wait until Start is back in its place: see TabBar.module.css.
+  const [hasPlayed, setHasPlayed] = useState(false);
+  if (isGameRunning && !hasPlayed) setHasPlayed(true);
+
   // The buttons say which key does the same for a moment when they appear, and later under the mouse.
   const [showsKeys, setShowsKeys] = useState(true);
   const [keysFor, setKeysFor] = useState(isGameRunning);
@@ -317,7 +321,7 @@ function Game() {
 
   return (
     // The chosen number of rows is only known in the browser: until then the server's page shows just its title.
-    <section ref={pageRef} className={styles.page} data-bare={!hydrated || undefined} aria-busy={isWaiting || undefined}>
+    <section ref={pageRef} className={styles.page} data-bare={!hydrated || undefined} data-played={hasPlayed || undefined} aria-busy={isWaiting || undefined}>
       {[
         <h1 key='title'>Learn</h1>,
         // When only the tags leave too few pairs, the settings stay where they are: that's where the tags are ticked.

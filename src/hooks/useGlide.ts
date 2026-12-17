@@ -1,7 +1,8 @@
 import { useCallback, useRef } from "react";
 
-const DURATION = 260;
-const EASING = "cubic-bezier(0.3, 0.1, 0.1, 1)";
+// As close as a curve gets to the spring the app moves these with (0.3 s, bounce 0.15).
+const DURATION = 300;
+const EASING = "cubic-bezier(0.35, 0.4, 0.15, 1)";
 
 const uprightSize = (el: Element) => parseFloat(getComputedStyle(el).fontSize);
 
@@ -18,6 +19,9 @@ export function useGlide() {
   const parts = () => [...(ref.current?.querySelectorAll<HTMLElement>("li, [data-glides]") ?? [])];
   const textOf = (part: Element) => part.querySelector("[data-text]");
 
+  /** Ends the wait for the new page to be drawn, if there is one: see below. */
+  const release = useRef<() => void>(undefined);
+
   const measure = useCallback(() => {
     before.current = new Map(
       parts().map((part) => {
@@ -30,36 +34,61 @@ export function useGlide() {
   const glide = useCallback(() => {
     const from = before.current;
     before.current = new Map();
+    release.current?.();
     if (!ref.current?.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     // All measured before the first one is moved: the browser then works out the layout only once.
     const moves = parts().flatMap((part) => {
       const old = from.get(part);
       const now = part.getBoundingClientRect();
       if (!old || !old.rect.width || !now.width) return [];
-      const text = textOf(part);
-      return [{ part, old, now, text, grow: text && old.fontSize ? old.fontSize / uprightSize(text) : 1 }];
-    });
-    for (const { part, old, now, text, grow } of moves) {
+      const text = textOf(part) as HTMLElement | null;
       const x = old.rect.width / now.width;
       const y = old.rect.height / now.height;
-      const timing = { duration: DURATION, easing: EASING };
-      const motion = part.animate(
-        [
-          {
-            transformOrigin: "0 0",
-            transform: `translate(${old.rect.left - now.left}px, ${old.rect.top - now.top}px) scale(${x}, ${y})`,
-          },
-          { transformOrigin: "0 0", transform: "none" },
-        ],
-        timing,
-      );
-      // Start turns into Stop as it leaves: the second click of a double click mustn't catch it on its way.
+      const grow = text && old.fontSize ? old.fontSize / uprightSize(text) : 1;
+      return {
+        part,
+        start: `translate(${old.rect.left - now.left}px, ${old.rect.top - now.top}px) scale(${x}, ${y})`,
+        text,
+        textStart: `scale(${grow / x}, ${grow / y})`,
+      };
+    });
+
+    // Everything is held in its old place until the new page has been drawn, and only then sets off. Safari's clock runs
+    // while it draws, which takes a phone a few frames: the parts would first be seen well on their way.
+    for (const { part, start, text, textStart } of moves) {
+      part.style.transformOrigin = "0 0"; // (as a part of the animation, Safari wouldn't leave it to the graphics chip)
       if (part.hasAttribute("data-glides")) {
+        // Start turns into Stop as it leaves: the second click of a double click mustn't catch it on its way.
         part.style.pointerEvents = "none";
-        motion.onfinish = motion.oncancel = () => (part.style.pointerEvents = "");
+        // It's also still coming up from the press, which would show as a bump once it has arrived.
+        part.style.transitionProperty = "background-color, box-shadow";
       }
-      text?.animate([{ transform: `scale(${grow / x}, ${grow / y})` }, { transform: "none" }], timing);
+      part.style.transform = start;
+      if (text) text.style.transform = textStart;
     }
+    const letGo = () => {
+      cancelAnimationFrame(frame);
+      release.current = undefined;
+      for (const { part, text } of moves) {
+        part.style.transform = "";
+        if (text) text.style.transform = "";
+      }
+    };
+    const setOff = () => {
+      letGo();
+      const timing = { duration: DURATION, easing: EASING };
+      for (const { part, start, text, textStart } of moves) {
+        const motion = part.animate([{ transform: start }, { transform: "none" }], timing);
+        text?.animate([{ transform: textStart }, { transform: "none" }], timing);
+        if (!part.hasAttribute("data-glides")) continue;
+        motion.onfinish = motion.oncancel = () => {
+          part.style.pointerEvents = "";
+          part.style.transitionProperty = "";
+        };
+      }
+    };
+    release.current = letGo;
+    let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(setOff)));
   }, []);
 
   return { ref, measure, glide };
