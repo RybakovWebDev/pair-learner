@@ -90,14 +90,40 @@
 
 .control .confirm {
   left: var(--travel);
-  color: var(--color-text-danger);
-  animation: appear 200ms ease-out 80ms backwards;
 }
 
-@keyframes appear {
-  from {
-    color: transparent;
-  }
+/* Moves exactly as the second drop does (`.layer span + span`), and shows from 40% to 90% of the way: before that it would lie
+   over the first button. Above both buttons, also the one with the keyboard's focus. */
+.word {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 32px;
+  width: 64px;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: transparent;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 2;
+  transition:
+    left 180ms ease-out,
+    color 65ms linear 11ms;
+}
+
+.control[data-moving] .word,
+.control[data-asking] .word {
+  visibility: visible;
+}
+
+.control[data-asking] .word {
+  left: var(--travel);
+  color: var(--color-text-danger);
+  transition:
+    left 320ms cubic-bezier(0.3, 1.25, 0.6, 1),
+    color 85ms linear 35ms;
 }
 
 /* While they move, the buttons are see-through and the drops show behind them. */
@@ -169,8 +195,8 @@
   }
 
   .control button svg > *,
-  .control .confirm {
+  .control .word,
+  .control[data-asking] .word {
     transition: none;
-    animation: none;
   }
 }

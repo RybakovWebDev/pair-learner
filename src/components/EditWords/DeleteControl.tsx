@@ -18,7 +18,10 @@ interface DeleteControlProps {
  * is Cancel too.
  *
  * The drops are blurred together and cut off at half strength (`#drops`, in `DropFilter`), which joins them with a neck
- * while they're close. That picture has soft edges, so it only shows while they move; at rest there are plain buttons. */
+ * while they're close. That picture has soft edges, so it only shows while they move; at rest there are plain buttons.
+ *
+ * The word "Delete" is apart from its button: it travels inside the second drop, while the button is in its final place at
+ * once, away from the first press. */
 function DeleteControl({ isAsking, onAsk, onConfirm, onCancel }: DeleteControlProps) {
   const [wasAsking, setWasAsking] = useState(isAsking);
   const [isMoving, setIsMoving] = useState(false);
@@ -74,10 +77,11 @@ function DeleteControl({ isAsking, onAsk, onConfirm, onCancel }: DeleteControlPr
         <X size={18} />
       </button>
       {isAsking && (
-        <button type='button' aria-label='Confirm delete' className={styles.confirm} onClick={onConfirm} onPointerEnter={stir}>
-          Delete
-        </button>
+        <button type='button' aria-label='Confirm delete' className={styles.confirm} onClick={onConfirm} onPointerEnter={stir} />
       )}
+      <span className={styles.word} aria-hidden='true'>
+        Delete
+      </span>
     </div>
   );
 }

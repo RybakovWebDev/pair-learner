@@ -654,6 +654,96 @@ test("deleting and tagging a pair animate without layers, which jump in Safari",
   }
 });
 
+test("\"Delete\" travels inside its pill, and shows only once that has come out", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto("/edit");
+  const card = page.locator("main li").filter({ has: page.locator('input[id^="word1-"]') }).first();
+  await expect(card).toBeVisible();
+
+  // Where the pill and the word are, and how solid the word is, at every frame from the click on.
+  const watch = (name: string) =>
+    card.getByRole("button", { name, exact: true }).evaluate(async (button: HTMLElement) => {
+      const control = button.parentElement!;
+      const pill = control.querySelector('[data-layer="outline"] span:last-child')!;
+      const word = [...control.querySelectorAll("span")].find((el) => el.textContent === "Delete")!;
+      const start = control.getBoundingClientRect().left;
+      const frames: { pill: number; word: number; alpha: number; isShown: boolean }[] = [];
+      button.click();
+      for (const end = performance.now() + 450; performance.now() < end; ) {
+        await new Promise(requestAnimationFrame);
+        const { color, visibility } = getComputedStyle(word);
+        const alpha = color.match(/(?:,|\/)\s*([\d.]+)\)$/);
+        frames.push({
+          pill: pill.getBoundingClientRect().left - start,
+          word: word.getBoundingClientRect().left - start,
+          alpha: color.startsWith("rgba") || color.includes("/") ? Number(alpha![1]) : 1,
+          isShown: visibility === "visible",
+        });
+      }
+      return frames;
+    });
+
+  const opening = await watch("Delete");
+  expect(opening.some(({ word }) => word > 2 && word < 70), "seen on its way").toBe(true);
+  for (const { pill, word, alpha } of opening) {
+    expect(Math.abs(word - pill)).toBeLessThanOrEqual(1);
+    if (pill < 20) expect(alpha).toBeLessThan(0.1);
+  }
+  expect(opening.at(-1)).toMatchObject({ alpha: 1, isShown: true });
+  expect(opening.at(-1)!.word).toBeCloseTo(72, 0);
+
+  const closing = await watch("Cancel delete");
+  for (const { pill, word } of closing) expect(Math.abs(word - pill)).toBeLessThanOrEqual(1);
+  expect(closing.at(-1)).toMatchObject({ alpha: 0, isShown: false });
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const { word, alpha } of (await watch("Delete")).slice(1)) expect([word, alpha]).toEqual([72, 1]);
+});
+
+test("names in a list of tags make room for the ticks only while there is one", async ({ page }) => {
+  const { supabase, userId } = await testAccountClient();
+  const names = ["a", "b"].map((letter) => `${E2E_PREFIX}room-${letter}`);
+  await supabase.from("tags").insert(names.map((name) => ({ name, user_id: userId })));
+  try {
+    await page.setViewportSize(PHONE);
+    await page.goto("/edit");
+    const card = page.locator("main li").filter({ has: page.locator('input[id^="word1-"]') }).first();
+    await card.getByRole("button", { name: /^Tags:/ }).click();
+    const boxes = names.map((name) => card.getByRole("checkbox", { name }));
+    await page.waitForTimeout(400); // open
+
+    // How far each name is from the left end of its row, at every frame after a click.
+    const insets = (box: Locator, isClicked = true) =>
+      box.evaluate(async (input: HTMLElement, isClicked) => {
+        const rows = [...input.closest('[role="group"]')!.querySelectorAll("label")];
+        const seen: number[][] = [];
+        if (isClicked) input.click();
+        for (const end = performance.now() + 450; performance.now() < end; ) {
+          await new Promise(requestAnimationFrame);
+          seen.push(rows.map((row) => row.querySelector("span")!.getBoundingClientRect().left - row.getBoundingClientRect().left));
+        }
+        return seen;
+      }, isClicked);
+
+    expect((await insets(boxes[0], false)).at(-1)).toEqual([16, 16]);
+    const first = await insets(boxes[0]);
+    expect(first.some(([left]) => left > 17 && left < 43), "slides").toBe(true);
+    expect(first.at(-1)).toEqual([44, 44]);
+    for (const frame of await insets(boxes[1])) expect(frame).toEqual([44, 44]); // a second tick moves nothing
+    for (const frame of await insets(boxes[0])) expect(frame).toEqual([44, 44]);
+    expect((await insets(boxes[1])).at(-1)).toEqual([16, 16]);
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const still = await insets(boxes[0]);
+    expect(still.every(([left]) => left === 16 || left === 44), "jumps with reduced motion").toBe(true);
+    expect(still.at(-1)).toEqual([44, 44]);
+    await insets(boxes[0]);
+    await page.waitForTimeout(500); // saved
+  } finally {
+    await cleanupE2EData(supabase);
+  }
+});
+
 test("a selected card's highlight is inside the card, where nothing can cut it off", async ({ page }) => {
   await page.setViewportSize(PHONE);
   await page.goto("/edit");
