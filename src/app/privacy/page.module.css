@@ -51,3 +51,36 @@
   font-size: 0.875rem;
 }
 
+
+.article section p + p,
+.table + p {
+  margin-top: 0.75rem;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.table tr {
+  border-bottom: 1px solid var(--color-background-highlight);
+}
+
+.table th,
+.table td {
+  padding: 0.625rem 0.25rem;
+  text-align: center;
+  font-weight: 600;
+}
+
+.table tbody th {
+  padding-left: 0;
+  text-align: left;
+  font-weight: 400;
+}
+
+.table .no {
+  font-weight: 400;
+  opacity: 0.7;
+}

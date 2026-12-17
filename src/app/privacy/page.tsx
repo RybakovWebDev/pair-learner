@@ -13,6 +13,17 @@ export const metadata = {
   alternates: { canonical: "/privacy" },
 };
 
+/** What is collected with each way of using Pair Learner: local (app only), email, Apple, Google. As in the app. */
+const COLLECTED: [string, boolean, boolean, boolean, boolean][] = [
+  ["Word pairs and tags", false, true, true, true],
+  ["Email address", false, true, true, true],
+  ["Account ID", false, true, true, true],
+  ["Connection details, such as your IP address", false, true, true, true],
+  ["Sign-in ID from Apple or Google", false, false, true, true],
+  ["Name and link to profile picture", false, false, false, true],
+  ["Extra data collected by Google, see below", false, false, false, true],
+];
+
 /** The public privacy policy for the website and the app (iPhone, iPad and Mac). The app shows the same text offline. */
 export default function Privacy() {
   return (
@@ -30,6 +41,53 @@ export default function Privacy() {
           You can use the Pair Learner app without an account. In Local only mode, your words and tags stay on your
           device. The app doesn’t send them to me or to a server.
         </p>
+
+        <section>
+          <h2 id='collected'>What each option collects</h2>
+          <table className={styles.table} aria-labelledby='collected'>
+            <thead>
+              <tr>
+                <td />
+                {["Local", "Email", "Apple", "Google"].map((option) => (
+                  <th key={option} scope='col'>
+                    {option}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {COLLECTED.map(([data, ...options]) => (
+                <tr key={data}>
+                  <th scope='row'>{data}</th>
+                  {options.map((isCollected, index) => (
+                    <td key={index} className={isCollected ? undefined : styles.no}>
+                      {isCollected ? "Yes" : "No"}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>
+            Local means using the app without an account. The website always needs an account. With Apple, you can hide
+            your email address.
+          </p>
+        </section>
+
+        <section>
+          <h2>If you use Google sign-in</h2>
+          <p>
+            In the app, Google sign-in uses Google’s own software, which is part of the app. It contacts Google only when
+            you choose to sign in with Google. Google says this software may then collect your phone number, approximate
+            location, a device ID and usage data, for sign-in and analytics. Pair Learner doesn’t ask for any of this and
+            doesn’t receive it. It’s the reason these appear in the app’s App Store privacy details. To avoid it, use the
+            app without an account, or sign in with Apple or by email.
+          </p>
+          <p>
+            The website’s sign-in page loads its Google button from Google. Google can then see connection details such as
+            your IP address, and may use cookies, even if you sign in another way.
+          </p>
+        </section>
 
         <section>
           <h2>On your device</h2>
@@ -101,7 +159,7 @@ export default function Privacy() {
         <section>
           <h2>Contact</h2>
           <p>
-            I’m Andrey Rybakov, the developer behind Pair Learner. You’re welcome to email me for any of these reasons.
+            I’m Andrey Rybakov, the developer behind Pair Learner. You’re welcome to email me for any of these reasons:
           </p>
           <ul>
             <li>You have a question about privacy.</li>
