@@ -557,7 +557,8 @@ test.describe("signed out", () => {
   });
 
   test("the feature cards' pictures are at least twice as large on a wide screen", async ({ page }) => {
-    const picture = page.locator("main li svg").first();
+    // (Not a star of the demo: the word buttons carry theirs, hidden until a match.)
+    const picture = page.locator("main li", { hasText: "Build your collection" }).locator("svg").first();
     await page.setViewportSize(PHONE);
     await page.goto("/");
     // Each play draws a new picture, so there may be none to measure for an instant.

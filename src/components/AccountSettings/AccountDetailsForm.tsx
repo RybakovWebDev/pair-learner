@@ -9,6 +9,7 @@ import ActionButton from "../ActionButton";
 import { SectionNote, SectionRow } from "../Section";
 
 import { changeEmail, changePassword } from "@/data/account";
+import { useI18n } from "@/i18n/I18n";
 
 type Field = "email" | "password";
 type Message = { field: Field; text: string; isError?: boolean };
@@ -20,6 +21,7 @@ interface AccountDetailsFormProps {
 
 /** The email and password rows on the account page. One is changed at a time, each with its own Save and Cancel. */
 function AccountDetailsForm({ user, setUser }: AccountDetailsFormProps) {
+  const { t } = useI18n();
   const [editing, setEditing] = useState<Field | null>(null);
   const [draft, setDraft] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -32,9 +34,9 @@ function AccountDetailsForm({ user, setUser }: AccountDetailsFormProps) {
     if (new URLSearchParams(window.location.search).get("reset") === "true") {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- only the browser knows the address
       setEditing("password");
-      setMessage({ field: "password", text: "Please set your new password" });
+      setMessage({ field: "password", text: t("Please set your new password") });
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (editing) inputRef.current?.focus();
@@ -62,7 +64,7 @@ function AccountDetailsForm({ user, setUser }: AccountDetailsFormProps) {
     setMessage(null);
 
     if (!value || (field === "email" && value === user.email)) {
-      setMessage({ field, text: "No changes made." });
+      setMessage({ field, text: t("No changes made.") });
       setEditing(null);
       return;
     }
@@ -76,8 +78,8 @@ function AccountDetailsForm({ user, setUser }: AccountDetailsFormProps) {
         field,
         text:
           field === "email"
-            ? `Please check ${value} for a confirmation link.`
-            : "Your password has been changed.",
+            ? t("Please check {email} for a confirmation link.", { email: value })
+            : t("Your password has been changed."),
       });
       setEditing(null);
       setDraft("");
@@ -91,10 +93,10 @@ function AccountDetailsForm({ user, setUser }: AccountDetailsFormProps) {
   const saveAndCancel = (
     <div className={styles.saveAndCancel}>
       <ActionButton type='submit' icon={<Check size={20} />} busy={isSubmitting}>
-        {isSubmitting ? "Saving..." : "Save"}
+        {isSubmitting ? t("Saving...") : t("Save")}
       </ActionButton>
       <ActionButton icon={<X size={20} />} onClick={cancel} disabled={isSubmitting}>
-        Cancel
+        {t("Cancel")}
       </ActionButton>
     </div>
   );
@@ -111,14 +113,14 @@ function AccountDetailsForm({ user, setUser }: AccountDetailsFormProps) {
     <>
       <SectionRow>
         <form className={styles.form} onSubmit={save}>
-          <label htmlFor='account-email'>Email</label>
+          <label htmlFor='account-email'>{t("Email")}</label>
           <input
             id='account-email'
             ref={editing === "email" ? inputRef : undefined}
             className={styles.input}
             type='email'
             autoComplete='email'
-            placeholder={user.id && "Your email"}
+            placeholder={user.id && t("Your email")}
             minLength={5}
             maxLength={254}
             required
@@ -132,13 +134,13 @@ function AccountDetailsForm({ user, setUser }: AccountDetailsFormProps) {
             saveAndCancel
           ) : (
             <ActionButton icon={<Mail size={20} />} onClick={() => startEditing("email")} disabled={isSubmitting}>
-              Change email
+              {t("Change email")}
             </ActionButton>
           )}
         </form>
         {messageFor("email")}
         <SectionNote>
-          A confirmation link is sent to the new address. Your email changes once you open it.
+          {t("A confirmation link is sent to the new address. Your email changes once you open it.")}
         </SectionNote>
       </SectionRow>
 
@@ -146,7 +148,7 @@ function AccountDetailsForm({ user, setUser }: AccountDetailsFormProps) {
         <form className={styles.form} onSubmit={save}>
           {editing === "password" ? (
             <>
-              <label htmlFor='account-password'>New password</label>
+              <label htmlFor='account-password'>{t("New password")}</label>
               <div className={styles.passwordWrapper}>
                 <input
                   id='account-password'
@@ -154,7 +156,7 @@ function AccountDetailsForm({ user, setUser }: AccountDetailsFormProps) {
                   className={styles.input}
                   type={showPassword ? "text" : "password"}
                   autoComplete='new-password'
-                  placeholder='New password'
+                  placeholder={t("New password")}
                   minLength={6}
                   maxLength={65}
                   readOnly={isSubmitting}
@@ -165,7 +167,7 @@ function AccountDetailsForm({ user, setUser }: AccountDetailsFormProps) {
                   type='button'
                   className={styles.passwordVisibility}
                   onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? t("Hide password") : t("Show password")}
                 >
                   {showPassword ? (
                     <Eye size={20} color='var(--color-placeholder)' />
@@ -178,17 +180,16 @@ function AccountDetailsForm({ user, setUser }: AccountDetailsFormProps) {
             </>
           ) : (
             <>
-              <p className={styles.rowTitle}>Password</p>
+              <p className={styles.rowTitle}>{t("Password")}</p>
               <ActionButton icon={<Key size={20} />} onClick={() => startEditing("password")} disabled={isSubmitting}>
-                Change password
+                {t("Change password")}
               </ActionButton>
             </>
           )}
         </form>
         {messageFor("password")}
         <SectionNote>
-          At least 6 characters. You can set a password even if you sign in with Apple, Google or a Magic Link; both
-          ways will then work.
+          {t("At least 6 characters. You can set a password even if you sign in with Apple, Google or a Magic Link; both ways will then work.")}
         </SectionNote>
       </SectionRow>
     </>

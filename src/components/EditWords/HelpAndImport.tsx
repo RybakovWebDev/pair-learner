@@ -9,8 +9,10 @@ import Key from "../Key";
 import { SectionCard, SectionRow } from "../Section";
 
 import type { Pair } from "@/constants";
-import { grouped, handleFileImport, MAX_PAIRS } from "@/utils/fileUtils";
+import { handleFileImport, MAX_PAIRS } from "@/utils/fileUtils";
+import { msg } from "@/i18n/translate";
 import { AnimateChangeInHeight } from "@/utils/helpers";
+import { useI18n } from "@/i18n/I18n";
 
 interface HelpAndImportProps {
   userId: string;
@@ -23,6 +25,7 @@ interface HelpAndImportProps {
 
 /** The card above the Words / Tags switch: how the page works, and importing a file. */
 function HelpAndImport({ userId, isOff, isImporting, onImportingChange, onImported, scrollToList }: HelpAndImportProps) {
+  const { t } = useI18n();
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
   const [progress, setProgress] = useState<{ saved: number; total: number } | null>(null);
@@ -60,7 +63,7 @@ function HelpAndImport({ userId, isOff, isImporting, onImportingChange, onImport
           onClick={() => setIsHelpOpen(!isHelpOpen)}
         >
           <HelpCircle size={22} />
-          How this page works
+          {t("How this page works")}
           <ChevronDown size={20} data-open={isHelpOpen || undefined} />
         </button>
         <AnimateChangeInHeight className={styles.helpFold}>
@@ -75,7 +78,7 @@ function HelpAndImport({ userId, isOff, isImporting, onImportingChange, onImport
           accept='.csv,.xlsx,.xls'
           onChange={importFile}
           hidden
-          aria-label='Import word pairs from CSV or Excel file'
+          aria-label={t("Import word pairs from CSV or Excel file")}
         />
         <ActionButton
           icon={<Download size={20} />}
@@ -88,10 +91,10 @@ function HelpAndImport({ userId, isOff, isImporting, onImportingChange, onImport
         >
           <span className={styles.importLabel}>
             {progress?.saved
-              ? `Importing ${grouped(progress.saved)} of ${grouped(progress.total)}`
+              ? t("Importing {saved} of {total}", { saved: progress.saved, total: progress.total })
               : isImporting
-                ? "Importing..."
-                : "Import word pairs"}
+                ? t("Importing...")
+                : t("Import word pairs")}
           </span>
         </ActionButton>
         <div aria-live='polite' className={styles.message}>
@@ -103,68 +106,77 @@ function HelpAndImport({ userId, isOff, isImporting, onImportingChange, onImport
 }
 
 const SHORTCUTS: [keys: string[], what: string][] = [
-  [["N"], "Add a pair, or a tag in the Tags section"],
-  [["S"], "Search"],
-  [["←", "→"], "Highlight the previous or next card (also K and J)"],
-  [["Enter"], "Edit the highlighted card"],
-  [["T"], "Choose its tags"],
-  [["D"], "Delete it; Enter confirms"],
-  [["Esc"], "Go back one step"],
-  [["⌘ / Ctrl", "Z"], "Undo a deletion"],
+  [["N"], msg("Add a pair, or a tag in the Tags section")],
+  [["S"], msg("Search")],
+  [["←", "→"], msg("Highlight the previous or next card (also K and J)")],
+  [[msg("Enter")], msg("Edit the highlighted card")],
+  [["T"], msg("Choose its tags")],
+  [["D"], msg("Delete it; Enter confirms")],
+  [[msg("Esc")], msg("Go back one step")],
+  [["⌘ / Ctrl", "Z"], msg("Undo a deletion")],
 ];
 
-const HelpTopics = () => (
-  <div className={styles.help}>
-    <div>
-      <h3>Basics</h3>
-      <p>Here you add, change and remove your word pairs.</p>
-      <p>
-        There is no save button. A change is kept as soon as you leave the field, and a new pair is added once it has both
-        words. Enter moves on, and Escape undoes what you typed.
-      </p>
+function HelpTopics() {
+  const { t } = useI18n();
+  return (
+    <div className={styles.help}>
+      <div>
+        <h3>{t("Basics")}</h3>
+        <p>{t("Here you add, change and remove your word pairs.")}</p>
+        <p>
+          {t(
+            "There is no save button. A change is kept as soon as you leave the field, and a new pair is added once it has both words. Enter moves on, and Escape undoes what you typed.",
+          )}
+        </p>
+      </div>
+      <div>
+        <h3>{t("Tags")}</h3>
+        <p>
+          {t(
+            "Each pair can have tags, which you can use in any way you like: one for each language (English, German, Japanese), or for kinds of words (Family, Food, Animals).",
+          )}
+        </p>
+        <p>
+          {t(
+            "Click a pair's tags row to tick or untick its tags. On the Learn page you can then play with the words of the tags you choose.",
+          )}
+        </p>
+      </div>
+      <div>
+        <h3>{t("Importing")}</h3>
+        <p>
+          {t(
+            "Choose a two-column CSV or Excel file up to 2 MB, one pair per row. One import adds up to {count} pairs and skips those you already have. Words are shortened at the first comma or after 35 characters.",
+            { count: MAX_PAIRS },
+          )}
+        </p>
+      </div>
+      <div className={styles.keyboard}>
+        <h3>{t("Keyboard")}</h3>
+        <p>{t("These work whenever you aren't typing in a field.")}</p>
+        <dl>
+          {SHORTCUTS.map(([keys, what]) => (
+            <Fragment key={what}>
+              <dt>
+                {keys.map((key) => (
+                  <Key key={key}>{t(key)}</Key>
+                ))}
+              </dt>
+              <dd>{t(what)}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      </div>
+      <div>
+        <h3>{t("Coming from Duolingo?")}</h3>
+        <p>
+          {t(
+            "A browser extension such as Duolingo Ninja can save all the words you know in Duolingo as a table, which you can import here.",
+          )}
+        </p>
+      </div>
     </div>
-    <div>
-      <h3>Tags</h3>
-      <p>
-        Each pair can have tags, which you can use in any way you like: one for each language (English, German, Japanese),
-        or for kinds of words (Family, Food, Animals).
-      </p>
-      <p>
-        Click a pair&apos;s tags row to tick or untick its tags. On the Learn page you can then play with the words of the
-        tags you choose.
-      </p>
-    </div>
-    <div>
-      <h3>Importing</h3>
-      <p>
-        Choose a two-column CSV or Excel file up to 2 MB, one pair per row. One import adds up to {grouped(MAX_PAIRS)} pairs
-        and skips those you already have. Words are shortened at the first comma or after 35 characters.
-      </p>
-    </div>
-    <div className={styles.keyboard}>
-      <h3>Keyboard</h3>
-      <p>These work whenever you aren&apos;t typing in a field.</p>
-      <dl>
-        {SHORTCUTS.map(([keys, what]) => (
-          <Fragment key={what}>
-            <dt>
-              {keys.map((key) => (
-                <Key key={key}>{key}</Key>
-              ))}
-            </dt>
-            <dd>{what}</dd>
-          </Fragment>
-        ))}
-      </dl>
-    </div>
-    <div>
-      <h3>Coming from Duolingo?</h3>
-      <p>
-        A browser extension such as Duolingo Ninja can save all the words you know in Duolingo as a table, which you can
-        import here.
-      </p>
-    </div>
-  </div>
-);
+  );
+}
 
 export default HelpAndImport;

@@ -15,6 +15,10 @@ export type SlotView = {
   matchResult: "correct" | "incorrect" | null;
   isMatched: boolean;
   isAnimating: boolean;
+  /** A right pair that hops leans the other way: chosen by chance for each answer, the same for both words. */
+  mirrored?: boolean;
+  /** The answer this word is part of, while there is one. */
+  answerId?: string;
   /** When this word leaves the board: with its batch in endless mode, with the whole board at the end of a round. It fades
    * out until then. */
   leavesAt: number | null;
@@ -157,6 +161,9 @@ function PairListColumns({
                 isGameRunning={isGameRunning}
                 callback={() => onSelectWord(side, slot.key)}
                 enableSparkles={showSparkles}
+                mirrored={slot.mirrored}
+                answerId={slot.answerId}
+                fast={fastAnimations}
                 isEmoji={emojis}
                 wordKey={slot.key}
                 previous={previous}

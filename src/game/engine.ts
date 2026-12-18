@@ -42,6 +42,8 @@ export interface BoardConfig {
   mixColumns: boolean;
   endless: boolean;
   fastAnimations: boolean;
+  /** Endless mode: new pairs come sooner when few are left ("Faster refills" on the Settings page). Off by default. */
+  fasterRefills?: boolean;
 }
 
 export interface Resolution {
@@ -68,7 +70,8 @@ export interface BoardState {
 
 export const TIMINGS = {
   correct: { normal: 500, fast: 250 },
-  wrong: { normal: 700, fast: 400 },
+  /** 700 before 18 December 2026: the app found it slow, as the whole board waits. */
+  wrong: { normal: 500, fast: 400 },
   /** All words fade out together in this time, then the new round comes in. */
   nextRound: 150,
   /** Endless mode: matched pairs are replaced this long after the match that makes half the board matched. */
@@ -215,20 +218,31 @@ export function select(state: BoardState, side: Side, key: string, now: number):
       { leftKey: left.key, rightKey: right.key, correct, startedAt: now, endsAt: now + duration },
     ],
   };
-  return correct && state.config.endless ? replaceSoonIfFewLeft(next) : next;
+  return correct && state.config.endless ? replaceSoonIfFewLeft(next, now) : next;
 }
 
 /**
  * Endless mode: when only a few open pairs are left, brings the batch forward to the moment every pair matched so far
  * (including ones still flashing) has had its flash and short fade, so new pairs arrive before the board runs out.
+ *
+ * With Faster refills that starts once half the rows or fewer are open, and the batch comes as soon as two pairs can
+ * leave (one on a board of three rows): two new pairs at once don't give the answer away. It's never later than without.
+ * The same as the app's `GameEngine.replaceSoonIfFewLeft`.
  */
-function replaceSoonIfFewLeft(state: BoardState): BoardState {
+function replaceSoonIfFewLeft(state: BoardState, now: number): BoardState {
+  const { rows, fasterRefills } = state.config;
   const open = state.left.filter((c) => isOpen(state, c)).length;
-  if (open > fewOpenPairs(state.config.rows)) return state;
-  const ready = Math.max(
+  if (open > (fasterRefills ? Math.floor(rows / 2) : fewOpenPairs(rows))) return state;
+  const times = [
     ...state.left.filter((c) => c.matched).map((c) => c.canLeaveAt ?? 0),
     ...state.resolutions.filter((r) => r.correct).map((r) => r.endsAt + TIMINGS.minFade),
-  );
+  ];
+  if (times.length === 0) return state;
+  let ready = Math.max(...times);
+  if (fasterRefills && times.length >= 2) {
+    const earliest = [...times].sort((a, b) => a - b)[rows === 3 ? 0 : 1];
+    ready = Math.max(now + TIMINGS.minFade, earliest);
+  }
   return { ...state, replaceAt: Math.min(state.replaceAt ?? Infinity, ready) };
 }
 
@@ -287,10 +301,11 @@ export function hasMatches(state: BoardState): boolean {
   return [...state.left, ...state.right].some((c) => c.matched) || state.resolutions.some((r) => r.correct);
 }
 
-/** Drops a half-made pick (one selected word), leaving everything else as it is. */
+/** Stop without a match: drops a half-made pick (one selected word) and lets go of the words of a mistake that's still
+ * showing, leaving the words where they are. (A correct pick never gets here: then Stop deals a new board.) */
 export function clearSelection(state: BoardState): BoardState {
-  if (!state.selected.left && !state.selected.right) return state;
-  return { ...state, selected: { left: null, right: null } };
+  if (!state.selected.left && !state.selected.right && state.resolutions.length === 0) return state;
+  return { ...state, selected: { left: null, right: null }, resolutions: state.resolutions.filter((r) => r.correct) };
 }
 
 /** Whether the player has any correct pick among the open words (not matched, not flashing). */
@@ -407,6 +422,11 @@ function nextBatchFor(state: BoardState, staying: Cell[]): number | null {
 }
 
 /** Changes animation speed without re-dealing. Already-running timers keep their times. */
+/** Takes effect from the next correct match on: a batch that's already planned stays as it is. */
+export function setFasterRefills(state: BoardState, fasterRefills: boolean): BoardState {
+  return Boolean(state.config.fasterRefills) === fasterRefills ? state : { ...state, config: { ...state.config, fasterRefills } };
+}
+
 export function setFastAnimations(state: BoardState, fastAnimations: boolean): BoardState {
   return state.config.fastAnimations === fastAnimations ? state : { ...state, config: { ...state.config, fastAnimations } };
 }

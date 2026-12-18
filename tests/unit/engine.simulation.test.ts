@@ -13,6 +13,7 @@ import {
   nextDueAt,
   select,
   setFastAnimations,
+  setFasterRefills,
   TIMINGS,
   type BoardConfig,
   type BoardState,
@@ -141,7 +142,7 @@ function checkBoard(s: BoardState, pool: Pair[], where: string) {
 function playGame(sc: Scenario, seed: number, steps = 80) {
   const rng = seeded(seed);
   const pool = PAIR_SETS[sc.set];
-  const config: BoardConfig = { pairs: pool, rows: sc.rows, endless: sc.endless, mixColumns: sc.mixColumns, fastAnimations: rng() < 0.3 };
+  const config: BoardConfig = { pairs: pool, rows: sc.rows, endless: sc.endless, mixColumns: sc.mixColumns, fastAnimations: rng() < 0.3, fasterRefills: rng() < 0.5 };
   const where = (step: number) => `${name(sc)}, seed ${seed}, step ${step}`;
   let s = deal(config, 1, rng);
   let now = 0;
@@ -195,6 +196,7 @@ function playGame(sc: Scenario, seed: number, steps = 80) {
       if (locked.length) expect(select(s, side, any(locked).key, now), where(step)).toBe(before);
     } else if (roll < 0.75) {
       s = setFastAnimations(s, !s.config.fastAnimations);
+      if (rng() < 0.3) s = setFasterRefills(s, !s.config.fasterRefills); // as switched on the Settings page meanwhile
       // Pending timers keep their times.
       expect(nextDueAt(s), where(step)).toBe(nextDueAt(before));
     }

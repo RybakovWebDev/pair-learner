@@ -3,26 +3,30 @@ import { CSSProperties, ReactNode, useCallback, useEffect, useRef, useState } fr
 
 import styles from "./Features.module.css";
 
-import { grouped, MAX_PAIRS } from "@/utils/fileUtils";
+import { useI18n } from "@/i18n/I18n";
+import { MAX_PAIRS } from "@/utils/fileUtils";
 
 /** The longest of the animations in Features.module.css (ms). */
 const PLAY_TIME = 1250;
 
 /** What else the site can do, each with a small picture that plays when it comes into view, under
  * the mouse, and when it's tapped. */
-const Features = () => (
-  <ul className={styles.features}>
-    <Feature art={<Collection />} title='Build your collection'>
-      Add pairs as you go, or import up to {grouped(MAX_PAIRS)} at once from a CSV or Excel file.
-    </Feature>
-    <Feature art={<Tags />} title='Pick what to review'>
-      Use tags to practice just the pairs you choose, by language or topic.
-    </Feature>
-    <Feature art={<Stopwatch />} title='Set your pace'>
-      Try a 30-second round or leave the timer off. In endless mode, fresh pairs appear as you match.
-    </Feature>
-  </ul>
-);
+function Features() {
+  const { t } = useI18n();
+  return (
+    <ul className={styles.features}>
+      <Feature art={<Collection />} title={t("Build your collection")}>
+        {t("Add pairs as you go, or import up to {count} at once from a CSV or Excel file.", { count: MAX_PAIRS })}
+      </Feature>
+      <Feature art={<Tags />} title={t("Pick what to review")}>
+        {t("Use tags to practice just the pairs you choose, by language or topic.")}
+      </Feature>
+      <Feature art={<Stopwatch />} title={t("Set your pace")}>
+        {t("Try a 30-second round or leave the timer off. In endless mode, fresh pairs appear as you match.")}
+      </Feature>
+    </ul>
+  );
+}
 
 function Feature({ art, title, children }: { art: ReactNode; title: string; children: ReactNode }) {
   const ref = useRef<HTMLLIElement>(null);
@@ -81,21 +85,31 @@ const Collection = () => (
   </svg>
 );
 
-const Tags = () => (
+function Tags() {
+  const { t } = useI18n();
+  return (
   <svg viewBox='0 0 64 68' fill='none' stroke='var(--color-control)' strokeWidth='1.5' strokeLinejoin='round'>
-    {["Food", "German", "Animals"].map((name, r) => (
+    {[t("Food"), t("German"), t("Animals")].map((name, r) => (
       <g key={name} className={styles.row} style={row(r)}>
         <g transform={`translate(1 ${1.5 + r * 23})`}>
           <path d='M0.75 9.5 9 0.75H57.5a4 4 0 0 1 4 4V14.25a4 4 0 0 1-4 4H9Z' fill='var(--color-background)' />
           <circle cx='9' cy='9.5' r='2' fill='var(--color-control)' stroke='none' />
-          <text x='14' y='13.4' fill='var(--color-text)' stroke='none'>
+          {/* A long name in another language is pressed to fit the tag. */}
+          <text
+            x='14'
+            y='13.4'
+            fill='var(--color-text)'
+            stroke='none'
+            {...(name.length > 8 && { textLength: 44, lengthAdjust: "spacingAndGlyphs" })}
+          >
             {name}
           </text>
         </g>
       </g>
     ))}
   </svg>
-);
+  );
+}
 
 const Stopwatch = () => (
   <svg viewBox='0 0 64 68' fill='none' stroke='var(--color-control)' strokeLinecap='round'>

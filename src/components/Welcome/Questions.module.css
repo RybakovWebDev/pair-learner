@@ -8,10 +8,6 @@
   border-radius: 26px;
 }
 
-.item {
-  interpolate-size: allow-keywords;
-}
-
 .item + .item {
   border-top: 1px solid var(--color-divider);
 }
@@ -50,14 +46,14 @@
   }
 }
 
-/* The shape inside turns, not the svg: see DeleteControl.module.css. */
+/* The shape inside turns, not the svg: see DeleteControl.module.css. In step with the answer (Unfold). */
 .item svg > * {
   transform-box: view-box;
   transform-origin: center;
-  transition: transform 200ms ease-out;
+  transition: transform 260ms cubic-bezier(0.25, 1, 0.5, 1);
 }
 
-.item[open] svg > * {
+.item[open]:not([data-closing]) svg > * {
   transform: rotate(180deg);
 }
 
@@ -70,20 +66,7 @@
 }
 
 .item a {
-  border-bottom: 2px solid var(--color-background-highlight);
-}
-
-/* Browsers that don't know this open and close at once. */
-.item::details-content {
-  height: 0;
-  overflow: clip;
-  transition:
-    height 200ms ease-out,
-    content-visibility 200ms allow-discrete;
-}
-
-.item[open]::details-content {
-  height: auto;
+  border-bottom: 2px solid var(--color-underline-on-card);
 }
 
 @media (min-width: 680px) {
@@ -120,8 +103,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .item svg > *,
-  .item::details-content {
+  .item svg > * {
     transition: none;
   }
 }

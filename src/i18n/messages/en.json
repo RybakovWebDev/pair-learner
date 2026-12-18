@@ -1,0 +1,35 @@
+{
+  "headline.comma": ",",
+  "Add {count} more word pairs to play": {
+    "one": "Add {count} more word pair to play",
+    "other": "Add {count} more word pairs to play"
+  },
+  "Only {count} pairs with this tag": {
+    "one": "Only {count} pair with this tag",
+    "other": "Only {count} pairs with this tag"
+  },
+  "Only {count} pairs with these tags": {
+    "one": "Only {count} pair with these tags",
+    "other": "Only {count} pairs with these tags"
+  },
+  "{count} matches": {
+    "one": "{count} match",
+    "other": "{count} matches"
+  },
+  "{count} mistakes": {
+    "one": "{count} mistake",
+    "other": "{count} mistakes"
+  },
+  "Used by {count} pairs": {
+    "one": "Used by {count} pair",
+    "other": "Used by {count} pairs"
+  },
+  "Success! Imported {count} pairs.": {
+    "one": "Success! Imported {count} pair.",
+    "other": "Success! Imported {count} pairs."
+  },
+  "Delete {count} word pairs?": {
+    "one": "Delete {count} word pair?",
+    "other": "Delete {count} word pairs?"
+  }
+}

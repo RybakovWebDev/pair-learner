@@ -1,12 +1,13 @@
 "use client";
 import { memo, useEffect, useCallback, useRef } from "react";
 import Script from "next/script";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 
 import styles from "./GoogleSignInButton.module.css";
 
 import { useUserContext } from "@/contexts/UserContext";
 import { signInWithGoogle } from "@/data/auth";
+import { useI18n } from "@/i18n/I18n";
 
 interface GoogleSignInProps {
   /** Google has answered and the sign-in is under way. */
@@ -16,6 +17,7 @@ interface GoogleSignInProps {
 }
 
 function GoogleSignInButton({ onStart, onError, onSuccess }: GoogleSignInProps) {
+  const { lang } = useI18n();
   const router = useRouter();
   const { setUser } = useUserContext();
   const isInitialized = useRef(false);
@@ -57,11 +59,11 @@ function GoogleSignInButton({ onStart, onError, onSuccess }: GoogleSignInProps) 
       shape: "pill",
       logo_alignment: "left",
       width: 240,
-      locale: "en_US",
+      locale: lang, // Google writes its button in the page's language
     });
 
     isInitialized.current = true;
-  }, [handleCredentialResponse]);
+  }, [handleCredentialResponse, lang]);
 
   useEffect(() => {
     if (window.google?.accounts) {

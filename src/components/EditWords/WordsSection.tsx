@@ -15,6 +15,7 @@ import Skeleton from "./Skeleton";
 
 import { useListGlide } from "@/hooks/useListGlide";
 import type { EditorState, EditorTag, WordEditorStore } from "@/editor/wordEditorStore";
+import { useI18n } from "@/i18n/I18n";
 
 interface WordsSectionProps {
   store: WordEditorStore;
@@ -27,6 +28,7 @@ interface WordsSectionProps {
 }
 
 function WordsSection({ store, state, isImporting, controlsRef, onCreateTag, currentKey }: WordsSectionProps) {
+  const { t } = useI18n();
   const { status, browse, results, totalCount, query, isSearching, isSelecting, selected, tags } = state;
   const [isAskingToDelete, setIsAskingToDelete] = useState(false);
   const [newKey, setNewKey] = useState<string | null>(null);
@@ -42,7 +44,6 @@ function WordsSection({ store, state, isImporting, controlsRef, onCreateTag, cur
     controlsRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
   }, [newKey, controlsRef]);
 
-  const count = `${selected.length} word ${selected.length === 1 ? "pair" : "pairs"}`;
 
   return (
     <>
@@ -50,7 +51,7 @@ function WordsSection({ store, state, isImporting, controlsRef, onCreateTag, cur
       <div ref={controlsRef} className={styles.controls} data-selecting={isSelecting || undefined}>
         <SearchField
           id='search-input'
-          placeholder='Search pairs by word or tag'
+          placeholder={t("Search pairs by word or tag")}
           value={query}
           onChange={store.search}
           disabled={!isReady || isImporting || isSelecting}
@@ -59,20 +60,20 @@ function WordsSection({ store, state, isImporting, controlsRef, onCreateTag, cur
         <div className={styles.buttons}>
           <ActionButton
             icon={isSelecting ? <Trash2 size={20} /> : <CheckSquare size={20} />}
-            aria-label={isSelecting ? `Delete ${selected.length} selected` : "Select multiple"}
+            aria-label={isSelecting ? t("Delete {count} selected", { count: selected.length }) : t("Select multiple")}
             disabled={isSelecting ? selected.length === 0 : isOff || browse.length === 0}
             onClick={() => (isSelecting ? setIsAskingToDelete(true) : store.startSelecting())}
           >
-            <span className={styles.selectedCount}>{isSelecting ? selected.length : "Select"}</span>
+            <span className={styles.selectedCount}>{isSelecting ? selected.length : t("Select")}</span>
           </ActionButton>
           <ActionButton
             icon={<Plus size={20} className={styles.plus} data-cross={isSelecting || undefined} />}
-            aria-label={isSelecting ? "Cancel selection" : "Add word pair"}
+            aria-label={isSelecting ? t("Cancel selection") : t("Add word pair")}
             disabled={!isSelecting && isOff}
             data-shortcut='add'
             onClick={() => (isSelecting ? store.stopSelecting() : setNewKey(store.addPair()))}
           >
-            {isSelecting ? "Cancel" : "Add pair"}
+            {isSelecting ? t("Cancel") : t("Add pair")}
           </ActionButton>
         </div>
       </div>
@@ -99,32 +100,32 @@ function WordsSection({ store, state, isImporting, controlsRef, onCreateTag, cur
       ) : (
         <p className={styles.nothing} role='status'>
           {state.searchFailed
-            ? "The search didn't work. Please try again."
+            ? t("The search didn't work. Please try again.")
             : results
-              ? "No word pairs match your search."
-              : "No word pairs yet."}
+              ? t("No word pairs match your search.")
+              : t("No word pairs yet.")}
         </p>
       )}
 
       {isReady && !query && state.hasMore && (
         <div className={styles.loadMore}>
           <ActionButton icon={null} busy={state.isLoadingMore} onClick={store.loadMore} data-shortcut='more'>
-            Load more pairs
+            {t("Load more pairs")}
           </ActionButton>
         </div>
       )}
 
       <ConfirmDialog
         isOpen={isAskingToDelete}
-        title={`Delete ${count}?`}
-        confirmText='Delete'
+        title={t("Delete {count} word pairs?", { count: selected.length })}
+        confirmText={t("Delete")}
         onCancel={() => setIsAskingToDelete(false)}
         onConfirm={() => {
           setIsAskingToDelete(false);
           void store.deleteSelected();
         }}
       >
-        <p>This action cannot be undone. The selected word pairs will be permanently deleted.</p>
+        <p>{t("This action cannot be undone. The selected word pairs will be permanently deleted.")}</p>
       </ConfirmDialog>
     </>
   );

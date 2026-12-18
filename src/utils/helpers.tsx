@@ -94,4 +94,3 @@ export const formatTime = (seconds: number) => {
   return `${minutes.toString().padStart(2, "0")}:${remainingSeconds.toString().padStart(2, "0")}`;
 };
 
-export const random = (min: number, max: number): number => Math.floor(Math.random() * (max - min)) + min;

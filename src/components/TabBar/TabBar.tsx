@@ -1,15 +1,17 @@
 "use client";
 import { MouseEvent, useState } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { Link } from "@/i18n/navigation";
+import { usePathname } from "@/i18n/navigation";
 
 import styles from "./TabBar.module.css";
 
 import { MENU_ITEMS } from "@/constants";
+import { useI18n } from "@/i18n/I18n";
 
 /** The signed-in pages, as in the app: a bar at the bottom of a phone, within reach of the thumbs, and at the top of a
  * wider screen. */
 function TabBar({ "data-if": dataIf }: { "data-if"?: string }) {
+  const { t } = useI18n();
   const pathname = usePathname();
   // The tab that was tapped takes the highlight at once, like in an app, not when its page is there.
   const [tapped, setTapped] = useState<{ href: string; from: string } | null>(null);
@@ -22,7 +24,7 @@ function TabBar({ "data-if": dataIf }: { "data-if"?: string }) {
   };
 
   return (
-    <nav className={styles.bar} aria-label='Pages' data-tab-bar data-if={dataIf}>
+    <nav className={styles.bar} aria-label={t("Pages")} data-tab-bar data-if={dataIf}>
       {MENU_ITEMS.map((item) => (
         // Loaded ahead, so a tap answers at once on a slow connection too. The pages hold nothing personal.
         <Link
@@ -38,7 +40,7 @@ function TabBar({ "data-if": dataIf }: { "data-if"?: string }) {
             {item.icon}
             <span className={styles.spinner} data-spinner />
           </span>
-          <span className={styles.title}>{item.title}</span>
+          <span className={styles.title}>{t(item.title)}</span>
         </Link>
       ))}
     </nav>

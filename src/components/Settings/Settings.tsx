@@ -3,6 +3,7 @@ import styles from "./Settings.module.css";
 
 import About from "./About";
 import { Section, SectionCard, SectionRow } from "../Section";
+import LanguageMenu from "../LanguageMenu";
 import SegmentSwitch from "../SegmentSwitch";
 import Toggle from "../Toggle";
 
@@ -10,33 +11,44 @@ import type { Theme } from "@/constants";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useGameOptions } from "@/hooks/useGameOptions";
 import { useHydrated } from "@/hooks/useHydrated";
+import { useI18n } from "@/i18n/I18n";
+import { msg } from "@/i18n/translate";
 
 const THEME_OPTIONS: { value: Theme; title: string }[] = [
-  { value: "auto", title: "Automatic" },
-  { value: "light", title: "Light" },
-  { value: "dark", title: "Dark" },
+  { value: "auto", title: msg("Automatic") },
+  { value: "light", title: msg("Light") },
+  { value: "dark", title: msg("Dark") },
 ];
 
 /** How the site looks and how the game behaves. Everything here is kept in this browser only. */
 function Settings() {
+  const { t } = useI18n();
   const { theme, setTheme } = useTheme();
   const hydrated = useHydrated();
 
   return (
     <div className={styles.wrapper}>
-      <h1>Settings</h1>
+      <h1>{t("Settings")}</h1>
 
-      <Section title='Theme'>
+      <Section title={t("Theme")}>
         <div className={styles.theme} data-by-css={!hydrated || undefined}>
-          <SegmentSwitch label='Theme' options={THEME_OPTIONS} value={theme} onChange={setTheme} />
+          <SegmentSwitch label={t("Theme")} options={THEME_OPTIONS.map((option) => ({ ...option, title: t(option.title) }))} value={theme} onChange={setTheme} />
         </div>
       </Section>
 
-      <Section title='Game'>
+      <Section title={t("Language")}>
+        <SectionCard>
+          <SectionRow dense>
+            <LanguageMenu look='row' />
+          </SectionRow>
+        </SectionCard>
+      </Section>
+
+      <Section title={t("Game")}>
         <SectionCard>{hydrated ? <GameOptions /> : <div className={styles.placeholder} />}</SectionCard>
       </Section>
 
-      <Section title='About'>
+      <Section title={t("About")}>
         <About />
       </Section>
     </div>
@@ -44,43 +56,56 @@ function Settings() {
 }
 
 function GameOptions() {
+  const { t } = useI18n();
   const options = useGameOptions();
 
   return (
     <>
       <SectionRow dense>
         <Toggle
-          labelText='Endless mode'
-          note='Solved pairs are replaced while you play'
+          labelText={t("Endless mode")}
+          note={t("Solved pairs are replaced while you play")}
           checked={options.endlessMode}
           onChange={() => options.setEndlessMode((on) => !on)}
         />
       </SectionRow>
+      {/* Always here, so nothing below it moves: without endless mode it shows off and can't be changed. */}
+      <SectionRow dense>
+        <div className={styles.dependent} data-off={!options.endlessMode || undefined}>
+          <Toggle
+            labelText={t("Faster refills")}
+            note={t("New pairs appear sooner when you’re running low on matches")}
+            checked={options.endlessMode && options.fasterRefills}
+            disabled={!options.endlessMode}
+            onChange={() => options.setFasterRefills((on) => !on)}
+          />
+        </div>
+      </SectionRow>
       <SectionRow dense>
         <Toggle
-          labelText='Mix columns'
-          note='Either word of a pair can be on either side'
+          labelText={t("Mix columns")}
+          note={t("Either word of a pair can be on either side")}
           checked={options.mixColumns}
           onChange={() => options.setMixColumns((on) => !on)}
         />
       </SectionRow>
       <SectionRow dense>
         <Toggle
-          labelText='Show mistake count'
+          labelText={t("Show mistake count")}
           checked={options.showMistakes}
           onChange={() => options.setShowMistakes((on) => !on)}
         />
       </SectionRow>
       <SectionRow dense>
         <Toggle
-          labelText='Show sparkles'
+          labelText={t("Show sparkles")}
           checked={options.showSparkles}
           onChange={() => options.setShowSparkles((on) => !on)}
         />
       </SectionRow>
       <SectionRow dense>
         <Toggle
-          labelText='Fast animations'
+          labelText={t("Fast animations")}
           checked={options.fastAnimations}
           onChange={() => options.setFastAnimations((on) => !on)}
         />

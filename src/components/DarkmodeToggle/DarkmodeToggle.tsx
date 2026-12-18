@@ -6,6 +6,7 @@ import styles from "./DarkmodeToggle.module.css";
 
 import { useTheme } from "@/contexts/ThemeContext";
 import { useHydrated } from "@/hooks/useHydrated";
+import { useI18n } from "@/i18n/I18n";
 
 const loadFeatures = () => import("../../features").then((res) => res.default);
 
@@ -19,6 +20,7 @@ const STILL: Variants = {};
 
 /** Switches between light and dark. "Automatic" can be chosen on the Settings page. */
 function DarkmodeToggle() {
+  const { t } = useI18n();
   const { shown: theme, setTheme } = useTheme();
   const variants = useReducedMotion() ? STILL : iconVariants;
 
@@ -28,7 +30,7 @@ function DarkmodeToggle() {
 
   return (
     <LazyMotion features={loadFeatures}>
-      <button aria-label='Darkmode toggle' className={styles.wrapper} onClick={handleClick}>
+      <button aria-label={t("Darkmode toggle")} className={styles.wrapper} onClick={handleClick}>
         {hydrated ? (
           <AnimatePresence mode='wait' initial={false}>
             {theme === "light" ? (

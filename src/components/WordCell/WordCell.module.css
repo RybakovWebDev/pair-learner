@@ -19,14 +19,18 @@
   user-select: none;
   cursor: pointer;
   touch-action: manipulation;
-  /* Coming back up has a little bounce, and is quicker than for other buttons: the next word is tapped right after. A colour
-     goes a bit slower than it comes. */
+  /* Coming back up has a little bounce, and is quicker than for other buttons: the next word is tapped right after. A word
+     that's unselected loses its colour in 80ms, one that was answered in 200 (`data-after-answer`), as in the app. */
   transition:
     transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1),
     box-shadow 200ms cubic-bezier(0.34, 1.56, 0.64, 1),
-    background-color 200ms ease-out,
-    border-color 200ms ease-out,
+    background-color 80ms ease-out,
+    border-color 80ms ease-out,
     opacity 100ms ease-out;
+}
+
+.cell[data-after-answer] {
+  transition-duration: 200ms, 200ms, 200ms, 200ms, 100ms;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -46,6 +50,10 @@
   --outline: var(--color-border-success);
   background-color: var(--color-background-highlight-win);
   transition-duration: 200ms, 200ms, 120ms, 120ms, 100ms;
+}
+
+.cell[data-look="correct"][data-fast] {
+  transition-duration: 200ms, 200ms, 60ms, 60ms, 100ms;
 }
 
 .cell[data-look="incorrect"] {
@@ -131,5 +139,11 @@
   .cell[data-pressed] {
     transition-property: background-color, border-color, opacity;
     transition-duration: 100ms;
+  }
+
+  /* An answer shows its colour at once, as in the app. */
+  .cell[data-look="correct"],
+  .cell[data-look="incorrect"] {
+    transition-duration: 0ms;
   }
 }

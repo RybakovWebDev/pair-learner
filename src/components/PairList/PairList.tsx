@@ -7,7 +7,8 @@ import PairListColumns, { type SlotView } from "../PairListColumns";
 
 import { Pair } from "@/constants";
 import { useGameBoard } from "@/hooks/useGameBoard";
-import { leavesAt, type BoardState, type Side } from "@/game/engine";
+import { leavesAt, type BoardState, type Resolution, type Side } from "@/game/engine";
+import { useI18n } from "@/i18n/I18n";
 
 interface PairListProps {
   numPairs?: number;
@@ -18,10 +19,19 @@ interface PairListProps {
   endlessMode: boolean;
   mixColumns?: boolean;
   fastAnimations?: boolean;
+  /** Endless mode: new pairs come sooner when few are left. */
+  fasterRefills?: boolean;
   /** Null while they're loading: the board then shows placeholders. */
   pairs: Pair[] | null;
   onPairSolved?: () => void;
   onPairMistake?: () => void;
+}
+
+/** By chance, but the same for both words of an answer and every time it's drawn: from the answer itself. */
+function leansOtherWay(res: Resolution) {
+  let hash = res.startedAt;
+  for (const c of res.leftKey + res.rightKey) hash = (Math.imul(hash, 31) + c.charCodeAt(0)) | 0;
+  return (hash & 1) === 1;
 }
 
 function slotViews(state: BoardState, side: Side): SlotView[] {
@@ -35,6 +45,8 @@ function slotViews(state: BoardState, side: Side): SlotView[] {
       matchResult: res ? (res.correct ? "correct" : "incorrect") : null,
       isMatched: cell.matched,
       isAnimating: resolving,
+      mirrored: res ? leansOtherWay(res) : false,
+      answerId: res && `${res.leftKey} ${res.rightKey} ${res.startedAt}`,
       leavesAt: leavesAt(state, cell) ?? state.nextRoundAt,
     };
   });
@@ -63,10 +75,12 @@ function PairList({
   endlessMode,
   mixColumns = false,
   fastAnimations = false,
+  fasterRefills = false,
   pairs,
   onPairSolved,
   onPairMistake,
 }: PairListProps) {
+  const { t } = useI18n();
   const { state, selectWord } = useGameBoard({
     pairs,
     numPairs,
@@ -74,6 +88,7 @@ function PairList({
     endlessMode,
     mixColumns,
     fastAnimations,
+    fasterRefills,
     refreshTrigger,
     onPairSolved,
     onPairMistake,
@@ -96,7 +111,7 @@ function PairList({
   }
 
   if (left.length === 0) {
-    return <p className={styles.message}>Not enough pairs available. Please add more pairs or adjust your settings.</p>;
+    return <p className={styles.message}>{t("Not enough pairs available. Please add more pairs or adjust your settings.")}</p>;
   }
 
   return (

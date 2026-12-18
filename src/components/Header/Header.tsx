@@ -1,11 +1,12 @@
 "use client";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { Link } from "@/i18n/navigation";
+import { usePathname } from "@/i18n/navigation";
 
 import styles from "./Header.module.css";
 
 import Auth from "../Auth";
 import DarkmodeToggle from "../DarkmodeToggle";
+import LanguageMenu from "../LanguageMenu";
 import Spinner from "../Spinner";
 import TabBar from "../TabBar";
 
@@ -13,8 +14,10 @@ import { MENU_ITEMS } from "@/constants";
 import { useRefsContext } from "@/contexts/RefsContext";
 import { useUserContext } from "@/contexts/UserContext";
 import { onlyIf } from "@/utils/onlyIf";
+import { useI18n } from "@/i18n/I18n";
 
 function Header() {
+  const { t } = useI18n();
   const { headerRef } = useRefsContext();
   const { user, loading } = useUserContext();
   const pathname = usePathname();
@@ -29,6 +32,7 @@ function Header() {
       </Link>
       {(user || loading) && <TabBar data-if={onlyIf("signed-in", !user)} />}
       <div className={styles.end}>
+        <LanguageMenu look='icon' />
         <DarkmodeToggle />
         {!user &&
           (loading ? (
@@ -36,7 +40,7 @@ function Header() {
               <Spinner margin='0' height='30px' width='30px' borderWidth='2px' />
             </div>
           ) : (
-            <Auth openButtonText='Sign in' />
+            <Auth openButtonText={t("Sign in")} />
           ))}
       </div>
     </header>

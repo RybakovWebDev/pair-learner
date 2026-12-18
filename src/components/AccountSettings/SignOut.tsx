@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { Check, LogOut, X } from "react-feather";
 
 import styles from "./AccountSettings.module.css";
@@ -10,9 +10,11 @@ import { SectionRow } from "../Section";
 
 import { useUserContext } from "@/contexts/UserContext";
 import { supabase } from "@/utils/supabase/client";
+import { useI18n } from "@/i18n/I18n";
 
 /** The sign-out button, which asks once more in its place. */
 function SignOut() {
+  const { t } = useI18n();
   const { setUser } = useUserContext();
   const router = useRouter();
   const [isConfirming, setIsConfirming] = useState(false);
@@ -39,25 +41,25 @@ function SignOut() {
     <SectionRow>
       {isConfirming ? (
         <>
-          <p className={styles.rowTitle}>Sign out of Pair Learner?</p>
+          <p className={styles.rowTitle}>{t("Sign out of Pair Learner?")}</p>
           <div className={styles.saveAndCancel}>
             <ActionButton icon={<Check size={20} />} onClick={signOut} busy={isSigningOut} autoFocus>
-              Yes, sign out
+              {t("Yes, sign out")}
             </ActionButton>
             <ActionButton icon={<X size={20} />} onClick={() => setIsConfirming(false)} disabled={isSigningOut}>
-              Cancel
+              {t("Cancel")}
             </ActionButton>
           </div>
         </>
       ) : (
         <ActionButton icon={<LogOut size={20} />} onClick={() => setIsConfirming(true)}>
-          Sign out
+          {t("Sign out")}
         </ActionButton>
       )}
       <div aria-live='polite' className={styles.message}>
         {hasFailed && (
           <p className={styles.errorMessage}>
-            You couldn&apos;t be signed out. Please check your connection and try again.
+            {t("You couldn't be signed out. Please check your connection and try again.")}
           </p>
         )}
       </div>

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import type { User } from "@supabase/supabase-js";
 import { UserX } from "react-feather";
 
@@ -14,9 +14,11 @@ import { announceAccountDeleted } from "../Welcome/AccountDeletedNotice";
 import { useUserContext } from "@/contexts/UserContext";
 import { deleteOwnAccount } from "@/data/account";
 import { supabase } from "@/utils/supabase/client";
+import { useI18n } from "@/i18n/I18n";
 
-/** The "Delete my account" row. */
+/** The t("Delete my account") row. */
 function DeleteAccount({ user }: { user: User }) {
+  const { t } = useI18n();
   const { setUser } = useUserContext();
   const router = useRouter();
   const [isAsking, setIsAsking] = useState(false);
@@ -31,7 +33,7 @@ function DeleteAccount({ user }: { user: User }) {
     const { error: deletionError } = await deleteOwnAccount();
     if (deletionError) {
       console.error("Error deleting the account:", deletionError);
-      setError("Your account couldn't be deleted. Please try again.");
+      setError(t("Your account couldn't be deleted. Please try again."));
       setIsDeleting(false);
       setIsAsking(false);
       return;
@@ -53,26 +55,25 @@ function DeleteAccount({ user }: { user: User }) {
           setIsAsking(true);
         }}
       >
-        Delete my account
+        {t("Delete my account")}
       </ActionButton>
       <div aria-live='polite' aria-atomic='true' className={styles.message}>
         {error && <p className={styles.errorMessage}>{error}</p>}
       </div>
-      <SectionNote>Deletes your account with all its word pairs and tags for good.</SectionNote>
+      <SectionNote>{t("Deletes your account with all its word pairs and tags for good.")}</SectionNote>
 
       <ConfirmDialog
         isOpen={isAsking}
-        title='Delete your account?'
-        confirmText='Delete account'
+        title={t("Delete your account?")}
+        confirmText={t("Delete account")}
         busy={isDeleting}
         onConfirm={confirm}
         onCancel={() => setIsAsking(false)}
       >
-        <p>Your account, word pairs and tags will be permanently deleted. This cannot be undone.</p>
+        <p>{t("Your account, word pairs and tags will be permanently deleted. This cannot be undone.")}</p>
         {usesApple && (
           <p>
-            Pair Learner will still be listed under Sign in with Apple. To remove it there, open Settings on your iPhone
-            or iPad, tap your name, then Sign in with Apple. Select Pair Learner, tap Delete and confirm.
+            {t("Pair Learner will still be listed under Sign in with Apple. To remove it there, open Settings on your iPhone or iPad, tap your name, then Sign in with Apple. Select Pair Learner, tap Delete and confirm.")}
           </p>
         )}
       </ConfirmDialog>

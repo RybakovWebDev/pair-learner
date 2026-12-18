@@ -11,6 +11,7 @@ interface UseGameBoardOptions {
   endlessMode: boolean;
   mixColumns: boolean;
   fastAnimations: boolean;
+  fasterRefills?: boolean;
   refreshTrigger?: number;
   onPairSolved?: () => void;
   onPairMistake?: () => void;
@@ -21,7 +22,8 @@ type Action =
   | { type: "select"; side: Side; key: string; now: number }
   | { type: "advance"; now: number }
   | { type: "clearSelection" }
-  | { type: "setFastAnimations"; fast: boolean };
+  | { type: "setFastAnimations"; fast: boolean }
+  | { type: "setFasterRefills"; faster: boolean };
 
 // Randomness comes from Math.random, as it always has. The engine takes it as a parameter so tests can control it.
 function reducer(state: BoardState | null, action: Action): BoardState | null {
@@ -36,6 +38,8 @@ function reducer(state: BoardState | null, action: Action): BoardState | null {
       return engine.clearSelection(state);
     case "setFastAnimations":
       return engine.setFastAnimations(state, action.fast);
+    case "setFasterRefills":
+      return engine.setFasterRefills(state, action.faster);
   }
 }
 
@@ -47,6 +51,7 @@ export function useGameBoard({
   endlessMode,
   mixColumns,
   fastAnimations,
+  fasterRefills = false,
   refreshTrigger,
   onPairSolved,
   onPairMistake,
@@ -55,13 +60,14 @@ export function useGameBoard({
 
   // Latest animation speed for new deals, without re-dealing when only the speed changes.
   const fastRef = useRef(fastAnimations);
+  const fasterRef = useRef(fasterRefills);
 
   // Deal a fresh board whenever the pairs or the board settings change, or on Refresh.
   useEffect(() => {
     if (!pairs) return;
     dispatch({
       type: "deal",
-      config: { pairs, rows: numPairs, mixColumns, endless: endlessMode, fastAnimations: fastRef.current },
+      config: { pairs, rows: numPairs, mixColumns, endless: endlessMode, fastAnimations: fastRef.current, fasterRefills: fasterRef.current },
     });
   }, [pairs, numPairs, mixColumns, endlessMode, refreshTrigger]);
 
@@ -77,7 +83,7 @@ export function useGameBoard({
       if (pairs && stateRef.current && engine.hasMatches(stateRef.current)) {
         dispatch({
           type: "deal",
-          config: { pairs, rows: numPairs, mixColumns, endless: endlessMode, fastAnimations: fastRef.current },
+          config: { pairs, rows: numPairs, mixColumns, endless: endlessMode, fastAnimations: fastRef.current, fasterRefills: fasterRef.current },
         });
       } else {
         dispatch({ type: "clearSelection" });
@@ -90,6 +96,12 @@ export function useGameBoard({
     fastRef.current = fastAnimations;
     dispatch({ type: "setFastAnimations", fast: fastAnimations });
   }, [fastAnimations]);
+
+  // Faster refills too: from the next match on, without a new deal.
+  useEffect(() => {
+    fasterRef.current = fasterRefills;
+    dispatch({ type: "setFasterRefills", faster: fasterRefills });
+  }, [fasterRefills]);
 
   // One timer for whatever happens next (end of a flash, a refill, the next round).
   const due = state ? engine.nextDueAt(state) : null;

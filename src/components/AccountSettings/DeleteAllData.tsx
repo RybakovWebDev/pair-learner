@@ -10,13 +10,28 @@ import ConfirmDialog from "../ConfirmDialog";
 import { SectionNote, SectionRow } from "../Section";
 
 import { clearTagsFromAllPairs, countPairs, deleteAllPairs } from "@/data/pairs";
+import { msg } from "@/i18n/translate";
 import { deleteAllTags, fetchTags } from "@/data/tags";
+import { useI18n } from "@/i18n/I18n";
 
 type Kind = "pairs" | "tags";
 
-const KINDS: Record<Kind, { name: string; note: string }> = {
-  pairs: { name: "word pairs", note: "Deletes all your word pairs for good. Your tags and your account stay." },
-  tags: { name: "tags", note: "Deletes all your tags for good. Your word pairs and your account stay." },
+// Whole sentences: other languages don't build them from "word pairs" and "tags" the way English does.
+const KINDS: Record<Kind, { button: string; question: string; explanation: string; done: string; note: string }> = {
+  pairs: {
+    button: msg("Delete all word pairs"),
+    question: msg("Delete all word pairs?"),
+    explanation: msg("This action cannot be undone. All your word pairs will be permanently deleted."),
+    done: msg("All word pairs have been deleted."),
+    note: msg("Deletes all your word pairs for good. Your tags and your account stay."),
+  },
+  tags: {
+    button: msg("Delete all tags"),
+    question: msg("Delete all tags?"),
+    explanation: msg("This action cannot be undone. All your tags will be permanently deleted."),
+    done: msg("All tags have been deleted."),
+    note: msg("Deletes all your tags for good. Your word pairs and your account stay."),
+  },
 };
 
 async function deleteAll(kind: Kind, userId: string) {
@@ -29,6 +44,7 @@ async function deleteAll(kind: Kind, userId: string) {
 
 /** The "Delete all word pairs" and "Delete all tags" rows, with their confirmation and result. */
 function DeleteAllData({ user }: { user: User }) {
+  const { t } = useI18n();
   const [asking, setAsking] = useState<Kind | null>(null);
   const [deleting, setDeleting] = useState<Kind | null>(null);
   const [result, setResult] = useState<{ kind: Kind; text: string; isError?: boolean } | null>(null);
@@ -60,7 +76,7 @@ function DeleteAllData({ user }: { user: User }) {
       setResult({ kind, text: error.message, isError: true });
       return;
     }
-    setResult({ kind, text: `All ${KINDS[kind].name} have been deleted.` });
+    setResult({ kind, text: t(KINDS[kind].done) });
     setEmpty((prev) => ({ ...prev, [kind]: true }));
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setResult(null), 10000);
@@ -80,14 +96,14 @@ function DeleteAllData({ user }: { user: User }) {
               setAsking(kind);
             }}
           >
-            Delete all {KINDS[kind].name}
+            {t(KINDS[kind].button)}
           </ActionButton>
           <div aria-live='polite' aria-atomic='true' className={styles.message}>
             {result?.kind === kind && (
               <p className={result.isError ? styles.errorMessage : undefined}>{result.text}</p>
             )}
           </div>
-          <SectionNote>{KINDS[kind].note}</SectionNote>
+          <SectionNote>{t(KINDS[kind].note)}</SectionNote>
         </SectionRow>
       ))}
 
@@ -95,12 +111,12 @@ function DeleteAllData({ user }: { user: User }) {
         <ConfirmDialog
           key={kind}
           isOpen={asking === kind}
-          title={`Delete all ${KINDS[kind].name}?`}
-          confirmText='Delete all'
+          title={t(KINDS[kind].question)}
+          confirmText={t("Delete all")}
           onConfirm={confirm}
           onCancel={() => setAsking(null)}
         >
-          <p>This action cannot be undone. All your {KINDS[kind].name} will be permanently deleted.</p>
+          <p>{t(KINDS[kind].explanation)}</p>
         </ConfirmDialog>
       ))}
     </>

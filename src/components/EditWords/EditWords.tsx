@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { LazyMotion } from "framer-motion";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 
 import styles from "./EditWords.module.css";
 
@@ -14,15 +14,17 @@ import { useCardKeys } from "./useCardKeys";
 
 import { useUserContext } from "@/contexts/UserContext";
 import { WordEditorStore } from "@/editor/wordEditorStore";
+import { msg } from "@/i18n/translate";
 import { onlyIf } from "@/utils/onlyIf";
+import { useI18n } from "@/i18n/I18n";
 
 const loadFeatures = () => import("../../featuresMax").then((res) => res.default);
 
 type SectionName = "words" | "tags";
 
 const SECTIONS: { value: SectionName; title: string }[] = [
-  { value: "words", title: "Words" },
-  { value: "tags", title: "Tags" },
+  { value: "words", title: msg("Words") },
+  { value: "tags", title: msg("Tags") },
 ];
 
 function EditWords() {
@@ -43,6 +45,7 @@ function EditWords() {
 /** The Word Editor: help and import, then the Words and Tags sections, of which one shows. Without a `userId` it looks as it
  * does while the words are loading. */
 function Editor({ store, userId = "" }: { store: WordEditorStore; userId?: string }) {
+  const { t } = useI18n();
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const [section, setSection] = useState<SectionName>("words");
   const [isImporting, setIsImporting] = useState(false);
@@ -96,7 +99,7 @@ function Editor({ store, userId = "" }: { store: WordEditorStore; userId?: strin
   return (
     <LazyMotion features={loadFeatures}>
       <div className={styles.page} data-if={onlyIf("signed-in", !userId)}>
-        <h1>Word Editor</h1>
+        <h1>{t("Word Editor")}</h1>
 
         <HelpAndImport
           userId={userId}
@@ -110,8 +113,8 @@ function Editor({ store, userId = "" }: { store: WordEditorStore; userId?: strin
         <div className={styles.switch}>
           <SegmentSwitch
             kind='tabs'
-            label='Section'
-            options={SECTIONS}
+            label={t("Section")}
+            options={SECTIONS.map((section) => ({ ...section, title: t(section.title) }))}
             value={section}
             onChange={(next) => next !== section && show(next)}
           />

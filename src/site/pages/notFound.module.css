@@ -1,0 +1,17 @@
+.main {
+  padding: 20vh 1rem 0 1rem;
+  max-width: 30rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  text-align: center;
+}
+
+.main h1 {
+  font-size: 30px;
+  font-weight: 800;
+}
+
+.main a {
+  text-decoration: underline;
+}

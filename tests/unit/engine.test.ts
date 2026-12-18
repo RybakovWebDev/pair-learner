@@ -102,7 +102,7 @@ describe("selecting and resolving", () => {
     expect(s.selected.left).toBe(b.key);
   });
 
-  it("resolves a correct pick after 500ms (250ms fast) and a wrong one after 700ms (400ms fast)", () => {
+  it("resolves a correct pick after 500ms (250ms fast) and a wrong one after 500ms (400ms fast)", () => {
     for (const fast of [false, true]) {
       const s0 = deal(config({ fastAnimations: fast }), 1, seeded(2));
       const right = pickCorrect(s0, 1000);
@@ -113,7 +113,7 @@ describe("selecting and resolving", () => {
       const wrongKey = cells(s0, "right").find((c) => c.pairId !== l.pairId)!.key;
       const wrong = select(select(s0, "left", l.key, 1000), "right", wrongKey, 1000);
       expect(wrong.resolutions.at(-1)?.correct).toBe(false);
-      expect(nextDueAt(wrong)).toBe(1000 + TIMINGS.wrong[fast ? "fast" : "normal"]);
+      expect(nextDueAt(wrong)).toBe(1000 + (fast ? 400 : 500)); // 700 before 2026-12-18, as the app has it now
     }
   });
 
@@ -618,17 +618,17 @@ describe("overlapping picks (added 2026-11-09)", () => {
 
   it("locks a wrong pick's words for its flash while a correct pick is matched meanwhile", () => {
     let s = deal(config(), 1, seeded(2));
-    s = pickWrong(s, 0);
-    const wrong = s.resolutions[0];
-    s = pickCorrect(s, 50);
-    // The wrong pick's words can't be clicked until 700ms.
-    expect(select(s, "left", wrong.leftKey, 100)).toBe(s);
+    s = pickCorrect(s, 0);
+    s = pickWrong(s, 100);
+    const wrong = s.resolutions[1];
+    // The wrong pick's words can't be clicked until 600ms.
+    expect(select(s, "left", wrong.leftKey, 150)).toBe(s);
     s = advance(s, 550, seeded(2));
     expect(s.left.filter((c) => c.matched)).toHaveLength(1);
-    expect(select(s, "left", wrong.leftKey, 600)).toBe(s);
-    s = advance(s, 700, seeded(2));
+    expect(select(s, "left", wrong.leftKey, 550)).toBe(s);
+    s = advance(s, 600, seeded(2));
     expect(s.resolutions).toHaveLength(0);
-    expect(select(s, "left", wrong.leftKey, 700).selected.left).toBe(wrong.leftKey);
+    expect(select(s, "left", wrong.leftKey, 600).selected.left).toBe(wrong.leftKey);
     expect(s.left.find((c) => c.key === wrong.leftKey)!.matched).toBe(false);
   });
 
@@ -724,5 +724,98 @@ describe("overlapping picks (added 2026-11-09)", () => {
       expect(open("right")).toEqual(open("left"));
       expect(canClearBoard(s)).toBe(true);
     }
+  });
+});
+
+// The app's Faster refills (iOS 1.1.0, 18 December 2026; its EngineTests.swift), test for test.
+describe("faster refills", () => {
+  const openLeft = (s: BoardState) => s.left.filter((c) => !c.matched && !isFlashing(s, c.key));
+
+  it("bring two pairs back early, and keep the latest match and the selection", () => {
+    for (const fast of [false, true]) {
+      const rng = seeded(12);
+      let s = deal(config({ endless: true, fastAnimations: fast, fasterRefills: true }), 1, rng);
+      for (const t of [0, 500, 1000]) s = pickCorrect(advance(s, t, rng), t);
+      expect(s.replaceAt).toBe(1300);
+      const last = s.resolutions.at(-1)!;
+      const selected = openLeft(s)[0].key;
+      s = select(s, "left", selected, 1100);
+      const seq = s.keySeq;
+      s = advance(s, 1299, rng);
+      expect(s.keySeq).toBe(seq);
+      s = advance(s, 1300, rng);
+      expect(s.keySeq).toBe(seq + 4);
+      expect(s.selected.left).toBe(selected);
+      expect(s.left.some((c) => c.key === last.leftKey)).toBe(true);
+      expect(s.right.some((c) => c.key === last.rightKey)).toBe(true);
+      expectValid(s);
+    }
+  });
+
+  it("keep three rows playable without cutting a flash or a fade short", () => {
+    const rng = seeded(7);
+    let s = pickCorrect(deal(config({ rows: 3, endless: true, fasterRefills: true }), 1, rng), 0);
+    s = pickCorrect(advance(s, 400, rng), 400);
+    expect(s.replaceAt).toBe(800);
+    const seq = s.keySeq;
+    s = advance(s, 799, rng);
+    expect(s.keySeq).toBe(seq);
+    s = advance(s, 800, rng);
+    expect(s.keySeq).toBe(seq + 2);
+    expect(openLeft(s)).toHaveLength(2);
+  });
+
+  it("come at the second of three quick matches instead of the last", () => {
+    for (const faster of [false, true]) {
+      let s = deal(config({ endless: true, fasterRefills: faster }), 1, seeded(21));
+      for (const t of [0, 100, 200]) s = pickCorrect(s, t);
+      // Each match flashes 500 ms and fades at least 300 ms: 800, 900 and 1000.
+      expect(s.replaceAt).toBe(faster ? 900 : 1000);
+    }
+  });
+
+  it("wait until half the rows or fewer are open", () => {
+    let s = deal(config({ pairs: makePairs(12), rows: 8, endless: true, fasterRefills: true }), 1, seeded(22));
+    for (const t of [0, 100, 200]) s = pickCorrect(s, t);
+    expect(openLeft(s)).toHaveLength(5);
+    expect(s.replaceAt).toBeNull();
+    s = pickCorrect(s, 300);
+    expect(openLeft(s)).toHaveLength(4);
+    expect(s.replaceAt).toBe(900);
+  });
+
+  it("never put off a refill that is due already", () => {
+    let s = deal(config({ endless: true, fasterRefills: true }), 1, seeded(23));
+    for (const t of [0, 100]) s = pickCorrect(s, t);
+    s = { ...s, replaceAt: 600 };
+    s = pickCorrect(s, 200);
+    expect(s.replaceAt).toBe(600);
+  });
+
+  it("are never later than the usual refill, played the same way on every board size", () => {
+    for (let rows = 3; rows <= 8; rows++) {
+      for (let seed = 0; seed < 20; seed++) {
+        let usual = deal(config({ pairs: makePairs(rows + 4), rows, endless: true }), 1, seeded(seed));
+        let faster: BoardState = { ...usual, config: { ...usual.config, fasterRefills: true } };
+        let now = 0;
+        const rng = seeded(seed + 100);
+        while (openLeft(usual).length > 0) {
+          const index = Math.floor(rng() * openLeft(usual).length);
+          usual = pickCorrect(usual, now, index);
+          faster = pickCorrect(faster, now, index);
+          if (usual.replaceAt !== null) expect(faster.replaceAt ?? Infinity, `rows ${rows}, seed ${seed}`).toBeLessThanOrEqual(usual.replaceAt);
+          now += 50 + Math.floor(rng() * 300);
+        }
+      }
+    }
+  });
+
+  it("are off by default and change nothing outside endless mode", () => {
+    expect(config().fasterRefills).toBeFalsy();
+    let s = deal(config({ fasterRefills: true }), 1, seeded(9));
+    for (const t of [0, 100, 200, 300]) s = pickCorrect(s, t);
+    s = advance(s, 1000, seeded(9));
+    expect(s.replaceAt).toBeNull();
+    expect(matchedCount(s)).toBe(4);
   });
 });

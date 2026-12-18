@@ -34,7 +34,7 @@ test("pages that need an account stay out of searches", async ({ request }) => {
 test("robots.txt leads to the sitemap, and every page in it exists", async ({ request }) => {
   expect(await (await request.get("/robots.txt")).text()).toContain(`Sitemap: ${SITE}/sitemap.xml`);
   const pages = [...(await (await request.get("/sitemap.xml")).text()).matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
-  expect(pages).toHaveLength(4);
+  expect(pages).toHaveLength(4 * 12); // the four public pages in each language
   for (const address of pages) expect((await request.get(new URL(address).pathname)).status(), address).toBe(200);
 });
 
@@ -54,6 +54,46 @@ test("the game can be played on the Match Madness page", async ({ page }) => {
   await cell(country).click();
   await cell(capitals[country]).click();
   await expect(cell(country)).toHaveAttribute("aria-label", /matched/);
+});
+
+test("an answer unfolds and folds back smoothly, and turns around when clicked on its way", async ({ page }) => {
+  await page.goto("/");
+  const question = page.getByText("How does the matching game work?");
+  const answer = page.getByText("You see two columns of words");
+  await question.scrollIntoViewIfNeeded();
+  /** The answer's height in each frame for a while after a click (or two clicks, `turnAfter` ms apart). */
+  const film = (turnAfter?: number) =>
+    question.evaluate(async (summary: HTMLElement, turnAfter) => {
+      // The question's own height less its summary: a closed details hides what's inside without changing its size.
+      const open = () => summary.parentElement!.getBoundingClientRect().height - summary.getBoundingClientRect().height;
+      const seen: number[] = [];
+      summary.click();
+      const start = performance.now();
+      let turned = turnAfter === null;
+      while (performance.now() - start < 500) {
+        await new Promise(requestAnimationFrame);
+        if (!turned && performance.now() - start > turnAfter!) (summary.click(), (turned = true));
+        seen.push(Math.round(open()));
+      }
+      return seen;
+    }, turnAfter ?? null);
+  const between = (seen: number[], full: number) => seen.filter((h) => h > 2 && h < full - 2).length;
+
+  const opening = await film();
+  const full = opening.at(-1)!;
+  expect(full).toBeGreaterThan(30);
+  expect(between(opening, full)).toBeGreaterThan(4);
+  await expect(answer).toBeVisible();
+  const closing = await film();
+  expect(between(closing, full)).toBeGreaterThan(3);
+  expect(closing.at(-1)).toBe(0);
+  await expect(answer).toBeHidden();
+
+  // Turned around halfway, it goes back from where it was: no jump.
+  const turned = await film(120);
+  const jumps = turned.slice(1).map((h, i) => Math.abs(h - turned[i]));
+  expect(Math.max(...jumps)).toBeLessThan(full / 2);
+  expect(turned.at(-1)).toBe(0);
 });
 
 test("the home page's answers are closed at first, can be found while closed, and lead to the Match Madness page", async ({ page, request }) => {

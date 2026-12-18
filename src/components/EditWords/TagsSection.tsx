@@ -16,6 +16,7 @@ import { useAfterPress } from "@/hooks/useAfterPress";
 import { useLeaveEmpty } from "@/hooks/useLeaveEmpty";
 import { useListGlide } from "@/hooks/useListGlide";
 import type { EditorState, EditorTag, TagError, WordEditorStore } from "@/editor/wordEditorStore";
+import { useI18n } from "@/i18n/I18n";
 
 /** With more tags than this, they can be searched. */
 const SEARCH_FROM = 10;
@@ -31,6 +32,7 @@ interface TagsSectionProps {
 }
 
 function TagsSection({ store, state, focusKey, onFocusKeyChange, currentKey }: TagsSectionProps) {
+  const { t } = useI18n();
   const { status, tags } = state;
   const [query, setQuery] = useState("");
   const isReady = status === "ready";
@@ -51,7 +53,7 @@ function TagsSection({ store, state, focusKey, onFocusKeyChange, currentKey }: T
   return (
     <>
       <div className={styles.controls}>
-        {hasSearch && <SearchField placeholder='Search tags' value={query} onChange={setQuery} />}
+        {hasSearch && <SearchField placeholder={t("Search tags")} value={query} onChange={setQuery} />}
         <div className={styles.addTag}>
           <ActionButton
             icon={<Plus size={20} />}
@@ -62,7 +64,7 @@ function TagsSection({ store, state, focusKey, onFocusKeyChange, currentKey }: T
               onFocusKeyChange(store.addTag());
             }}
           >
-            Add tag
+            {t("Add tag")}
           </ActionButton>
         </div>
       </div>
@@ -90,7 +92,7 @@ function TagsSection({ store, state, focusKey, onFocusKeyChange, currentKey }: T
         </ul>
       ) : (
         <p className={styles.nothing} role='status'>
-          {text ? "No tags match your search." : "No tags added yet."}
+          {text ? t("No tags match your search.") : t("No tags added yet.")}
         </p>
       )}
     </>
@@ -110,6 +112,7 @@ interface TagCardProps {
 }
 
 const TagCard = memo(function TagCard({ store, tag, number, error, isAskingToDelete, isCurrent, uses, ref }: TagCardProps) {
+  const { t } = useI18n();
   const afterPress = useAfterPress();
   useLeaveEmpty(tag.key, tag.committed === null && !tag.name.trim(), () => store.cancelTag(tag.key));
   const isWrongName = Boolean(error?.isName);
@@ -138,9 +141,9 @@ const TagCard = memo(function TagCard({ store, tag, number, error, isAskingToDel
         <input
           id={`tag-${tag.key}`}
           className={styles.field}
-          aria-label='Tag name'
+          aria-label={t("Tag name")}
           aria-invalid={error ? true : undefined}
-          placeholder={error && !tag.name.trim() ? error.text : "Tag names must be unique"}
+          placeholder={error && !tag.name.trim() ? error.text : t("Tag names must be unique")}
           maxLength={15}
           autoComplete='off'
           enterKeyHint='done'
@@ -155,7 +158,7 @@ const TagCard = memo(function TagCard({ store, tag, number, error, isAskingToDel
       <div className={styles.uses} data-error={isWrongName || undefined} role={isWrongName ? "alert" : undefined}>
         {isWrongName ? <AlertCircle size={16} aria-hidden='true' /> : <Layers size={16} aria-hidden='true' />}
         {/* An empty line of the same height until it's counted. */}
-        {isWrongName ? error!.text : uses === null ? "\u00a0" : uses === 0 ? "Not used by any pairs" : `Used by ${uses.toLocaleString("en-US")} ${uses === 1 ? "pair" : "pairs"}`}
+        {isWrongName ? error!.text : uses === null ? "\u00a0" : uses === 0 ? t("Not used by any pairs") : t("Used by {count} pairs", { count: uses })}
       </div>
       <div className={styles.footer}>
         <DeleteControl

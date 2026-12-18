@@ -1,5 +1,6 @@
 import type { EmailOtpType, User } from "@supabase/supabase-js";
 
+import { tr } from "@/i18n/I18n";
 import { supabase } from "@/utils/supabase/client";
 
 // 254 characters is the longest a valid email address can be.
@@ -7,10 +8,10 @@ const MAX_EMAIL_LENGTH = 254;
 
 function validateInput(email: string, password?: string): string | null {
   if (email.length < 5 || email.length > MAX_EMAIL_LENGTH) {
-    return `Email must be between 5 and ${MAX_EMAIL_LENGTH} characters long.`;
+    return tr("Email must be between 5 and {max} characters long.", { max: MAX_EMAIL_LENGTH });
   }
   if (password && (password.length < 6 || password.length > 65)) {
-    return "Password must be between 6 and 65 characters long.";
+    return tr("Password must be between 6 and 65 characters long.");
   }
   return null;
 }
@@ -129,4 +130,16 @@ export async function confirmEmailLink(search: string): Promise<string> {
   const { error } = await supabase.auth.verifyOtp({ type, token_hash });
   if (error) return "/?error=auth_error";
   return type === "recovery" ? "/account?reset=true" : "/";
+}
+
+/** Signs in with the code from a sign-in or registration email, as the app does. The email's link, pasted into the same
+ * field, works too: an iPhone with the app opens the link in the app, so it can be copied here instead. */
+export async function signInWithCode(email: string, input: string) {
+  const text = input.trim();
+  const link = /[?&]token_hash=([^&\s]+)/.exec(text);
+  const type = /[?&]type=([a-z_]+)/.exec(text)?.[1] as EmailOtpType | undefined;
+  const { error } = link
+    ? await supabase.auth.verifyOtp({ token_hash: decodeURIComponent(link[1]), type: type ?? "email" })
+    : await supabase.auth.verifyOtp({ email, token: text.replace(/\s/g, ""), type: "email" });
+  return error ? { error: error.message } : {};
 }

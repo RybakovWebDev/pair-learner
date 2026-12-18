@@ -1,10 +1,11 @@
 "use client";
-import { CSSProperties, ReactNode, useEffect, useState } from "react";
+import { CSSProperties, ReactNode, useState } from "react";
 
 import styles from "./WordCell.module.css";
-import Sparkles from "../Sparkles";
+import MatchMotion from "../MatchMotion";
 
 import { usePress } from "@/hooks/usePress";
+import { useI18n } from "@/i18n/I18n";
 
 interface WordCellProps {
   isSelected?: boolean;
@@ -17,6 +18,11 @@ interface WordCellProps {
   callback?: () => void;
   isEmoji?: boolean;
   enableSparkles?: boolean;
+  /** Its pair leans the other way when it hops. */
+  mirrored?: boolean;
+  /** The answer it's part of, while there is one: its two words move together. */
+  answerId?: string;
+  fast?: boolean;
   /** The word this one replaces on the same button: it fades out, then this one fades in. */
   previous?: ReactNode;
   /** Changes with the word, so that each new one on the same button fades in from the start. */
@@ -47,39 +53,41 @@ function WordCell({
   callback,
   isEmoji,
   enableSparkles = true,
+  mirrored = false,
+  answerId = "",
+  fast = false,
   previous,
   wordKey,
   fadesIn = false,
   children,
 }: WordCellProps) {
+  const { t } = useI18n();
   const { isPressed, handlers } = usePress();
   // A press takes the selected colour straight away, unless it's the one that unselects the word, or makes a pair: that
   // word goes straight to right or wrong, and would flash in the selected colour on its way to red.
   const [unselects, setUnselects] = useState(false);
-  const [showSparkles, setShowSparkles] = useState(false);
-
-  const isCorrect = isAnimating && matchResult === "correct";
-  const [wasCorrect, setWasCorrect] = useState(isCorrect);
-  if (isCorrect !== wasCorrect) {
-    setWasCorrect(isCorrect);
-    if (isCorrect && enableSparkles) setShowSparkles(true);
+  // After an answer the colour goes in 200ms; a word simply unselected lets go of it in 80, as in the app.
+  const [afterAnswer, setAfterAnswer] = useState(false);
+  const [seenLook, setSeenLook] = useState<string | null>(null);
+  const answer = isAnimating ? matchResult : null;
+  if ((answer ?? (isSelected ? "selected" : null)) !== seenLook) {
+    setSeenLook(answer ?? (isSelected ? "selected" : null));
+    if (answer) setAfterAnswer(true);
+    else if (isSelected) setAfterAnswer(false);
   }
-  useEffect(() => {
-    if (!showSparkles) return;
-    const timer = setTimeout(() => setShowSparkles(false), 1000);
-    return () => clearTimeout(timer);
-  }, [showSparkles]);
 
   const canPress = isGameRunning && !isMatched && !isAnimating;
   const look = isAnimating && matchResult ? matchResult : isSelected ? "selected" : undefined;
 
   return (
-    <Sparkles isActive={showSparkles}>
+    <MatchMotion result={answer} answerId={answerId} mirrored={mirrored} fast={fast} sparkles={enableSparkles}>
       <button
         type='button'
         className={styles.cell}
         style={{ pointerEvents: isGameRunning ? "auto" : "none" }}
         data-look={look}
+        data-fast={fast || undefined}
+        data-after-answer={afterAnswer || undefined}
         data-state={isMatched ? "matched" : isGameRunning ? undefined : "idle"}
         data-pressed={isPressed && (canPress || isAnimating) ? (unselects ? "unselects" : completesPair ? "completes" : "selects") : undefined}
         {...handlers}
@@ -91,7 +99,7 @@ function WordCell({
         onClick={callback}
         aria-pressed={isSelected}
         aria-disabled={!isGameRunning || isMatched}
-        aria-label={`${typeof children === "string" ? children : "Loading"} ${isMatched ? "matched" : ""} ${isSelected ? "selected" : ""}`}
+        aria-label={`${typeof children === "string" ? children : t("Loading")} ${isMatched ? t("matched") : ""} ${isSelected ? t("selected") : ""}`}
       >
         {previous !== undefined && (
           <span
@@ -115,7 +123,7 @@ function WordCell({
           {children}
         </span>
       </button>
-    </Sparkles>
+    </MatchMotion>
   );
 }
 

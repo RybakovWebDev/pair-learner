@@ -102,6 +102,41 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 720 
   expect(await heights()).toEqual(before);
 });
 
+test("Faster refills slides out under endless mode, shares the choice with Settings, and takes no taps while it's away", async ({ page }) => {
+  const demo = page.getByRole("region", { name: "Try it here" });
+  const faster = demo.getByRole("checkbox", { name: /Faster refills/ });
+  const row = demo.locator("label", { hasText: "Faster refills" });
+  const heightOf = () => row.evaluate((el) => el.parentElement!.getBoundingClientRect().height);
+  await expect(faster).toBeHidden(); // closed: no room, nothing to reach
+  expect(await heightOf()).toBe(0);
+  await expect(faster).not.toBeChecked();
+
+  await demo.locator("label", { hasText: "Endless mode" }).click();
+  const heights = await row.evaluate(async (el) => {
+    const seen: number[] = [];
+    for (const start = performance.now(); performance.now() - start < 450; ) {
+      await new Promise(requestAnimationFrame);
+      seen.push(Math.round(el.parentElement!.getBoundingClientRect().height));
+    }
+    return seen;
+  });
+  expect(heights.filter((h) => h > 2 && h < heights.at(-1)! - 2).length).toBeGreaterThan(3); // it slides...
+  expect(heights.every((h, i) => i === 0 || h >= heights[i - 1])).toBe(true); // ...one way
+  await row.click();
+  await expect(faster).toBeChecked();
+  expect(await page.evaluate(() => localStorage.getItem("pl-faster-refills"))).toBe("true");
+
+  await demo.locator("label", { hasText: "Endless mode" }).click();
+  await expect(faster).not.toBeChecked(); // shows off at once...
+  await row.click({ force: true }); // ...and a tap on its way out changes nothing
+  expect(await page.evaluate(() => localStorage.getItem("pl-faster-refills"))).toBe("true");
+  await expect.poll(heightOf).toBe(0);
+
+  await page.goto("/settings");
+  await page.locator("label", { hasText: "Endless mode" }).click();
+  await expect(page.getByRole("checkbox", { name: /Faster refills/ })).toBeChecked();
+});
+
 test("the heart beats under the mouse and when tapped, and one beat at a time", async ({ page }) => {
   const heart = page.locator("section", { has: page.getByRole("heading", { name: "Free, with no ads" }) }).locator("svg").first();
   const beats = () => heart.evaluate((el) => el.getAnimations({ subtree: true }).length);

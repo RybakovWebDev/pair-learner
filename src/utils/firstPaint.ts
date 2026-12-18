@@ -1,14 +1,31 @@
 import { BAR_COLORS, THEMES } from "@/constants";
+import { DEFAULT_LANG, LANG_COOKIE, LANGUAGES, segmentOf } from "@/i18n/languages";
 
-// Every visitor gets the same files, so the pages don't know the theme or who is signed in. This script is inside each
-// page and runs before the browser draws anything: it puts both on <html>, where the CSS finds them. React then takes over.
+// Every visitor gets the same files, so the pages don't know the theme, the language chosen or who is signed in. This script
+// is inside each page and runs before the browser draws anything. Someone who chose another language and comes to an
+// English address (a link, a bookmark, a search result) goes on to the same page in theirs. Otherwise it puts the theme and
+// whether someone is signed in on <html>, where the CSS finds them. React then takes over.
 
 /** Where Supabase keeps the session (a long one is split into `.0`, `.1`, ...). */
 const projectId = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname.split(".")[0];
 const sessionCookie = `(?:^|; )sb-${projectId}-auth-token(?:\\.0)?=[^;]`;
 const themeCookie = `(?:^|; )color-theme=(${THEMES.join("|")})(?:;|$)`;
 
+/** The choice of another language; English (chosen or not) stays where it is. */
+const others = LANGUAGES.map((l) => l.code).filter((code) => code !== DEFAULT_LANG);
+const langCookie = `(?:^|; )${LANG_COOKIE}=(${others.join("|")})(?:;|$)`;
+/** Addresses with a language already (an explicit /de/... is never changed), and the pages only in English. */
+const stays = `^/(?:${[...others.map(segmentOf), "auth", "error"].join("|")})(?:/|$)`;
+
 export const FIRST_PAINT_SCRIPT = `(function () {
+  try {
+    var lang = (document.cookie.match(new RegExp(${JSON.stringify(langCookie)})) || [])[1];
+    var path = location.pathname;
+    if (lang && !new RegExp(${JSON.stringify(stays)}).test(path)) {
+      location.replace("/" + lang.toLowerCase() + (path === "/" ? "" : path) + location.search + location.hash);
+      return;
+    }
+  } catch (e) {}
   try {
     var html = document.documentElement;
     var theme = (document.cookie.match(new RegExp(${JSON.stringify(themeCookie)})) || [])[1] || "dark";

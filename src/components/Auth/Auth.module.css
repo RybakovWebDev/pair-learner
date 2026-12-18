@@ -202,3 +202,16 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* The second step of signing in with an email: where it went. */
+.sent {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.sentTitle {
+  font-weight: 600;
+}

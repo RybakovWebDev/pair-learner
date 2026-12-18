@@ -22,6 +22,7 @@ import {
   searchPairs,
   updatePair,
 } from "@/data/pairs";
+import { tr } from "@/i18n/I18n";
 import { deleteTag, fetchTagsNewestFirst, findTagIdsByName, insertTag, renameTag, restoreTag } from "@/data/tags";
 
 type Words = Pick<Pair, "word1" | "word2">;
@@ -417,8 +418,8 @@ export class WordEditorStore {
     if (!words.word1 && !words.word2 && pair.id === null) return false;
     if (!words.word1 || !words.word2) {
       this.setError(key, {
-        word1: words.word1 ? undefined : "Word 1 cannot be empty",
-        word2: words.word2 ? undefined : "Word 2 cannot be empty",
+        word1: words.word1 ? undefined : tr("Word 1 cannot be empty"),
+        word2: words.word2 ? undefined : tr("Word 2 cannot be empty"),
       });
       return false;
     }
@@ -512,7 +513,7 @@ export class WordEditorStore {
             // A tick that couldn't be saved goes back.
             console.error("Error updating tags:", error);
             this.changePair(key, { tag_ids: saved!.tag_ids });
-            this.setError(key, { general: "Failed to update tags. Please try again." });
+            this.setError(key, { general: tr("Failed to update tags. Please try again.") });
             continue; // words that were changed meanwhile are still to be saved
           }
         }
@@ -522,10 +523,10 @@ export class WordEditorStore {
           this.setError(key, {
             canRetry: true,
             general: isAccountFull(error)
-              ? "Your library is full. It can hold 25,000 pairs."
+              ? tr("Your library is full. It can hold {count} pairs.", { count: 25_000 })
               : id === null
-                ? "Failed to add new pair. Please try again."
-                : "Failed to update pair. Please try again.",
+                ? tr("Failed to add new pair. Please try again.")
+                : tr("Failed to update pair. Please try again."),
           });
           return;
         }
@@ -575,7 +576,7 @@ export class WordEditorStore {
       console.error("Error deleting pair:", error);
       this.undoNext = false;
       bringBack([key]);
-      this.setError(key, { general: "Failed to delete pair. Please try again." });
+      this.setError(key, { general: tr("Failed to delete pair. Please try again.") });
       // Words that weren't saved before are still to be.
       if (this.isUnsaved(this.state.pairsByKey[key])) this.savePair(key);
     } else {
@@ -621,7 +622,7 @@ export class WordEditorStore {
       console.error("Error deleting pairs:", error);
       this.undoNext = false;
       bringBack(back);
-      const failed = { general: "Failed to delete pair. Please try again." };
+      const failed = { general: tr("Failed to delete pair. Please try again.") };
       this.set({ errors: { ...this.state.errors, ...Object.fromEntries(back.map((key) => [key, failed])) } });
       for (const key of back) if (this.isUnsaved(this.state.pairsByKey[key])) this.savePair(key);
     }
@@ -648,7 +649,7 @@ export class WordEditorStore {
       this.undoNext = false;
       return;
     }
-    const text = rows.length === 1 ? `Deleted “${rows[0].word1} – ${rows[0].word2}”` : `Deleted ${rows.length} pairs`;
+    const text = rows.length === 1 ? tr("Deleted “{first} – {second}”", { first: rows[0].word1, second: rows[0].word2 }) : tr("Deleted {count} pairs", { count: rows.length });
     const cardOf = new Map(cards.filter(Boolean).map((card) => [card.id, card]));
     this.offerUndo(text, {
       restore: async () => {
@@ -835,11 +836,11 @@ export class WordEditorStore {
     // Names are saved trimmed, and compared trimmed and ignoring case, so "Verbs " can't sit next to "Verbs".
     const name = tag.name.trim();
     if (!name) {
-      if (tag.committed !== null) this.setTagError(key, { text: "Tag name cannot be empty.", isName: true });
+      if (tag.committed !== null) this.setTagError(key, { text: tr("Tag name cannot be empty."), isName: true });
       return false;
     }
     if (this.state.tags.some((other) => other.key !== key && sameName(other.name, name))) {
-      this.setTagError(key, { text: "A tag with this name already exists.", isName: true });
+      this.setTagError(key, { text: tr("A tag with this name already exists."), isName: true });
       return false;
     }
     this.changeTag(key, { name, committed: name });
@@ -887,10 +888,10 @@ export class WordEditorStore {
           this.setTagError(key, {
             canRetry: true,
             text: isAccountFull(error)
-              ? "You can't add more tags. The limit is 200."
+              ? tr("You can't add more tags. The limit is {count}.", { count: 200 })
               : id === null
-                ? "Failed to add new tag. Please try again."
-                : "Failed to update tag. Please try again.",
+                ? tr("Failed to add new tag. Please try again.")
+                : tr("Failed to update tag. Please try again."),
           });
           return;
         }
@@ -933,7 +934,7 @@ export class WordEditorStore {
       );
       const byKey = new Map([...this.state.tags, tag!].map((t) => [t.key, t]));
       this.set({ tags: keys.map((k) => byKey.get(k)!) });
-      this.setTagError(key, { text: "Failed to delete tag. Please try again." });
+      this.setTagError(key, { text: tr("Failed to delete tag. Please try again.") });
       return;
     }
     if (!id) {
@@ -972,7 +973,7 @@ export class WordEditorStore {
 
   private offerUndoOfTag(row: Tag, tag: EditorTag, before: EditorTag[], cleanup: Promise<string[]>) {
     const broughtBack: string[] = [];
-    this.offerUndo(`Deleted the tag “${row.name}”`, {
+    this.offerUndo(tr("Deleted the tag “{name}”", { name: row.name }), {
       tagId: row.id,
       addPairs: (ids) => void broughtBack.push(...ids),
       restore: async () => {

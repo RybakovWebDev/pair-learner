@@ -1,4 +1,5 @@
 import { CSSProperties } from "react";
+import { msg } from "@/i18n/translate";
 import { Edit, Globe, Linkedin, Play, Settings, User } from "react-feather";
 
 /** The site's one address; `www.` leads here too. */
@@ -30,6 +31,13 @@ const DEMO_WORDS = {
 
 export type DemoTopic = keyof typeof DEMO_WORDS;
 export const DEMO_TOPICS = Object.keys(DEMO_WORDS) as DemoTopic[];
+/** The names on the demo's switch, translated where they're shown. */
+export const DEMO_TOPIC_TITLES: Record<DemoTopic, string> = {
+  Emoji: msg("Emoji"),
+  German: msg("German"),
+  Capitals: msg("Capitals"),
+  Science: msg("Science"),
+};
 
 export const DEMO_PAIRS = Object.fromEntries(
   DEMO_TOPICS.map((topic) => [
@@ -39,10 +47,10 @@ export const DEMO_PAIRS = Object.fromEntries(
 ) as unknown as Record<DemoTopic, Pair[]>;
 
 export const MENU_ITEMS = [
-  { title: "Learn", slug: "learn", href: "/learn", icon: <Play size={22} /> },
-  { title: "Words", slug: "words", href: "/edit", icon: <Edit size={22} /> },
-  { title: "Account", slug: "account", href: "/account", icon: <User size={22} /> },
-  { title: "Settings", slug: "settings", href: "/settings", icon: <Settings size={22} /> },
+  { title: msg("Learn"), slug: "learn", href: "/learn", icon: <Play size={22} /> },
+  { title: msg("Words"), slug: "words", href: "/edit", icon: <Edit size={22} /> },
+  { title: msg("Account"), slug: "account", href: "/account", icon: <User size={22} /> },
+  { title: msg("Settings"), slug: "settings", href: "/settings", icon: <Settings size={22} /> },
 ];
 
 export const rowCountOptions = [3, 4, 5, 6, 7, 8];
@@ -54,6 +62,8 @@ interface ThemeColors extends CSSProperties {
   /** Placeholders, and the icons inside text fields. */
   "--color-placeholder": string;
   "--color-underline": string;
+  /** A link's underline on a card (the questions on the home page): in the dark theme the page's own would blend into it. */
+  "--color-underline-on-card": string;
   "--color-background": string;
   "--color-background-highlight": string;
   "--color-background-highlight-win": string;
@@ -91,6 +101,7 @@ export const LIGHT_COLORS: ThemeColors = {
   "--color-text-danger": "hsl(0, 100%, 40%)",
   "--color-placeholder": "hsla(0, 0%, 0%, 0.55)",
   "--color-underline": "0, 0, 0",
+  "--color-underline-on-card": "hsl(183, 23%, 53%)",
   "--color-background": "hsl(186, 51%, 92%)",
   "--color-background-highlight": "hsl(183, 23%, 53%)",
   "--color-background-highlight-win": "hsl(128, 100%, 70%)",
@@ -119,6 +130,7 @@ export const DARK_COLORS: ThemeColors = {
   "--color-text-danger": "hsl(0, 100%, 70%)",
   "--color-placeholder": "hsla(0, 0%, 80%, 0.65)",
   "--color-underline": "250, 250, 250",
+  "--color-underline-on-card": "hsl(184, 60%, 40%)",
   "--color-background": "hsl(186, 69%, 9%)",
   "--color-background-highlight": "hsl(186, 69%, 22%)",
   "--color-background-highlight-win": "hsl(186, 69%, 28%)",
@@ -165,13 +177,13 @@ export const SOCIAL_LINKS = [
   {
     slug: "website",
     href: "https://www.rybakov.dev/",
-    ariaLabelText: "Visit Andrey Rybakov's personal website",
+    ariaLabelText: msg("Visit Andrey Rybakov's personal website"),
     icon: <Globe strokeWidth={1} />,
   },
   {
     slug: "linkedin",
     href: "https://www.linkedin.com/in/andrey-rybakov-webdev",
-    ariaLabelText: "Visit Andrey Rybakov's LinkedIn profile",
+    ariaLabelText: msg("Visit Andrey Rybakov's LinkedIn profile"),
     icon: <Linkedin strokeWidth={1} />,
   },
 ];

@@ -159,3 +159,16 @@
 :global(html[data-color-theme="light"]) .theme[data-by-css] label:nth-of-type(2) {
   color: var(--color-on-segment);
 }
+
+/* A setting that only means something with the one above it. */
+.dependent {
+  transition: opacity 200ms ease-out;
+}
+
+.dependent[data-off] {
+  opacity: 0.5;
+}
+
+.dependent[data-off] label {
+  cursor: default;
+}

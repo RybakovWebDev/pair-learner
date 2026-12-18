@@ -136,7 +136,7 @@ describe("matching", () => {
     expect(isMatched(w)).toBe(true);
   });
 
-  it("reports a wrong pair, then releases both words after 700ms", async () => {
+  it("reports a wrong pair, then releases both words after 500ms", async () => {
     const { onPairSolved, onPairMistake } = await renderBoard();
     const { left, right } = columns();
     const wrong = right.find((r) => r !== partnerOf(left[0]))!;
@@ -144,8 +144,8 @@ describe("matching", () => {
     expect(onPairMistake).toHaveBeenCalledTimes(1);
     expect(onPairSolved).not.toHaveBeenCalled();
 
-    // The two flashing words are locked just before 700ms...
-    await advance(699);
+    // The two flashing words are locked just before 500ms...
+    await advance(499);
     click(left[0]);
     expect(isSelected(left[0])).toBe(false);
     // ...and playable right after, with nothing matched or selected.
@@ -439,6 +439,22 @@ describe("stopping", () => {
     await board.update({ isGameRunning: false });
     expect(columns()).toEqual(before);
     expect(cells().filter((c) => c.getAttribute("aria-pressed") === "true")).toHaveLength(0);
+  });
+
+  // Added 2026-12-18, as in the app: Stop also lets go of the words of a mistake that's still showing.
+  it("keeps the board after only mistakes, and lets go of their words at once", async () => {
+    const board = await renderBoard();
+    const before = columns();
+    const [w] = before.left;
+    const wrong = before.right.find((r) => r !== partnerOf(w))!;
+    clickPair(w, wrong);
+    await advance(100);
+    await board.update({ isGameRunning: false }, 0);
+    expect(columns()).toEqual(before);
+    expect(cell(w).getAttribute("data-look")).toBeNull();
+    await board.update({ isGameRunning: true }, 0);
+    click(w);
+    expect(isSelected(w)).toBe(true);
   });
 });
 

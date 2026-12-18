@@ -92,3 +92,54 @@ test("a sign-in that has run out ends as signed out", async ({ page, context }) 
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
   await expect(tabs(page)).toHaveCount(0);
 });
+
+test("after an email link is sent, its code (or the link itself, pasted) signs in, and a wrong code says so", async ({ page }) => {
+  const session = await newSession();
+  const asked: Record<string, unknown>[] = [];
+  await page.route("**/auth/v1/otp**", (route) => route.fulfill({ json: {} })); // no email is sent
+  await page.route("**/auth/v1/verify**", (route) => {
+    const body = route.request().postDataJSON();
+    asked.push(body);
+    return body.token === "000000" ? route.fulfill({ status: 403, json: { code: 403, error_code: "otp_expired", msg: "Token has expired or is invalid" } }) : route.fulfill({ json: session });
+  });
+  const send = async () => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    const panel = page.getByRole("dialog");
+    await panel.getByRole("tab", { name: "Email link" }).click();
+    await panel.getByLabel("Email").fill("someone@example.com");
+    await panel.getByRole("button", { name: "Send email link" }).click();
+    await expect(panel.getByText("We sent a link to someone@example.com.")).toBeVisible();
+    return panel;
+  };
+
+  let panel = await send();
+  await panel.getByLabel("Code").fill("000000");
+  await panel.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(panel.getByText("Token has expired or is invalid")).toBeVisible();
+  await panel.getByLabel("Code").fill(" 123 456 ");
+  await panel.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/learn$/);
+  expect(asked.at(-1)).toMatchObject({ email: "someone@example.com", token: "123456", type: "email" });
+
+  await page.context().clearCookies();
+  await page.evaluate(() => localStorage.clear());
+  panel = await send();
+  await panel.getByLabel("Code").fill("https://pairlearner.app/auth/confirm?token_hash=abc%2Bdef&type=magiclink");
+  await panel.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/learn$/);
+  expect(asked.at(-1)).toMatchObject({ token_hash: "abc+def", type: "magiclink" });
+});
+
+test("the code form goes back to the email field, to send another", async ({ page }) => {
+  await page.route("**/auth/v1/otp**", (route) => route.fulfill({ json: {} }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  const panel = page.getByRole("dialog");
+  await panel.getByRole("tab", { name: "Email link" }).click();
+  await panel.getByLabel("Email").fill("someone@example.com");
+  await panel.getByRole("button", { name: "Send email link" }).click();
+  await panel.getByRole("button", { name: "Use another email or send a new one" }).click();
+  await expect(panel.getByLabel("Email")).toHaveValue("someone@example.com");
+  await expect(panel.getByLabel("Code")).toHaveCount(0);
+});

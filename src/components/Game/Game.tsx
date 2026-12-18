@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Link } from "@/i18n/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { Plus, RefreshCw, Tag as TagIcon, X } from "react-feather";
 
 import styles from "./Game.module.css";
@@ -22,16 +22,16 @@ import { useHydrated } from "@/hooks/useHydrated";
 import { readPersisted, writePersisted } from "@/hooks/usePersistentState";
 import { hasModifier, isTyping, keyName } from "@/utils/keyboard";
 import { formatTime } from "@/utils/helpers";
-
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+import { useI18n } from "@/i18n/I18n";
 
 /** The Learn page. Between rounds it has the round's settings, Start and the board last, so changing the number of rows
  * moves nothing else. A round has the screen to itself: the counters, the board, and Stop in reach of the thumbs. */
 function Game() {
+  const { t } = useI18n();
   const { user, loading: userLoading } = useUserContext();
   const router = useRouter();
   const [state, dispatch] = useReducer(learnReducer, null, () => initialLearnState(readPersisted("pl-row-count", 5)));
-  const { showSparkles, endlessMode, mixColumns, showMistakes, fastAnimations } = useGameOptions();
+  const { showSparkles, endlessMode, fasterRefills, mixColumns, showMistakes, fastAnimations } = useGameOptions();
   const [loadFailed, setLoadFailed] = useState(false);
   const [isChoosingTags, setIsChoosingTags] = useState(false);
   const { pairs, tags, untickedTags, isGameRunning, roundLength, lastRound } = state;
@@ -160,7 +160,7 @@ function Game() {
     return (
       <div className={styles.loadingScreen}>
         <div className={styles.loadFailed}>
-          <p>Your word pairs could not be loaded.</p>
+          <p>{t("Your word pairs could not be loaded.")}</p>
           <ActionButton
             icon={<RefreshCw size={20} />}
             onClick={() => {
@@ -168,7 +168,7 @@ function Game() {
               load();
             }}
           >
-            Try again
+            {t("Try again")}
           </ActionButton>
         </div>
       </div>
@@ -201,18 +201,18 @@ function Game() {
       <SectionCard>
         <div className={styles.result} role='status'>
           <div>
-            <p className={styles.resultTitle}>Last round results</p>
+            <p className={styles.resultTitle}>{t("Last round results")}</p>
             <p>
-              {plural(lastRound.matches, "match", "matches")}
+              {t("{count} matches", { count: lastRound.matches })}
               {showMistakes && (
                 <>
                   {" · "}
-                  <span className={styles.mistakes}>{plural(lastRound.mistakes, "mistake", "mistakes")}</span>
+                  <span className={styles.mistakes}>{t("{count} mistakes", { count: lastRound.mistakes })}</span>
                 </>
               )}
             </p>
           </div>
-          <button type='button' aria-label='Clear last round results' onClick={() => setIsClearing(true)}>
+          <button type='button' aria-label={t("Clear last round results")} onClick={() => setIsClearing(true)}>
             <X size={20} />
           </button>
         </div>
@@ -233,7 +233,7 @@ function Game() {
     >
       <span data-text>{isGameRunning ? "Stop" : "Start"}</span>
       <span className={styles.key} data-shows={showsKeys || undefined} aria-hidden='true'>
-        <Key>{isGameRunning ? "Esc" : "Space"}</Key>
+        <Key>{isGameRunning ? t("Esc") : t("Space")}</Key>
       </span>
     </button>
   );
@@ -248,6 +248,7 @@ function Game() {
         onPairSolved={handlePairSolved}
         onPairMistake={handlePairMistake}
         endlessMode={endlessMode}
+        fasterRefills={endlessMode && fasterRefills}
         showSparkles={showSparkles}
         mixColumns={mixColumns}
         fastAnimations={fastAnimations}
@@ -275,12 +276,12 @@ function Game() {
             )}
             <div className={styles.statistics} aria-live='polite'>
               <div>
-                <p>Matches:</p>
+                <p>{t("Matches:")}</p>
                 <p>{state.solvedPairs}</p>
               </div>
               {showMistakes && (
                 <div>
-                  <p>Mistakes:</p>
+                  <p>{t("Mistakes:")}</p>
                   <p className={styles.mistakes}>{state.mistakePairs}</p>
                 </div>
               )}
@@ -305,13 +306,13 @@ function Game() {
           </div>
           {short.tagsHelp && (
             <ActionButton icon={<TagIcon size={20} />} onClick={() => setIsChoosingTags(true)}>
-              Choose tags
+              {t("Choose tags")}
             </ActionButton>
           )}
           {short.wordsHelp && (
             <Link href='/edit' className={styles.addWords}>
               <Plus size={20} />
-              Add words
+              {t("Add words")}
             </Link>
           )}
         </SectionRow>
@@ -324,7 +325,7 @@ function Game() {
     <section ref={pageRef} className={styles.page} data-bare={!hydrated || undefined} data-played={hasPlayed || undefined} aria-busy={isWaiting || undefined}>
       {[
         <h1 key='title' data-fades>
-          Learn
+          {t("Learn")}
         </h1>,
         // When only the tags leave too few pairs, the settings stay where they are: that's where the tags are ticked.
         ...(short
@@ -338,7 +339,7 @@ function Game() {
                   disabled={isWaiting}
                   aria-keyshortcuts='R'
                 >
-                  Refresh list
+                  {t("Refresh list")}
                   <span className={styles.key} data-shows={showsKeys || undefined} aria-hidden='true'>
                     <Key>R</Key>
                   </span>

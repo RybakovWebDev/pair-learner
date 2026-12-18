@@ -43,6 +43,23 @@ it("leaves 'auto' to the browser: light only when the device asks for it", () =>
   expect(THEME_CSS).toMatch(/@media \(prefers-color-scheme:light\)\{html\[data-color-theme="auto"\]\{[^}]*color-scheme:light/);
 });
 
+it("offers Faster refills only with endless mode, and keeps the choice while it's off", () => {
+  open();
+  const faster = toggle(/Faster refills/);
+  expect(faster.disabled).toBe(true);
+  expect(faster.checked).toBe(false);
+  fireEvent.click(toggle(/Endless mode/));
+  expect(faster.disabled).toBe(false);
+  fireEvent.click(faster);
+  expect(localStorage.getItem("pl-faster-refills")).toBe("true");
+  expect(faster.checked).toBe(true);
+  fireEvent.click(toggle(/Endless mode/));
+  expect([faster.disabled, faster.checked]).toEqual([true, false]); // shows off...
+  expect(localStorage.getItem("pl-faster-refills")).toBe("true"); // ...and still knows the choice
+  fireEvent.click(toggle(/Endless mode/));
+  expect(faster.checked).toBe(true);
+});
+
 it("shows and saves the game options", () => {
   localStorage.setItem("pl-mix-columns", "true");
   open();

@@ -9,7 +9,9 @@ import Key from "../Key";
 import Spinner from "../Spinner";
 import type { KeyMode } from "./useCardKeys";
 
+import { msg } from "@/i18n/translate";
 import type { Undo, WordEditorStore } from "@/editor/wordEditorStore";
+import { useI18n } from "@/i18n/I18n";
 
 /** How long a deletion can be undone, and how long at least after the mouse or the focus leaves the message. */
 const UNDO_TIME = 10_000;
@@ -17,25 +19,25 @@ const TIME_AFTER_HOLD = 4_000;
 
 const KEYS: Record<KeyMode, [keys: string[], what: string][]> = {
   card: [
-    [["←", "→"], "Previous, next"],
-    [["Enter"], "Edit"],
-    [["T"], "Tags"],
-    [["D"], "Delete"],
-    [["N"], "New"],
-    [["Esc"], "Leave"],
+    [["←", "→"], msg("Previous, next")],
+    [[msg("Enter")], msg("Edit")],
+    [["T"], msg("Tags")],
+    [["D"], msg("Delete")],
+    [["N"], msg("New")],
+    [[msg("Esc")], msg("Leave")],
   ],
   typing: [
-    [["Enter"], "Next, then save"],
-    [["Esc"], "Undo typing"],
+    [[msg("Enter")], msg("Next, then save")],
+    [[msg("Esc")], msg("Undo typing")],
   ],
   tags: [
-    [["↑", "↓"], "Move"],
-    [["Space"], "Tick"],
-    [["Esc"], "Done"],
+    [["↑", "↓"], msg("Move")],
+    [[msg("Space")], msg("Tick")],
+    [[msg("Esc")], msg("Done")],
   ],
   deleting: [
-    [["Enter"], "Delete"],
-    [["Esc"], "Keep"],
+    [[msg("Enter")], msg("Delete")],
+    [[msg("Esc")], msg("Keep")],
   ],
 };
 
@@ -50,6 +52,7 @@ interface CornerProps {
 
 /** The corner of the screen: deletions that can be undone, and the keys while the keyboard is being used. */
 function Corner({ store, undos, mode, hasTags }: CornerProps) {
+  const { t } = useI18n();
   return (
     <div className={styles.corner} data-corner>
       <div role='status' className={styles.toasts}>
@@ -69,10 +72,10 @@ function Corner({ store, undos, mode, hasTags }: CornerProps) {
                   <div key={what}>
                     <dt>
                       {keys.map((key) => (
-                        <Key key={key}>{key}</Key>
+                        <Key key={key}>{t(key)}</Key>
                       ))}
                     </dt>
-                    <dd>{what}</dd>
+                    <dd>{t(what)}</dd>
                   </div>
                 ))}
             </dl>
@@ -97,6 +100,7 @@ const Box = ({ className, children, ...props }: { className: string; children: R
 );
 
 function Toast({ undo, onUndo, onDismiss }: { undo: Undo; onUndo: () => void; onDismiss: () => void }) {
+  const { t } = useI18n();
   const [isHeld, setIsHeld] = useState(false);
   const [time, setTime] = useState(UNDO_TIME);
   const stays = isHeld || undo.status !== "ready";
@@ -127,11 +131,11 @@ function Toast({ undo, onUndo, onDismiss }: { undo: Undo; onUndo: () => void; on
       onFocus={hold}
       onBlur={release}
     >
-      <p>{undo.status === "failed" ? `Couldn't undo it. ${undo.text}` : undo.text}</p>
+      <p>{undo.status === "failed" ? t("Couldn't undo it. {what}", { what: undo.text }) : undo.text}</p>
       <button type='button' className={styles.undo} onClick={onUndo} disabled={undo.status === "busy"}>
-        {undo.status === "busy" ? <Spinner margin='0' height='18px' width='18px' borderWidth='2px' /> : undo.status === "failed" ? "Try again" : "Undo"}
+        {undo.status === "busy" ? <Spinner margin='0' height='18px' width='18px' borderWidth='2px' /> : undo.status === "failed" ? t("Try again") : t("Undo")}
       </button>
-      <button type='button' className={styles.close} aria-label='Close' onClick={onDismiss}>
+      <button type='button' className={styles.close} aria-label={t("Close")} onClick={onDismiss}>
         <X size={16} />
       </button>
     </m.div>

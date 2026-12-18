@@ -5,6 +5,7 @@ import { Trash2, X } from "react-feather";
 import styles from "./DeleteControl.module.css";
 
 import { onPressOutside } from "@/hooks/pressOutside";
+import { useI18n } from "@/i18n/I18n";
 
 interface DeleteControlProps {
   isAsking: boolean;
@@ -23,6 +24,7 @@ interface DeleteControlProps {
  * The word "Delete" is apart from its button: it travels inside the second drop, while the button is in its final place at
  * once, away from the first press. */
 function DeleteControl({ isAsking, onAsk, onConfirm, onCancel }: DeleteControlProps) {
+  const { t } = useI18n();
   const [wasAsking, setWasAsking] = useState(isAsking);
   const [isMoving, setIsMoving] = useState(false);
   // The mouse is still where it clicked. Its colours would come back just as the buttons have settled, so they wait until it
@@ -68,7 +70,7 @@ function DeleteControl({ isAsking, onAsk, onConfirm, onCancel }: DeleteControlPr
       </div>
       <button
         type='button'
-        aria-label={isAsking ? "Cancel delete" : "Delete"}
+        aria-label={isAsking ? t("Cancel delete") : t("Delete")}
         onClick={press}
         onPointerEnter={stir}
         data-shortcut='delete'
@@ -77,10 +79,10 @@ function DeleteControl({ isAsking, onAsk, onConfirm, onCancel }: DeleteControlPr
         <X size={18} />
       </button>
       {isAsking && (
-        <button type='button' aria-label='Confirm delete' className={styles.confirm} onClick={onConfirm} onPointerEnter={stir} />
+        <button type='button' aria-label={t("Confirm delete")} className={styles.confirm} onClick={onConfirm} onPointerEnter={stir} />
       )}
       <span className={styles.word} aria-hidden='true'>
-        Delete
+        {t("Delete")}
       </span>
     </div>
   );

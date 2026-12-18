@@ -4,15 +4,18 @@ import { AlertCircle } from "react-feather";
 
 import styles from "./EditWords.module.css";
 
+import { tr } from "@/i18n/I18n";
 import Spinner from "../Spinner";
 
-/** What the bottom row of a card has room for. The whole message is there for screen readers and under the mouse. */
+/** What the bottom row of a card has room for. The whole message is there for screen readers and under the mouse. (The
+ * messages come translated from the Word Editor's store.) */
 function inShort(text: string) {
-  if (text.startsWith("Failed to delete")) return "Not deleted";
-  if (text.startsWith("Failed to update tags")) return "Tags not saved";
-  if (text.startsWith("Your library is full")) return "Library is full";
-  if (text.startsWith("You can't add more tags")) return "200 tags at most";
-  return "Not saved";
+  const is = (...messages: string[]) => messages.includes(text);
+  if (is(tr("Failed to delete pair. Please try again."), tr("Failed to delete tag. Please try again."))) return tr("Not deleted");
+  if (is(tr("Failed to update tags. Please try again."))) return tr("Tags not saved");
+  if (is(tr("Your library is full. It can hold {count} pairs.", { count: 25_000 }))) return tr("Library is full");
+  if (is(tr("You can't add more tags. The limit is {count}.", { count: 200 }))) return tr("{count} tags at most", { count: 200 });
+  return tr("Not saved");
 }
 
 interface SaveErrorProps {
@@ -43,13 +46,13 @@ function SaveError({ text, isRetrying = false, onRetry }: SaveErrorProps) {
         {inShort(text)}
       </span>
       {spins ? (
-        <span role='status' aria-label='Saving' className={styles.retrying}>
+        <span role='status' aria-label={tr("Saving")} className={styles.retrying}>
           <Spinner margin='0' height='16px' width='16px' borderWidth='2px' />
         </span>
       ) : (
         onRetry && (
           <button type='button' onClick={onRetry}>
-            Try again
+            {tr("Try again")}
           </button>
         )
       )}

@@ -1,10 +1,10 @@
 import { FormEvent, useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, LazyMotion, m } from "framer-motion";
 import { createPortal } from "react-dom";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Link } from "@/i18n/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { supabase } from "@/utils/supabase/client";
-import { Eye, EyeOff, LogIn, Mail, UserPlus } from "react-feather";
+import { ArrowRightCircle, Eye, EyeOff, LogIn, Mail, UserPlus } from "react-feather";
 
 import styles from "./Auth.module.css";
 
@@ -14,24 +14,26 @@ import GoogleSignInButton from "../GoogleSignInButton";
 import { Section, SectionCard, SectionNote, SectionRow } from "../Section";
 import SegmentSwitch from "../SegmentSwitch";
 
-import { login, register, resetPassword, sendMagicLink } from "@/data/auth";
+import { login, register, resetPassword, sendMagicLink, signInWithCode } from "@/data/auth";
 import { useUserContext } from "@/contexts/UserContext";
 import { useHydrated } from "@/hooks/useHydrated";
+import { useI18n } from "@/i18n/I18n";
+import { msg } from "@/i18n/translate";
 
 const loadFeatures = () => import("../../features").then((res) => res.default);
 
 type AuthOption = "login" | "register" | "link";
 
 const OPTIONS: { value: AuthOption; title: string }[] = [
-  { value: "login", title: "Sign in" },
-  { value: "register", title: "Register" },
-  { value: "link", title: "Email link" },
+  { value: "login", title: msg("Sign in") },
+  { value: "register", title: msg("Register") },
+  { value: "link", title: msg("Email link") },
 ];
 
 const SUBMIT = {
-  login: { text: "Sign in", icon: <LogIn size={20} /> },
-  register: { text: "Register", icon: <UserPlus size={20} /> },
-  link: { text: "Send email link", icon: <Mail size={20} /> },
+  login: { text: msg("Sign in"), icon: <LogIn size={20} /> },
+  register: { text: msg("Register"), icon: <UserPlus size={20} /> },
+  link: { text: msg("Send email link"), icon: <Mail size={20} /> },
 };
 
 const EASE_OUT = [0.32, 0.72, 0, 1] as const;
@@ -44,6 +46,7 @@ interface AuthProps {
 
 /** A button that opens the sign-in panel: a sheet from the bottom on a phone, a window on a wider screen. */
 function Auth({ openButtonText, look = "small" }: AuthProps) {
+  const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   const [isWindow, setIsWindow] = useState(false);
   const [isStill, setIsStill] = useState(false); // for people who ask for less motion it only fades
@@ -56,6 +59,9 @@ function Auth({ openButtonText, look = "small" }: AuthProps) {
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  /** Where a sign-in or registration email went: then the panel asks for its code. */
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [code, setCode] = useState("");
   const router = useRouter();
 
   const { setUser } = useUserContext();
@@ -86,6 +92,7 @@ function Auth({ openButtonText, look = "small" }: AuthProps) {
 
   const handleAuthOptionChange = (option: AuthOption) => {
     setAuthOption(option);
+    startOver();
     setError(null);
     setSuccessMessage(null);
     setIsButtonDisabled(false);
@@ -125,19 +132,11 @@ function Auth({ openButtonText, look = "small" }: AuthProps) {
         throw new Error(result.error);
       }
 
-      if (authOption === "register") {
-        setSuccessMessage("Registration successful!\nPlease check your email to confirm your account.");
-        setIsButtonDisabled(true);
-      } else if (authOption === "link") {
-        setSuccessMessage("Email link sent!\nPlease check your email to sign in.");
-        setIsButtonDisabled(true);
+      if (authOption === "register" || authOption === "link") {
+        setSentTo(trimmedEmail);
+        setCode("");
       } else {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-        setUser(user);
-        setIsOpen(false);
-        router.push("/learn");
+        await finishSignIn();
       }
     } catch (error) {
       setError((error as Error).message);
@@ -158,6 +157,36 @@ function Auth({ openButtonText, look = "small" }: AuthProps) {
     setError(message);
   };
 
+  const finishSignIn = async () => {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    setUser(user);
+    setIsOpen(false);
+    router.push("/learn");
+  };
+
+  const handleCode = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!sentTo || !code.trim() || isLoading) return;
+    setError(null);
+    setIsLoading(true);
+    const result = await signInWithCode(sentTo, code);
+    if (result.error) {
+      setError(result.error);
+      setIsLoading(false);
+      return;
+    }
+    await finishSignIn();
+    setIsLoading(false);
+  };
+
+  const startOver = () => {
+    setSentTo(null);
+    setCode("");
+    setError(null);
+  };
+
   const handleForgotPassword = async () => {
     setError(null);
     setSuccessMessage(null);
@@ -166,7 +195,7 @@ function Auth({ openButtonText, look = "small" }: AuthProps) {
     const trimmedEmail = email.trim();
 
     if (!trimmedEmail) {
-      setError("Please enter your email address first.");
+      setError(t("Please enter your email address first."));
       setIsLoading(false);
       return;
     }
@@ -178,7 +207,7 @@ function Auth({ openButtonText, look = "small" }: AuthProps) {
         throw new Error(result.error);
       }
 
-      setSuccessMessage("Password reset email sent!\nPlease check your email to reset your password.");
+      setSuccessMessage(t("Password reset email sent!\nPlease check your email to reset your password."));
       setIsButtonDisabled(true);
       setHideForgot(true);
     } catch (error) {
@@ -214,7 +243,7 @@ function Auth({ openButtonText, look = "small" }: AuthProps) {
                   tabIndex={-1}
                   role='dialog'
                   aria-modal='true'
-                  aria-label='Sign in or register'
+                  aria-label={t("Sign in or register")}
                   // A sheet slides up from the edge of a phone; a window grows a little where it is.
                   // As one `transform`, which the graphics chip moves by itself: Google's code loads at the same moment, and
                   // framer would move `y` and `scale` by script, which then stutters. (Not to "none": it takes that for zero.)
@@ -232,8 +261,8 @@ function Auth({ openButtonText, look = "small" }: AuthProps) {
                   <SegmentSwitch
                     kind='tabs'
                     look='band'
-                    label='Way to sign in'
-                    options={OPTIONS}
+                    label={t("Way to sign in")}
+                    options={OPTIONS.map((option) => ({ ...option, title: t(option.title) }))}
                     value={authOption}
                     onChange={handleAuthOptionChange}
                     disabled={isLoading} // one way of signing in at a time
@@ -241,75 +270,110 @@ function Auth({ openButtonText, look = "small" }: AuthProps) {
                   <div className={styles.content}>
                     <SectionCard>
                       <SectionRow>
-                        <form onSubmit={handleSubmit} className={styles.form}>
-                          <label htmlFor={`${id}-email`}>Email</label>
-                          <input
-                            id={`${id}-email`}
-                            className={styles.input}
-                            type='email'
-                            autoComplete='email'
-                            autoCapitalize='none'
-                            placeholder='Your email'
-                            minLength={5}
-                            maxLength={254}
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            required
-                          />
+                        {sentTo ? (
+                          // The second step, as in the app: where the email went, and a field for its code.
+                          <form onSubmit={handleCode} className={styles.form}>
+                            <div className={styles.sent}>
+                              <p className={styles.sentTitle}>{t("Check your email")}</p>
+                              <p>{t("We sent a link to {email}. Open it, or enter the code from the email.", { email: sentTo })}</p>
+                            </div>
+                            <label htmlFor={`${id}-code`}>{t("Code")}</label>
+                            <input
+                              id={`${id}-code`}
+                              className={styles.input}
+                              inputMode='numeric'
+                              autoComplete='one-time-code'
+                              autoCapitalize='none'
+                              spellCheck={false}
+                              placeholder={t("Code")}
+                              value={code}
+                              onChange={(e) => setCode(e.target.value)}
+                              disabled={isLoading}
+                            />
+                            <ActionButton type='submit' icon={<ArrowRightCircle size={20} />} busy={isLoading} disabled={!code.trim()}>
+                              {t("Sign in")}
+                            </ActionButton>
+                            <div aria-live='polite' className={styles.message}>
+                              {error && <p className={styles.error}>{error}</p>}
+                            </div>
+                            <SectionNote>{t("It can take a minute to arrive. Look in your spam folder too.")}</SectionNote>
+                            <button type='button' className={styles.forgot} onClick={startOver} disabled={isLoading}>
+                              {t("Use another email or send a new one")}
+                            </button>
+                          </form>
+                        ) : (
+                          <>
+                          <form onSubmit={handleSubmit} className={styles.form}>
+                            <label htmlFor={`${id}-email`}>{t("Email")}</label>
+                            <input
+                              id={`${id}-email`}
+                              className={styles.input}
+                              type='email'
+                              autoComplete='email'
+                              autoCapitalize='none'
+                              placeholder={t("Your email")}
+                              minLength={5}
+                              maxLength={254}
+                              value={email}
+                              onChange={(e) => setEmail(e.target.value)}
+                              required
+                            />
 
-                          {authOption !== "link" && (
-                            <>
-                              <label htmlFor={`${id}-password`}>Password</label>
-                              <div className={styles.password}>
-                                <input
-                                  id={`${id}-password`}
-                                  className={styles.input}
-                                  type={showPassword ? "text" : "password"}
-                                  autoComplete={authOption === "login" ? "current-password" : "new-password"}
-                                  placeholder={authOption === "login" ? "Your password" : "New password"}
-                                  minLength={6}
-                                  maxLength={65}
-                                  value={password}
-                                  onChange={(e) => setPassword(e.target.value)}
-                                  required
-                                />
-                                <button
-                                  type='button'
-                                  aria-label={showPassword ? "Hide password" : "Show password"}
-                                  onClick={handleShowPassword}
-                                >
-                                  {showPassword ? <Eye size={20} /> : <EyeOff size={20} />}
-                                </button>
-                              </div>
-                            </>
+                            {authOption !== "link" && (
+                              <>
+                                <label htmlFor={`${id}-password`}>{t("Password")}</label>
+                                <div className={styles.password}>
+                                  <input
+                                    id={`${id}-password`}
+                                    className={styles.input}
+                                    type={showPassword ? "text" : "password"}
+                                    autoComplete={authOption === "login" ? "current-password" : "new-password"}
+                                    placeholder={authOption === "login" ? t("Your password") : t("New password")}
+                                    minLength={6}
+                                    maxLength={65}
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                    required
+                                  />
+                                  <button
+                                    type='button'
+                                    aria-label={showPassword ? t("Hide password") : t("Show password")}
+                                    onClick={handleShowPassword}
+                                  >
+                                    {showPassword ? <Eye size={20} /> : <EyeOff size={20} />}
+                                  </button>
+                                </div>
+                              </>
+                            )}
+
+                            {authOption === "link" && (
+                              <SectionNote>{t("Sign in using a link sent to your email, no password needed.")}</SectionNote>
+                            )}
+
+                            <ActionButton type='submit' icon={SUBMIT[authOption].icon} busy={isLoading} disabled={isOff}>
+                              {t(SUBMIT[authOption].text)}
+                            </ActionButton>
+                          </form>
+
+                          <div aria-live='polite' className={styles.message}>
+                            {error && <p className={styles.error}>{error}</p>}
+                            {successMessage?.split("\n").map((line) => (
+                              <p key={line}>{line}</p>
+                            ))}
+                          </div>
+
+                          {authOption === "login" && !hideForgot && (
+                            <button type='button' className={styles.forgot} onClick={handleForgotPassword} disabled={isOff}>
+                              {t("Forgot password?")}
+                            </button>
                           )}
-
-                          {authOption === "link" && (
-                            <SectionNote>Sign in using a link sent to your email, no password needed.</SectionNote>
-                          )}
-
-                          <ActionButton type='submit' icon={SUBMIT[authOption].icon} busy={isLoading} disabled={isOff}>
-                            {SUBMIT[authOption].text}
-                          </ActionButton>
-                        </form>
-
-                        <div aria-live='polite' className={styles.message}>
-                          {error && <p className={styles.error}>{error}</p>}
-                          {successMessage?.split("\n").map((line) => (
-                            <p key={line}>{line}</p>
-                          ))}
-                        </div>
-
-                        {authOption === "login" && !hideForgot && (
-                          <button type='button' className={styles.forgot} onClick={handleForgotPassword} disabled={isOff}>
-                            Forgot password?
-                          </button>
+                          </>
                         )}
                       </SectionRow>
                     </SectionCard>
 
                     {authOption === "login" && (
-                      <Section title='Or continue with'>
+                      <Section title={t("Or continue with")}>
                         <SectionCard>
                           <SectionRow>
                             <div className={styles.providers} inert={isLoading} data-off={isLoading || undefined}>
@@ -331,10 +395,10 @@ function Auth({ openButtonText, look = "small" }: AuthProps) {
                   </div>
                   <div className={styles.footer}>
                     <Link href='/privacy' onClick={close}>
-                      Privacy policy
+                      {t("Privacy policy")}
                     </Link>
                     <button type='button' className={styles.openButton} onClick={close}>
-                      Cancel
+                      {t("Cancel")}
                     </button>
                   </div>
                 </m.div>

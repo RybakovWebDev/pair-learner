@@ -1,0 +1,187 @@
+/* The header's menu looks like TickMenu's (the app's menus), its globe button like the theme button next to it. The list
+   in Settings unfolds inside its card instead, below the row. */
+.wrapper {
+  position: relative;
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  color: var(--color-text);
+  background: none;
+  border: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.trigger:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+/* In the header: as the theme button. */
+.wrapper[data-look="icon"] .trigger {
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 100px;
+  transition:
+    background 150ms ease-out,
+    box-shadow 150ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wrapper[data-look="icon"] .trigger:hover {
+    background: hsl(0deg 0% 50% / 0.2);
+    box-shadow: inset 0 0 0 2px var(--color-hover-border);
+  }
+}
+
+/* In Settings: a whole row, the globe, the language's own name and the small round button, as the app's. */
+.wrapper[data-look="row"] .trigger {
+  padding: 0;
+  min-height: 2.75rem;
+  width: 100%;
+  gap: 0.75rem;
+  font-size: 16px;
+  text-align: left;
+  border-radius: 12px;
+}
+
+.current {
+  flex: 1;
+}
+
+.chevrons {
+  padding: 9px;
+  height: 36px;
+  width: 36px;
+  flex-shrink: 0;
+  background-color: color-mix(in srgb, var(--color-text) 7%, var(--color-card));
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--color-divider), 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .trigger:hover .chevrons {
+    background-color: color-mix(in srgb, var(--color-text) 16%, var(--color-card));
+    box-shadow: 0 0 0 2px var(--color-hover-border), 0 1px 2px rgba(0, 0, 0, 0.1);
+  }
+}
+
+.trigger:active .chevrons {
+  background-color: var(--color-background-highlight);
+}
+
+.list {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  margin: 0;
+  padding: 0.5rem 0;
+  width: 15rem;
+  max-width: calc(100vw - 2rem);
+  max-height: min(31rem, calc(100dvh - var(--header-height, 4rem) - 1rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--color-text) 6%, var(--color-card)) 88%, transparent);
+  backdrop-filter: blur(24px) saturate(1.6);
+  border: 1px solid var(--color-divider);
+  border-radius: 26px;
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.22);
+  scroll-margin: 1rem;
+  transform-origin: top right;
+  animation: open 150ms ease-out;
+  z-index: var(--z-raised);
+}
+
+.list[inert] {
+  opacity: 0;
+  animation: close 100ms ease-out;
+}
+
+/* In Settings: below the row, inside the card. The ticks stand under the globe, the names under the language's name. */
+.panel {
+  height: 0;
+  overflow: clip;
+}
+
+.panel[data-open] {
+  height: auto;
+}
+
+.inline {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0 0.25rem;
+  list-style: none;
+  border-top: 1px solid var(--color-divider);
+}
+
+.inline .row {
+  margin: 0 -0.5rem;
+  padding: 0.5rem;
+  gap: 0.75rem;
+}
+
+.inline .row svg {
+  width: 20px;
+}
+
+.row {
+  padding: 0.5rem 1rem;
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: -3px;
+  border-radius: 12px;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+}
+
+.row svg {
+  flex-shrink: 0;
+  opacity: 0;
+}
+
+.row[aria-current] svg {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .row:hover:not(:focus-visible) {
+    background-color: color-mix(in srgb, var(--color-text) 7%, transparent);
+    outline: 2px solid var(--color-hover-border);
+    outline-offset: -2px;
+    border-radius: 12px;
+  }
+}
+
+@keyframes open {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes close {
+  from {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .list {
+    animation: none;
+  }
+}

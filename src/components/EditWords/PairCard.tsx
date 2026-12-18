@@ -12,6 +12,7 @@ import SaveError from "./SaveError";
 import { useAfterPress } from "@/hooks/useAfterPress";
 import { useLeaveEmpty } from "@/hooks/useLeaveEmpty";
 import type { EditorTag, PairErrors, WordEditorStore } from "@/editor/wordEditorStore";
+import { useI18n } from "@/i18n/I18n";
 
 interface PairCardProps {
   store: WordEditorStore;
@@ -44,6 +45,7 @@ function PairCard({
   onCreateTag,
   ref,
 }: PairCardProps) {
+  const { t } = useI18n();
   // The card follows its own pair, so typing in it draws only this one again, and not the list.
   const [readPair] = useState(() => store.pairReader(key));
   const pair = useSyncExternalStore(store.subscribe, readPair, readPair);
@@ -98,9 +100,9 @@ function PairCard({
               key={field}
               id={`${field}-${key}`}
               className={styles.field}
-              aria-label={`Word ${i + 1}`}
+              aria-label={t("Word {number}", { number: i + 1 })}
               aria-invalid={errors?.[field] ? true : undefined}
-              placeholder={errors?.[field] ?? `Word ${i + 1}`}
+              placeholder={errors?.[field] ?? t("Word {number}", { number: i + 1 })}
               maxLength={35}
               autoCapitalize='none'
               autoComplete='off'
@@ -123,7 +125,7 @@ function PairCard({
               <div className={styles.tags}>
                 <Tag size={18} aria-hidden='true' />
                 {chosen.length > 2 && <span className={styles.tagCount}>{chosen.length}</span>}
-                {!hasPills && <span className={styles.noTags}>No tags</span>}
+                {!hasPills && <span className={styles.noTags}>{t("No tags")}</span>}
                 <div className={styles.pills} data-empty={!hasPills || undefined}>
                   <AnimatePresence initial={false} onExitComplete={() => setHasPills(false)}>
                     {chosen.map((tag) => (
@@ -146,9 +148,9 @@ function PairCard({
             onToggle={(tagId) => store.toggleTag(key, tagId)}
             empty={
               <div className={styles.noTagsYet}>
-                <p>You have no tags yet.</p>
+                <p>{t("You have no tags yet.")}</p>
                 <button type='button' onClick={onCreateTag}>
-                  Create a tag
+                  {t("Create a tag")}
                 </button>
               </div>
             }
@@ -185,7 +187,7 @@ function PairCard({
           type='button'
           className={styles.selectCard}
           aria-pressed={isSelected}
-          aria-label={`Select ${pair.word1}, ${pair.word2}`}
+          aria-label={t("Select {first}, {second}", { first: pair.word1, second: pair.word2 })}
           onClick={() => store.toggleSelected(key)}
         />
       )}

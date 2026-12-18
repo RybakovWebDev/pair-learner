@@ -5,6 +5,7 @@ import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import styles from "./ConfirmDialog.module.css";
 
 import Spinner from "../Spinner";
+import { useI18n } from "@/i18n/I18n";
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -25,6 +26,7 @@ function ConfirmDialog(props: ConfirmDialogProps) {
 }
 
 function OpenDialog({ title, children, confirmText, busy = false, onConfirm, onCancel }: ConfirmDialogProps) {
+  const { t } = useI18n();
   const id = useId();
   const isStill = useReducedMotion();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -76,7 +78,7 @@ function OpenDialog({ title, children, confirmText, busy = false, onConfirm, onC
         </div>
         <div className={styles.buttons}>
           <button type='button' ref={cancelRef} onClick={onCancel} disabled={busy}>
-            Cancel
+            {t("Cancel")}
           </button>
           <button type='button' className={styles.confirm} onClick={onConfirm} disabled={busy}>
             {busy && <Spinner margin='0' height='20px' width='20px' borderWidth='2px' />}

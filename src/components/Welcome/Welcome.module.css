@@ -88,6 +88,11 @@
   white-space: nowrap;
 }
 
+/* A longer first line in another language may wrap rather than run off a phone's screen (Ukrainian does). */
+:global(html:not([lang="en"])) .firstLine {
+  white-space: normal;
+}
+
 .intro > p {
   margin: 0.75rem 0 0 0;
   max-width: 32rem;
@@ -121,6 +126,53 @@
 .endless {
   padding: 0.75rem 0 0 0;
   border-top: 1px solid var(--color-divider);
+}
+
+/* Faster refills: opens from nothing, with the row at its own height held to the bottom, so it seems to come out from
+   under endless mode. The card grows along, and everything below moves with it. As in the app: 280 ms, 180 fast.
+   The row fades in as it comes, and out quickly as it goes, so its text isn't seen sliding under the text above. */
+.reveal {
+  --slide: 280ms;
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--slide) cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+.reveal[data-fast] {
+  --slide: 180ms;
+}
+
+.reveal > div > label {
+  opacity: 0;
+  transition: opacity calc(var(--slide) * 0.45) ease-out;
+}
+
+.reveal[data-open] > div > label {
+  opacity: 1;
+  transition: opacity calc(var(--slide) * 0.8) ease-out calc(var(--slide) * 0.25);
+}
+
+.reveal[data-open] {
+  grid-template-rows: 1fr;
+}
+
+.reveal > div {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+}
+
+.reveal > div > label {
+  margin-top: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .reveal > div > label {
+    transition: none;
+  }
 }
 
 /* On a laptop or wider: one panel, with what this is and the way in on the left and the demo on the right. */

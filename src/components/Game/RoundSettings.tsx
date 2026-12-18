@@ -8,6 +8,7 @@ import SegmentSwitch from "../SegmentSwitch";
 import TickMenu from "../TickMenu";
 
 import { INFINITE_ROUND, type LearnAction, type LearnState, tagSummary } from "@/game/learnScreen";
+import { useI18n } from "@/i18n/I18n";
 
 interface RoundSettingsProps {
   state: LearnState;
@@ -35,6 +36,7 @@ function RoundSettings({
   isChoosingTags,
   onChoosingTagsChange,
 }: RoundSettingsProps) {
+  const { t } = useI18n();
   const { tags, untickedTags, roundLength } = state;
 
   return (
@@ -42,10 +44,10 @@ function RoundSettings({
       {(tags.length > 0 || expectsTags) && (
         <SectionRow>
           <TickMenu
-            label='Tags to play with'
+            label={t("Tags to play with")}
             trigger={
               <>
-                <span>Tags</span>
+                <span>{t("Tags")}</span>
                 <span className={styles.value}>{tagSummary(tags, untickedTags)}</span>
               </>
             }
@@ -54,16 +56,16 @@ function RoundSettings({
             disabled={expectsTags}
             onOpenChange={onChoosingTagsChange}
             onToggle={(id) => dispatch({ type: "toggleTag", id })}
-            all={{ name: "All tags", onToggle: (ticked) => dispatch({ type: "allTags", ticked }) }}
+            all={{ name: t("All tags"), onToggle: (ticked) => dispatch({ type: "allTags", ticked }) }}
           />
         </SectionRow>
       )}
 
       <SectionRow>
         <div className={styles.setting} data-off={isShort || undefined}>
-          <p>Number of rows</p>
+          <p>{t("Number of rows")}</p>
           <SegmentSwitch
-            label='Number of rows'
+            label={t("Number of rows")}
             options={rowOptions.map((rows) => ({ value: rows, title: String(rows) }))}
             value={rowCount}
             onChange={onRowCountChange}
@@ -77,9 +79,9 @@ function RoundSettings({
       <SectionRow>
         <div className={styles.setting} data-off={isShort || undefined}>
           <div className={styles.settingTitle}>
-            <label htmlFor='length'>Round length</label>
+            <label htmlFor='length'>{t("Round length")}</label>
             <span className={styles.value}>
-              {roundLength === INFINITE_ROUND ? "Infinite" : `${roundLength} seconds`}
+              {roundLength === INFINITE_ROUND ? t("Infinite") : t("{count} seconds", { count: roundLength })}
             </span>
           </div>
           <div className={styles.slider}>
@@ -92,7 +94,7 @@ function RoundSettings({
               step='30'
               value={roundLength}
               style={{ "--at": (roundLength - 30) / (INFINITE_ROUND - 30) } as CSSProperties}
-              aria-valuetext={roundLength === INFINITE_ROUND ? "Infinite" : `${roundLength} seconds`}
+              aria-valuetext={roundLength === INFINITE_ROUND ? t("Infinite") : t("{count} seconds", { count: roundLength })}
               onChange={(e) => dispatch({ type: "roundLength", seconds: Number(e.target.value) })}
               disabled={isShort}
             />

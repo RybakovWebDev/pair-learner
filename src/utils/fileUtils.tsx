@@ -1,5 +1,6 @@
 import type { Pair } from "@/constants";
 import { isAccountFull } from "@/data/limits";
+import { tr } from "@/i18n/I18n";
 import { fetchAllPairs, insertPairs } from "@/data/pairs";
 
 type ImportedPair = Pick<Pair, "word1" | "word2">;
@@ -23,7 +24,7 @@ const MAX_WORD_LENGTH = 35;
 /** Pairs saved per request: the API returns at most 2,000 rows, and smaller groups show progress. */
 const INSERT_BATCH_SIZE = 500;
 
-const LIBRARY_FULL = `Your library is full. Importing can fill it up to ${grouped(MAX_LIBRARY)} pairs.`;
+const libraryFull = () => tr("Your library is full. Importing can fill it up to {count} pairs.", { count: MAX_LIBRARY });
 
 /** A number as the messages show it: "5,000". */
 export function grouped(count: number) {
@@ -103,20 +104,20 @@ type Picked = ReturnType<typeof pickPairs>;
 
 function report({ pairs, duplicates, incomplete, shortened, didNotFit, fillsLibrary }: Picked) {
   const notes: string[] = [];
-  if (duplicates && pairs.length) notes.push(`Duplicates skipped: ${grouped(duplicates)}.`);
-  if (incomplete) notes.push(`Incomplete rows skipped: ${grouped(incomplete)}.`);
+  if (duplicates && pairs.length) notes.push(tr("Duplicates skipped: {count}.", { count: duplicates }));
+  if (incomplete) notes.push(tr("Incomplete rows skipped: {count}.", { count: incomplete }));
   if (didNotFit) {
     notes.push(
       fillsLibrary
-        ? `${grouped(didNotFit)} more didn't fit: importing can fill your library up to ${grouped(MAX_LIBRARY)} pairs.`
-        : `${grouped(didNotFit)} more didn't fit in one import. Import the file again to add them.`,
+        ? tr("{count} more didn't fit: importing can fill your library up to {total} pairs.", { count: didNotFit, total: MAX_LIBRARY })
+        : tr("{count} more didn't fit in one import. Import the file again to add them.", { count: didNotFit }),
     );
   }
-  if (shortened) notes.push(`Words shortened: ${grouped(shortened)}.`);
+  if (shortened) notes.push(tr("Words shortened: {count}.", { count: shortened }));
 
   const summary = pairs.length
-    ? `Success! Imported ${grouped(pairs.length)} ${pairs.length === 1 ? "pair" : "pairs"}.`
-    : "Nothing new to import: you already have all the pairs in this file.";
+    ? tr("Success! Imported {count} pairs.", { count: pairs.length })
+    : tr("Nothing new to import: you already have all the pairs in this file.");
   return { successMessage: [summary, ...notes].join(" "), hasNotes: notes.length > 0 };
 }
 
@@ -147,14 +148,14 @@ export async function handleFileImport(
   if (!fileExtension || !["csv", "xlsx", "xls"].includes(fileExtension)) {
     return {
       success: false,
-      error: "Please select a CSV or Excel file",
+      error: tr("Please select a CSV or Excel file"),
     };
   }
 
   if (file.size > MAX_FILE_SIZE) {
     return {
       success: false,
-      error: "File is too large. Maximum size is 2 MB.",
+      error: tr("File is too large. Maximum size is 2 MB."),
     };
   }
 
@@ -165,7 +166,7 @@ export async function handleFileImport(
     console.error("Error processing file:", error);
     return {
       success: false,
-      error: "Error reading file. Please make sure it's a valid file format.",
+      error: tr("Error reading file. Please make sure it's a valid file format."),
     };
   }
 
@@ -176,7 +177,7 @@ export async function handleFileImport(
   if (hasExtraColumns) {
     return {
       success: false,
-      error: "File contains more than 2 columns. Please ensure your file has exactly two columns for word pairs.",
+      error: tr("File contains more than 2 columns. Please ensure your file has exactly two columns for word pairs."),
     };
   }
 
@@ -191,12 +192,12 @@ export async function handleFileImport(
     total = pairs.length;
 
     if (total === 0 && picked.didNotFit > 0) {
-      return { success: false, error: LIBRARY_FULL };
+      return { success: false, error: libraryFull() };
     }
     if (total === 0 && picked.duplicates === 0) {
       return {
         success: false,
-        error: "No valid word pairs found in file. Make sure each row has exactly two words.",
+        error: tr("No valid word pairs found in file. Make sure each row has exactly two words."),
       };
     }
 
@@ -214,14 +215,14 @@ export async function handleFileImport(
   } catch (error) {
     console.error("Error importing pairs:", error);
     if (isAccountFull(error as Parameters<typeof isAccountFull>[0])) {
-      return { success: false, error: LIBRARY_FULL, ...(insertedPairs.length && { insertedPairs }) };
+      return { success: false, error: libraryFull(), ...(insertedPairs.length && { insertedPairs }) };
     }
     if (insertedPairs.length === 0) {
-      return { success: false, error: "Failed to import pairs. Please try again." };
+      return { success: false, error: tr("Failed to import pairs. Please try again.") };
     }
     return {
       success: false,
-      error: `Only ${grouped(insertedPairs.length)} of ${grouped(total)} pairs were imported. Import the file again to add the rest.`,
+      error: tr("Only {count} of {total} pairs were imported. Import the file again to add the rest.", { count: insertedPairs.length, total }),
       insertedPairs,
     };
   }

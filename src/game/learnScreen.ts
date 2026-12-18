@@ -1,5 +1,6 @@
 // The Learn page's rules, apart from how the page is drawn: what's loaded, whether a round is running, the timer, the
 // counters, the tag filter and how many rows the board may have. (The app has the same in LearnScreenState.swift.)
+import { tr } from "@/i18n/I18n";
 import { type Pair, rowCountOptions, type Tag } from "@/constants";
 
 /** The round-length slider's last stop: no time limit. */
@@ -117,9 +118,9 @@ export function playablePairs(pairs: Pair[], tags: Tag[], untickedTags: string[]
 /** What the "Tags" row says about the ticks in its list. */
 export function tagSummary(tags: Tag[], untickedTags: string[]): string {
   const ticked = tags.filter((tag) => !untickedTags.includes(tag.id));
-  if (untickedTags.length === 0) return "All";
-  if (ticked.length === 0) return "None";
-  return ticked.length === 1 ? ticked[0].name : `${ticked.length} of ${tags.length}`;
+  if (untickedTags.length === 0) return tr("All");
+  if (ticked.length === 0) return tr("None");
+  return ticked.length === 1 ? ticked[0].name : tr("{ticked} of {total}", { ticked: ticked.length, total: tags.length });
 }
 
 export interface Shortage {
@@ -131,28 +132,37 @@ export interface Shortage {
   wordsHelp: boolean;
 }
 
-const pairsText = (count: number) => `${count} ${count === 1 ? "pair" : "pairs"}`;
-
 /** What stands between the player and a round, or null when there are enough pairs. */
 export function shortage(pairs: Pair[], playable: Pair[], tags: Tag[], untickedTags: string[]): Shortage | null {
   if (playable.length >= MINIMUM_PAIRS) return null;
   if (pairs.length < MINIMUM_PAIRS) {
     const missing = MINIMUM_PAIRS - pairs.length;
     return {
-      title: pairs.length === 0 ? "Add 5 word pairs to play" : `Add ${missing} more word ${missing === 1 ? "pair" : "pairs"} to play`,
-      hint: "Add them one by one, or import a list.",
+      title:
+        pairs.length === 0
+          ? tr("Add {count} word pairs to play", { count: MINIMUM_PAIRS })
+          : tr("Add {count} more word pairs to play", { count: missing }),
+      hint: tr("Add them one by one, or import a list."),
       tagsHelp: false,
       wordsHelp: true,
     };
   }
   const ticked = tags.length - untickedTags.length;
   if (ticked <= 0) {
-    return { title: "No tags chosen", hint: "Choose tags to play with their words.", tagsHelp: true, wordsHelp: false };
+    return { title: tr("No tags chosen"), hint: tr("Choose tags to play with their words."), tagsHelp: true, wordsHelp: false };
   }
-  const these = ticked === 1 ? "this tag" : "these tags";
+  const one = ticked === 1;
+  const count = playable.length;
   return {
-    title: playable.length === 0 ? `No pairs with ${these}` : `Only ${pairsText(playable.length)} with ${these}`,
-    hint: "Choose more tags or add words to reach 5.",
+    title:
+      count === 0
+        ? one
+          ? tr("No pairs with this tag")
+          : tr("No pairs with these tags")
+        : one
+          ? tr("Only {count} pairs with this tag", { count })
+          : tr("Only {count} pairs with these tags", { count }),
+    hint: tr("Choose more tags or add words to reach {count}.", { count: MINIMUM_PAIRS }),
     tagsHelp: true,
     wordsHelp: true,
   };

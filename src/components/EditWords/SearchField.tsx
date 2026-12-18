@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { Search, X } from "react-feather";
 
 import styles from "./EditWords.module.css";
+import { useI18n } from "@/i18n/I18n";
 
 interface SearchFieldProps {
   id?: string;
@@ -13,6 +14,7 @@ interface SearchFieldProps {
 }
 
 function SearchField({ id, placeholder, value, onChange, disabled }: SearchFieldProps) {
+  const { t } = useI18n();
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -32,7 +34,7 @@ function SearchField({ id, placeholder, value, onChange, disabled }: SearchField
       {value && (
         <button
           type='button'
-          aria-label='Clear search'
+          aria-label={t("Clear search")}
           onClick={() => {
             onChange("");
             inputRef.current?.focus();
