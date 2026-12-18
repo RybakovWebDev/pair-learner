@@ -32,6 +32,12 @@ const COLUMNS = [
       ),
     },
     {
+      question: msg("Can I install it like an app?"),
+      answer: msg(
+        "Yes. On an iPhone or iPad, open the site in Safari, tap Share, then Add to Home Screen. On iOS, this also keeps words saved without an account from being cleared when you haven’t visited for a while.\n\nOn Android, open the site in Chrome, open the menu and choose Add to Home screen or Install app. On a computer, Chrome and Edge show Install in the address bar.\n\nIt then opens in its own window, but it’s still the website: it needs a connection, and words saved without an account stay in that browser.",
+      ),
+    },
+    {
       question: msg("What are tags for?"),
       answer: msg(
         "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick.",
@@ -55,7 +61,7 @@ const COLUMNS = [
     {
       question: msg("Do I need an account?"),
       answer: msg(
-        "The demo on this page works without one, but it only has preset word pairs. To add your own words and play with them on the website, you need a free account. It also keeps them on all your devices.",
+        "No. Choose “Start without an account” and everything works in this browser, with your words kept on this device only. A free account saves them to the cloud, for this website, your other devices and the apps.",
       ),
     },
     {
@@ -90,7 +96,12 @@ function Questions() {
                   </>
                 }
               >
-                <p>{rich(t(answer, { count: MAX_PAIRS }), { link: (text) => <Link href={link!}>{text}</Link> })}</p>
+                {/* A blank line in an answer starts a new paragraph. */}
+                {t(answer, { count: MAX_PAIRS })
+                  .split("\n\n")
+                  .map((paragraph, i) => (
+                    <p key={i}>{rich(paragraph, { link: (text) => <Link href={link!}>{text}</Link> })}</p>
+                  ))}
               </Unfold>
             ))}
           </div>

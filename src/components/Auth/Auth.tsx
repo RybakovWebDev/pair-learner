@@ -37,6 +37,9 @@ const SUBMIT = {
 };
 
 const EASE_OUT = [0.32, 0.72, 0, 1] as const;
+/** The sheet on a phone: long enough for its start to be seen (the curve is quick there), shorter on the way out. */
+const SHEET_IN = 0.5;
+const SHEET_OUT = 0.32;
 
 interface AuthProps {
   openButtonText: string;
@@ -229,15 +232,19 @@ function Auth({ openButtonText, look = "small" }: AuthProps) {
       {canPortal &&
         createPortal(
           <AnimatePresence>
-            {isOpen && (
+            {isOpen && [
+              // The sheet isn't inside the shade: on an iPhone a sheet that moves inside something fading (and blurred)
+              // is drawn again with it on every frame, and stutters.
               <m.div
+                key='shade'
                 className={styles.backdrop}
                 onClick={close}
                 initial={{ opacity: 0 }}
-                animate={{ opacity: 1, transition: { duration: isWindow ? 0.2 : 0.3 } }}
-                exit={{ opacity: 0, transition: { duration: isWindow ? 0.15 : 0.22 } }}
-              >
+                animate={{ opacity: 1, transition: { duration: isWindow ? 0.2 : SHEET_IN } }}
+                exit={{ opacity: 0, transition: { duration: isWindow ? 0.15 : SHEET_OUT } }}
+              />,
                 <m.div
+                  key='panel'
                   className={styles.panel}
                   ref={panelRef}
                   tabIndex={-1}
@@ -250,11 +257,11 @@ function Auth({ openButtonText, look = "small" }: AuthProps) {
                   initial={{ transform: isStill ? "none" : isWindow ? "scale(0.96)" : "translateY(100%)" }}
                   animate={{
                     transform: isStill ? "none" : isWindow ? "scale(1)" : "translateY(0%)",
-                    transition: { duration: isWindow ? 0.2 : 0.3, ease: EASE_OUT },
+                    transition: { duration: isWindow ? 0.2 : SHEET_IN, ease: EASE_OUT },
                   }}
                   exit={{
                     transform: isStill ? "none" : isWindow ? "scale(0.98)" : "translateY(100%)",
-                    transition: { duration: isWindow ? 0.15 : 0.22, ease: EASE_OUT },
+                    transition: { duration: isWindow ? 0.15 : SHEET_OUT, ease: EASE_OUT },
                   }}
                   onClick={handleModalClick}
                 >
@@ -401,9 +408,8 @@ function Auth({ openButtonText, look = "small" }: AuthProps) {
                       {t("Cancel")}
                     </button>
                   </div>
-                </m.div>
-              </m.div>
-            )}
+                </m.div>,
+            ]}
           </AnimatePresence>,
           document.body,
         )}

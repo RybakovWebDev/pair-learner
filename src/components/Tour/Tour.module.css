@@ -1,0 +1,251 @@
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+}
+
+.blocker {
+  position: absolute;
+  inset: 0;
+}
+
+/* Everything but the hole is dimmed (its shadow), and the hole has a softly pulsing ring. It moves to each step's target. */
+.hole {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  /* Moved by Tour.tsx, frame by frame on a spring: no transitions here, which would start over at every change. */
+}
+
+/* The app's TourRing: a soft glow that breathes (2.4 s), a thin line, and a light that goes round the edge (3.6 s). */
+.glow,
+.light,
+.hole::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+
+.hole[data-shown] :is(.glow, .light),
+.hole[data-shown]::after {
+  opacity: 1;
+}
+
+.hole::after {
+  content: "";
+  border: 1.5px solid color-mix(in srgb, var(--color-ring) 75%, transparent);
+}
+
+.glow {
+  box-shadow:
+    0 0 10px 3px color-mix(in srgb, var(--color-ring) 70%, transparent),
+    inset 0 0 8px 1px color-mix(in srgb, var(--color-ring) 35%, transparent);
+}
+
+.hole[data-shown] .glow {
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@property --tour-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* Only the edge shows: the middle is masked out. */
+.light {
+  padding: 2px;
+  background: conic-gradient(
+    from var(--tour-angle),
+    transparent 0%,
+    rgba(255, 255, 255, 0.95) 12%,
+    transparent 30%,
+    transparent 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+.hole[data-shown] .light {
+  animation: lap 3.6s linear infinite;
+}
+
+@keyframes lap {
+  to {
+    --tour-angle: 360deg;
+  }
+}
+
+/* Above the tab bar on a phone, so the tab a step introduces shows; at the bottom of a wider screen. */
+.card {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  margin: 0 auto;
+  padding: 20px;
+  width: calc(100% - 2rem);
+  max-width: 30rem;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--color-text);
+  background-color: var(--color-card);
+  border: 1px solid var(--color-background-secondary);
+  border-radius: 26px;
+  box-shadow: 0 6px 32px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+  transition: bottom 300ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@media (min-width: 680px) {
+  .card {
+    bottom: calc(1.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 20px;
+}
+
+.count {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+.skip {
+  margin: -12px 0;
+  padding: 12px 0 12px 12px;
+  font-size: 14px;
+  color: var(--color-text);
+  text-decoration: underline;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.words h2 {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.words p {
+  margin: 8px 0 0 0;
+  font-size: 16px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+/* The words come in from the side the tour moves to; everything else on the card stays put. */
+.words[data-from="right"] {
+  animation: from-right 300ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.words[data-from="left"] {
+  animation: from-left 300ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@keyframes from-right {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+
+@keyframes from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+}
+
+.buttons {
+  margin: 4px 0 0 0;
+  display: flex;
+  gap: 12px;
+}
+
+.buttons button {
+  flex: 1;
+  min-height: 48px;
+  font-size: 16px;
+  color: var(--color-text);
+  background-color: var(--color-background);
+  border: 1px solid var(--color-background-secondary);
+  border-radius: 100px;
+  cursor: pointer;
+}
+
+.buttons button[data-on] {
+  font-weight: 600;
+  color: var(--color-on-segment);
+  background-color: var(--color-segment);
+  border-color: var(--color-segment);
+}
+
+.buttons button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.buttons button:focus-visible,
+.skip:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+/* A canvas over the whole window, under the card: Tour.tsx draws the paper on it. */
+.confetti {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Room below a page's end, so its last parts can come up above the card. */
+:global(html[data-touring]) main {
+  padding-bottom: 60vh !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+
+  .hole[data-shown] .glow,
+  .words[data-from] {
+    animation: none;
+  }
+
+  .light {
+    display: none;
+  }
+}

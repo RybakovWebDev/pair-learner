@@ -1,4 +1,5 @@
 import { BAR_COLORS, THEMES } from "@/constants";
+import { LOCAL_COOKIE } from "@/data/localMode";
 import { DEFAULT_LANG, LANG_COOKIE, LANGUAGES, segmentOf } from "@/i18n/languages";
 
 // Every visitor gets the same files, so the pages don't know the theme, the language chosen or who is signed in. This script
@@ -9,6 +10,8 @@ import { DEFAULT_LANG, LANG_COOKIE, LANGUAGES, segmentOf } from "@/i18n/language
 /** Where Supabase keeps the session (a long one is split into `.0`, `.1`, ...). */
 const projectId = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname.split(".")[0];
 const sessionCookie = `(?:^|; )sb-${projectId}-auth-token(?:\\.0)?=[^;]`;
+/** "Local only": the site is used without an account (LibraryContext). */
+const localCookie = `(?:^|; )${LOCAL_COOKIE}=1(?:;|$)`;
 const themeCookie = `(?:^|; )color-theme=(${THEMES.join("|")})(?:;|$)`;
 
 /** The choice of another language; English (chosen or not) stays where it is. */
@@ -31,6 +34,7 @@ export const FIRST_PAINT_SCRIPT = `(function () {
     var theme = (document.cookie.match(new RegExp(${JSON.stringify(themeCookie)})) || [])[1] || "dark";
     html.setAttribute("data-color-theme", theme);
     if (new RegExp(${JSON.stringify(sessionCookie)}).test(document.cookie)) html.setAttribute("data-signed-in", "");
+    else if (new RegExp(${JSON.stringify(localCookie)}).test(document.cookie)) html.setAttribute("data-local", "");
     var isLight = theme === "light" || (theme === "auto" && matchMedia("(prefers-color-scheme: light)").matches);
     var bar = document.createElement("meta");
     bar.name = "theme-color";

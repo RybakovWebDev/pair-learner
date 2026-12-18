@@ -1,7 +1,7 @@
 import type { Pair } from "@/constants";
 import { isAccountFull } from "@/data/limits";
 import { tr } from "@/i18n/I18n";
-import { fetchAllPairs, insertPairs } from "@/data/pairs";
+import type { Library } from "@/data/library";
 
 type ImportedPair = Pick<Pair, "word1" | "word2">;
 
@@ -123,7 +123,7 @@ function report({ pairs, duplicates, incomplete, shortened, didNotFit, fillsLibr
 
 /** `created_at` for each of `count` pairs, a microsecond apart with the first the newest, so that the list (newest first)
  * shows them in the file's order. All are later than the pairs already there, even if this computer's clock is behind. */
-function creationTimes(count: number, library: Pair[]) {
+export function creationTimes(count: number, library: Pair[]) {
   const newest = library.reduce((latest, pair) => Math.max(latest, Date.parse(pair.created_at ?? "") || 0), 0);
   const firstMs = Math.max(Date.now(), newest + 2 + Math.ceil(count / 1000));
   return Array.from({ length: count }, (_, i) => {
@@ -136,7 +136,7 @@ function creationTimes(count: number, library: Pair[]) {
 /** Imports the word pairs of a CSV or Excel file. `onProgress` is told how many are saved, before each request. */
 export async function handleFileImport(
   file: File,
-  userId: string,
+  library: Library,
   onProgress?: (saved: number, total: number) => void,
 ): Promise<ImportResult> {
   if (!file) {
@@ -184,10 +184,10 @@ export async function handleFileImport(
   const insertedPairs: Pair[] = [];
   let total = 0;
   try {
-    const { data: library, error: libraryError } = await fetchAllPairs(userId);
+    const { data: existing, error: libraryError } = await library.fetchAllPairs();
     if (libraryError) throw libraryError;
 
-    const picked = pickPairs(rows, library);
+    const picked = pickPairs(rows, existing);
     const { pairs } = picked;
     total = pairs.length;
 
@@ -201,12 +201,12 @@ export async function handleFileImport(
       };
     }
 
-    const times = creationTimes(total, library);
-    const pairsToInsert = pairs.map((pair, i) => ({ ...pair, user_id: userId, tag_ids: [], created_at: times[i] }));
+    const times = creationTimes(total, existing);
+    const pairsToInsert = pairs.map((pair, i) => ({ ...pair, user_id: library.userId, tag_ids: [], created_at: times[i] }));
 
     for (let from = 0; from < total; from += INSERT_BATCH_SIZE) {
       onProgress?.(from, total);
-      const { data, error } = await insertPairs(pairsToInsert.slice(from, from + INSERT_BATCH_SIZE));
+      const { data, error } = await library.insertPairs(pairsToInsert.slice(from, from + INSERT_BATCH_SIZE));
       if (error) throw error;
       insertedPairs.push(...data);
     }

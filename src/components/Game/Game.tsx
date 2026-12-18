@@ -12,9 +12,7 @@ import PairList from "../PairList";
 import { SectionCard, SectionNote, SectionRow } from "../Section";
 import RoundSettings from "./RoundSettings";
 
-import { useUserContext } from "@/contexts/UserContext";
-import { fetchAllPairs } from "@/data/pairs";
-import { fetchTags } from "@/data/tags";
+import { useLibrary } from "@/contexts/LibraryContext";
 import { INFINITE_ROUND, initialLearnState, learnReducer, playablePairs, rows, shortage } from "@/game/learnScreen";
 import { useGlide } from "@/hooks/useGlide";
 import { useGameOptions } from "@/hooks/useGameOptions";
@@ -28,7 +26,7 @@ import { useI18n } from "@/i18n/I18n";
  * moves nothing else. A round has the screen to itself: the counters, the board, and Stop in reach of the thumbs. */
 function Game() {
   const { t } = useI18n();
-  const { user, loading: userLoading } = useUserContext();
+  const { library, loading: userLoading } = useLibrary();
   const router = useRouter();
   const [state, dispatch] = useReducer(learnReducer, null, () => initialLearnState(readPersisted("pl-row-count", 5)));
   const { showSparkles, endlessMode, fasterRefills, mixColumns, showMistakes, fastAnimations } = useGameOptions();
@@ -42,10 +40,9 @@ function Game() {
   const short = isWaiting ? null : shortage(pairs, playable, tags, untickedTags);
   const hydrated = useHydrated();
 
-  const userId = user?.id;
   const load = useCallback(async () => {
-    if (!userId) return;
-    const [pairsResponse, tagsResponse] = await Promise.all([fetchAllPairs(userId), fetchTags(userId)]);
+    if (!library) return;
+    const [pairsResponse, tagsResponse] = await Promise.all([library.fetchAllPairs(), library.fetchTags()]);
     if (pairsResponse.error || tagsResponse.error) {
       console.error("Error fetching data:", pairsResponse.error || tagsResponse.error);
       setLoadFailed(true);
@@ -55,18 +52,19 @@ function Game() {
     const loaded = pairsResponse.data.map((pair) => ({ ...pair, tag_ids: pair.tag_ids ?? [] }));
     dispatch({ type: "loaded", pairs: loaded, tags: tagsResponse.data });
     writePersisted("pl-has-tags", tagsResponse.data.length > 0); // so the next visit keeps room for their row meanwhile
-  }, [userId]);
+  }, [library]);
 
-  const hasStartedLoading = useRef(false);
+  // Loaded once for each library: signing in on this page (from "Local only") brings the account's words.
+  const loadedLibrary = useRef<typeof library>(null);
   useEffect(() => {
     if (userLoading) return;
-    if (!userId) {
+    if (!library) {
       router.replace("/");
-    } else if (!hasStartedLoading.current) {
-      hasStartedLoading.current = true;
+    } else if (loadedLibrary.current !== library) {
+      loadedLibrary.current = library;
       load();
     }
-  }, [userId, userLoading, router, load]);
+  }, [library, userLoading, router, load]);
 
   const { ref: pageRef, measure, glide } = useGlide();
   const isTimed = roundLength !== INFINITE_ROUND;
@@ -178,7 +176,7 @@ function Game() {
   // While the words are loading, the page is there already: the round can be set up, and the board has placeholders.
   // On a wide screen the second card takes the board's place.
   const settings = (
-    <div key='settings' data-fades className={`${styles.part} ${short && !short.tagsHelp ? styles.beside : ""}`}>
+    <div key='settings' data-fades data-tour='learnOptions' className={`${styles.part} ${short && !short.tagsHelp ? styles.beside : ""}`}>
       <RoundSettings
         state={state}
         dispatch={dispatch}
@@ -226,12 +224,13 @@ function Game() {
       ref={startRef}
       type='button'
       className={styles.startButton}
+      data-tour='learnStart'
       onClick={handleStart}
       disabled={isWaiting}
       aria-keyshortcuts={isGameRunning ? "Escape" : "Space"}
       data-glides
     >
-      <span data-text>{isGameRunning ? "Stop" : "Start"}</span>
+      <span data-text>{isGameRunning ? t("Stop") : t("Start")}</span>
       <span className={styles.key} data-shows={showsKeys || undefined} aria-hidden='true'>
         <Key>{isGameRunning ? t("Esc") : t("Space")}</Key>
       </span>
@@ -239,7 +238,7 @@ function Game() {
   );
 
   const board = (
-    <div key='board' className={styles.board} style={{ "--rows": rowCount } as React.CSSProperties}>
+    <div key='board' className={styles.board} data-tour='learnBoard' style={{ "--rows": rowCount } as React.CSSProperties}>
       <PairList
         numPairs={rowCount}
         isGameRunning={isGameRunning}
@@ -297,7 +296,8 @@ function Game() {
   }
 
   const shortageCard = short && (
-    <div key='shortage' data-fades className={`${styles.part} ${short.tagsHelp ? styles.beside : ""}`}>
+    // The tour's "Play a round" points here while there's no Start yet.
+    <div key='shortage' data-fades data-tour='learnStart' className={`${styles.part} ${short.tagsHelp ? styles.beside : ""}`}>
       <SectionCard>
         <SectionRow>
           <div>

@@ -48,7 +48,7 @@ function WordsSection({ store, state, isImporting, controlsRef, onCreateTag, cur
   return (
     <>
       <DropFilter />
-      <div ref={controlsRef} className={styles.controls} data-selecting={isSelecting || undefined}>
+      <div ref={controlsRef} className={styles.controls} data-tour='wordsAdd' data-selecting={isSelecting || undefined}>
         <SearchField
           id='search-input'
           placeholder={t("Search pairs by word or tag")}

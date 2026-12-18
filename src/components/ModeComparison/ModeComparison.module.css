@@ -1,0 +1,99 @@
+/* The measures of the app's Settings-like pages (Section.module.css): cards of 26 with 20 inside, lines between rows. */
+.comparison {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.modes {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 680px) {
+  .modes {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.mode,
+.card {
+  padding: 20px;
+  background-color: var(--color-card);
+  border-radius: 26px;
+}
+
+.mode {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.mode h3 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.mode p {
+  flex: 1;
+  margin: 0 0 0.5rem 0;
+  font-size: 15px;
+  line-height: 1.45;
+  opacity: 0.84;
+  text-wrap: pretty;
+}
+
+.card {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.table ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 4rem 4rem;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.table li + li,
+.table ul li:first-child {
+  border-top: 1px solid var(--color-divider);
+}
+
+.head {
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.mark {
+  display: flex;
+  justify-content: center;
+}
+
+/* A cross is fainter than a tick, and a different shape, so the difference isn't only in how strong it looks. */
+.no {
+  opacity: 0.45;
+}
+
+.note {
+  margin: 0.5rem 0 0.25rem 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-divider);
+  font-size: 14px;
+  line-height: 1.4;
+  opacity: 0.7;
+  text-wrap: pretty;
+}

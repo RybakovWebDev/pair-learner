@@ -12,7 +12,8 @@ import TagsSection from "./TagsSection";
 import WordsSection from "./WordsSection";
 import { useCardKeys } from "./useCardKeys";
 
-import { useUserContext } from "@/contexts/UserContext";
+import { useLibrary } from "@/contexts/LibraryContext";
+import type { Library } from "@/data/library";
 import { WordEditorStore } from "@/editor/wordEditorStore";
 import { msg } from "@/i18n/translate";
 import { onlyIf } from "@/utils/onlyIf";
@@ -27,24 +28,27 @@ const SECTIONS: { value: SectionName; title: string }[] = [
   { value: "tags", title: msg("Tags") },
 ];
 
+/** Until the library is known, the editor works on nothing: it looks as it does while loading. */
+const NO_LIBRARY = { userId: "" } as Library;
+
 function EditWords() {
-  const { user, loading } = useUserContext();
+  const { library, loading } = useLibrary();
   const router = useRouter();
 
   useEffect(() => {
-    if (!loading && !user) router.replace("/");
-  }, [user, loading, router]);
+    if (!loading && !library) router.replace("/");
+  }, [library, loading, router]);
 
-  const userId = user?.id;
-  const store = useMemo(() => new WordEditorStore(userId ?? ""), [userId]);
+  const store = useMemo(() => new WordEditorStore(library ?? NO_LIBRARY), [library]);
 
-  if (!user && !loading) return null; // on their way to the home page
-  return <Editor store={store} userId={userId} />;
+  if (!library && !loading) return null; // on their way to the home page
+  return <Editor store={store} library={library} />;
 }
 
-/** The Word Editor: help and import, then the Words and Tags sections, of which one shows. Without a `userId` it looks as it
- * does while the words are loading. */
-function Editor({ store, userId = "" }: { store: WordEditorStore; userId?: string }) {
+/** The Word Editor: help and import, then the Words and Tags sections, of which one shows. Without a `library` it looks as
+ * it does while the words are loading. */
+function Editor({ store, library }: { store: WordEditorStore; library: Library | null }) {
+  const userId = library?.userId ?? "";
   const { t } = useI18n();
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const [section, setSection] = useState<SectionName>("words");
@@ -102,7 +106,7 @@ function Editor({ store, userId = "" }: { store: WordEditorStore; userId?: strin
         <h1>{t("Word Editor")}</h1>
 
         <HelpAndImport
-          userId={userId}
+          library={library}
           isOff={state.status !== "ready" || store.isAdding || state.query !== "" || state.isSelecting}
           isImporting={isImporting}
           onImportingChange={setIsImporting}
@@ -110,7 +114,7 @@ function Editor({ store, userId = "" }: { store: WordEditorStore; userId?: strin
           scrollToList={scrollToList}
         />
 
-        <div className={styles.switch}>
+        <div className={styles.switch} data-tour='wordsSections'>
           <SegmentSwitch
             kind='tabs'
             label={t("Section")}

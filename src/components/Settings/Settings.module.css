@@ -85,6 +85,26 @@
   gap: 0.75rem;
 }
 
+/* "Replay the tour" is a button: it looks like the links around it. */
+button.link {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 44 high in the middle of the row, from text edge to text edge: the highlight adds 6 around it. */
+.tourArea {
+  position: absolute;
+  inset: 12px 20px;
+  pointer-events: none;
+}
+
 .link::before {
   content: "";
   position: absolute;

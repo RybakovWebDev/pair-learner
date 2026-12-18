@@ -23,3 +23,30 @@ if (typeof window !== "undefined") {
 // timings are unaffected.
 import { MotionGlobalConfig } from "framer-motion";
 MotionGlobalConfig.skipAnimations = true;
+
+// The pages take their library from LibraryContext. The tests say who is signed in by mocking UserContext, so the
+// library here is that user's account (the same object for the same user, as the real context keeps it).
+import { vi } from "vitest";
+vi.mock("@/contexts/LibraryContext", async () => {
+  const { useUserContext } = await import("@/contexts/UserContext");
+  const { cloudLibrary } = await import("@/data/library");
+  const libraries = new Map<string, ReturnType<typeof cloudLibrary>>();
+  return {
+    useLibrary: () => {
+      const { user, loading } = useUserContext();
+      if (user && !libraries.has(user.id)) libraries.set(user.id, cloudLibrary(user.id));
+      return {
+        library: user ? libraries.get(user.id)! : null,
+        mode: user ? "cloud" : null,
+        loading,
+        startLocal: () => {},
+        setLocal: () => {},
+        isPreview: false,
+        setPreview: () => {},
+        question: null,
+        answer: async () => {},
+      };
+    },
+    LibraryProvider: ({ children }: { children: unknown }) => children,
+  };
+});

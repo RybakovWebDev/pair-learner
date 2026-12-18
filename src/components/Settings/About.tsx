@@ -1,13 +1,15 @@
 import { ReactNode } from "react";
 import Image from "next/image";
 import { Link } from "@/i18n/navigation";
-import { ArrowUpRight, ChevronRight, Globe, HelpCircle, Home, Linkedin, Mail, Shield } from "react-feather";
+import { ArrowUpRight, ChevronRight, Globe, HelpCircle, Home, Linkedin, Mail, Navigation, Shield } from "react-feather";
 
 import styles from "./Settings.module.css";
 
 import { donationLinks, SOCIAL_LINKS, supportEmail } from "@/constants";
 import { useCurrentYear } from "@/hooks/useCurrentYear";
 import { useI18n } from "@/i18n/I18n";
+import { useLibrary } from "@/contexts/LibraryContext";
+import { useTour } from "../Tour";
 
 const socialLink = (slug: string) => SOCIAL_LINKS.find((link) => link.slug === slug)!.href;
 
@@ -15,6 +17,9 @@ const socialLink = (slug: string) => SOCIAL_LINKS.find((link) => link.slug === s
 function About() {
   const { t } = useI18n();
   const year = useCurrentYear();
+  const tour = useTour();
+  // The tour walks through the pages, which need a library.
+  const { mode } = useLibrary();
 
   return (
     <div className={styles.about}>
@@ -37,6 +42,15 @@ function About() {
         </div>
       </div>
       <PageRow href='/' icon={<Home size={20} />} title={t("Home")} />
+      {mode && (
+        <button type='button' className={styles.link} onClick={() => tour.start({ returnTo: "/settings" })}>
+          <Navigation size={20} />
+          {t("Replay the tour")}
+          {/* What the tour's last step goes around: the row, clear of the card's edges (as the app's does). */}
+          <span className={styles.tourArea} data-tour='settingsReplay' aria-hidden='true' />
+          <ChevronRight size={18} aria-hidden='true' />
+        </button>
+      )}
       <PageRow href='/privacy' icon={<Shield size={20} />} title={t("Privacy policy")} />
       <PageRow href='/support' icon={<HelpCircle size={20} />} title={t("Support")} />
       <OutsideRow

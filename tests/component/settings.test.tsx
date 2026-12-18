@@ -2,7 +2,11 @@
 //
 // The Settings page: the theme and the game options, under the names the Learn page reads.
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+// The page's About card asks whether there's a library (for "Replay the tour"), which looks at who is signed in: nobody
+// here, and no database either.
+vi.mock("@/utils/supabase/client", () => ({ supabase: {} }));
 
 import Settings from "@/components/Settings";
 import { THEME_CSS, toTheme } from "@/constants";

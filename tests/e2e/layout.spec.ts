@@ -575,10 +575,11 @@ test.describe("signed out", () => {
     const title = page.getByRole("heading", { level: 1 });
     const demo = page.getByRole("region", { name: "Try it here" });
     await expect(page.getByText("Make your own word pairs")).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole("button", { name: "Sign in or register to start" }).first()).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Start now" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Take the tour first" })).toBeInViewport({ ratio: 1 });
     await expect(demo.locator("button[aria-pressed]").last()).toBeInViewport({ ratio: 1 });
     // The way in is the largest button there: as wide as its side of the panel.
-    const wayIn = (await page.getByRole("button", { name: "Sign in or register to start" }).first().boundingBox())!;
+    const wayIn = (await page.getByRole("button", { name: "Start now" }).boundingBox())!;
     expect(wayIn.width).toBeGreaterThan(450);
     expect(wayIn.height).toBeGreaterThanOrEqual(64);
     expect((await demo.boundingBox())!.x).toBeGreaterThan((await title.boundingBox())!.x + 300);
@@ -589,7 +590,7 @@ test.describe("signed out", () => {
     await page.goto("/");
     const panel = page.getByRole("dialog", { name: "Sign in or register" });
     const ways = page.getByRole("button", { name: /^Sign in/ });
-    await expect(ways).toHaveCount(3); // header, hero, and the card under it
+    await expect(ways).toHaveCount(2); // the header, and the card of "Cloud sync"
     const places: object[] = [];
     for (const way of await ways.all()) {
       await way.click();

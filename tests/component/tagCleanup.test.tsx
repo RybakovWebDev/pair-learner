@@ -2,7 +2,6 @@
 //
 // Deleting tags must also take their ids off every pair, however many pairs there are.
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { User } from "@supabase/supabase-js";
 import { domAnimation, LazyMotion } from "framer-motion";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -13,6 +12,7 @@ const { db } = await vi.hoisted(async () => {
 vi.mock("@/utils/supabase/client", () => ({ supabase: db.client }));
 
 import DeleteAllData from "@/components/AccountSettings/DeleteAllData";
+import { cloudLibrary } from "@/data/library";
 import { removeTagFromAllPairs } from "@/data/pairs";
 
 const pairs = (count: number, tag_ids: string[], user_id = "u") =>
@@ -33,7 +33,7 @@ it("deleting a tag cleans every pair, also past the API's 2,000-row limit, and k
 async function deleteAllTags() {
   render(
     <LazyMotion features={domAnimation}>
-      <DeleteAllData user={{ id: "u" } as User} />
+      <DeleteAllData library={cloudLibrary("u")} />
     </LazyMotion>,
   );
   fireEvent.click(screen.getByRole("button", { name: "Delete all tags" }));
@@ -63,7 +63,7 @@ it("'Delete all tags' keeps the tags and shows the error when the pairs can't be
 it("the delete buttons are off when there's nothing to delete", async () => {
   render(
     <LazyMotion features={domAnimation}>
-      <DeleteAllData user={{ id: "u" } as User} />
+      <DeleteAllData library={cloudLibrary("u")} />
     </LazyMotion>,
   );
   for (const name of ["Delete all tags", "Delete all word pairs"]) {

@@ -73,16 +73,18 @@ main {
   width: 100%;
 }
 
-/* Until it's known who this is, both versions are on the page. The cookie says which to show: see firstPaint.ts. */
-html:not([data-signed-in]) [data-if="signed-in"],
-html[data-signed-in] [data-if="signed-out"] {
+/* Until it's known who this is, both versions are on the page. The cookie says which to show: see firstPaint.ts.
+   "signed-in" is for pages with a library: an account's, or this browser's ("Local only", data-local). */
+html:not([data-signed-in], [data-local]) [data-if="signed-in"],
+html:is([data-signed-in], [data-local]) [data-if="signed-out"],
+html[data-local]:not([data-signed-in]) [data-if][data-account] {
   display: none !important;
 }
 
 /* Room for the tab bar at the bottom of a phone, so what's last on a page can be scrolled clear of it. */
 @media (max-width: 679.98px) {
   body:has([data-tab-bar]:not([data-if])) main:not(:has([data-round])),
-  html[data-signed-in] body:has([data-tab-bar]) main:not(:has([data-round])) {
+  html:is([data-signed-in], [data-local]) body:has([data-tab-bar]) main:not(:has([data-round])) {
     padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
   }
 }

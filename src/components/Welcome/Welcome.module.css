@@ -101,8 +101,40 @@
   opacity: 0.84;
 }
 
+/* The way in, between the words and the demo, as on the app's home page: a raised button, then the tour. */
 .wayIn {
+  margin: 1.5rem 0 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* Under the way in, in the middle: a question, and the tour as its answer. */
+.tourFirst {
+  margin: 0.5rem 0 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tourFirst > p {
+  line-height: 1.4;
+  text-align: center;
+  opacity: 0.84;
+}
+
+/* Someone with an account has the tab bar on a phone, and the tour in Settings. Until it's known who this is, the
+   cookie says (firstPaint.ts). */
+:global(html[data-signed-in]) .wayIn[data-who="unknown"] .tourFirst {
   display: none;
+}
+
+@media (max-width: 999.98px) {
+  .wayIn[data-who="account"],
+  :global(html[data-signed-in]) .wayIn[data-who="unknown"] {
+    display: none;
+  }
 }
 
 .demo {
@@ -113,13 +145,6 @@
   gap: 1.25rem;
   background-color: var(--color-card);
   border-radius: 26px;
-}
-
-.start p {
-  margin: 4px 0 0 0;
-  line-height: 1.4;
-  text-wrap: pretty;
-  opacity: 0.7;
 }
 
 /* From edge to edge under the board, like a row in Settings. */
@@ -204,7 +229,6 @@
 
   .wayIn {
     margin: 2rem 0 0 0;
-    display: block;
   }
 
   .demo {
@@ -261,35 +285,16 @@
 }
 
 /* ---- The way in, once more ---- */
+/* The two ways to keep words: a heading, a card for each, and the table (ModeComparison), like the app's home page. */
 .start {
-  padding: 20px;
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  background-color: var(--color-card);
-  border-radius: 26px;
+  gap: 12px;
 }
 
-@media (min-width: 680px) {
-  .start {
-    padding: 28px;
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    gap: 2.5rem;
-  }
-
-  .start > button {
-    max-width: 21rem;
-    flex-shrink: 0;
-  }
-}
-
-@media (min-width: 1000px) {
-  .start {
-    padding: 28px 2.5rem;
-  }
+.start > h2 {
+  margin: 0 0 0 20px;
 }
 
 /* ---- What it costs ---- */

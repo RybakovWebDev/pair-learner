@@ -7,23 +7,9 @@ import type { PostgrestError } from "@supabase/supabase-js";
 import type { Pair, Tag } from "@/constants";
 import { isStoredAlready, mayHaveArrived, newId } from "@/data/ids";
 import { isAccountFull } from "@/data/limits";
-import {
-  addTagToPairs,
-  countPairs,
-  countTagUse,
-  deletePair,
-  deletePairs,
-  fetchPairsAfter,
-  fetchPairsPage,
-  insertPair,
-  insertPairs,
-  type PageCursor,
-  removeTagFromAllPairs,
-  searchPairs,
-  updatePair,
-} from "@/data/pairs";
+import type { Library } from "@/data/library";
+import type { PageCursor } from "@/data/pairs";
 import { tr } from "@/i18n/I18n";
-import { deleteTag, fetchTagsNewestFirst, findTagIdsByName, insertTag, renameTag, restoreTag } from "@/data/tags";
 
 type Words = Pick<Pair, "word1" | "word2">;
 
@@ -191,7 +177,11 @@ export class WordEditorStore {
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private searchVersion = 0;
 
-  constructor(private userId: string) {}
+  constructor(private library: Library) {}
+
+  private get userId() {
+    return this.library.userId;
+  }
 
   getState = () => this.state;
 
@@ -223,9 +213,9 @@ export class WordEditorStore {
     this.isLoading = true;
     this.set({ status: "loading" });
     const [count, page, tags] = await Promise.all([
-      countPairs(this.userId),
-      fetchPairsPage(this.userId, 0, PAGE_SIZE - 1),
-      fetchTagsNewestFirst(this.userId),
+      this.library.countPairs(),
+      this.library.fetchPairsPage(0, PAGE_SIZE - 1),
+      this.library.fetchTagsNewestFirst(),
     ]);
     this.isLoading = false;
     const error = count.error ?? page.error ?? tags.error;
@@ -272,7 +262,7 @@ export class WordEditorStore {
     const version = this.listVersion;
     const isOutdated = this.watchChanges();
     this.set({ isLoadingMore: true });
-    const { data, error } = await fetchPairsAfter(this.userId, this.cursor, PAGE_SIZE);
+    const { data, error } = await this.library.fetchPairsAfter(this.cursor, PAGE_SIZE);
     if (version !== this.listVersion) return;
     if (error) {
       console.error("Error fetching more pairs:", error);
@@ -490,7 +480,7 @@ export class WordEditorStore {
         let error: PostgrestError | null;
         if (id === null) {
           const ownId = this.idFor(key);
-          ({ error } = await insertPair({ id: ownId, ...committed, tag_ids, user_id: this.userId }));
+          ({ error } = await this.library.insertPair({ id: ownId, ...committed, tag_ids, user_id: this.userId }));
           if (!error) this.changePair(key, { id: ownId, saved: { ...committed, tag_ids } });
           else if (isStoredAlready(error)) {
             // With the words of an earlier try, which may have changed since: everything is written once more.
@@ -507,7 +497,7 @@ export class WordEditorStore {
             if (this.state.errors[key]?.isRetrying) this.setError(key, null); // it worked this time
             return;
           }
-          ({ error } = await updatePair(id, changes));
+          ({ error } = await this.library.updatePair(id, changes));
           if (!error) this.changePair(key, { saved: { ...committed, tag_ids } });
           else if ("tag_ids" in changes && !("word1" in changes)) {
             // A tick that couldn't be saved goes back.
@@ -556,7 +546,7 @@ export class WordEditorStore {
     }
     if (this.strays.size === 0) return;
     const ids = [...this.strays];
-    void deletePairs(ids).then(({ deletedIds }) => deletedIds.forEach((id) => this.strays.delete(id)));
+    void this.library.deletePairs(ids).then(({ deletedIds }) => deletedIds.forEach((id) => this.strays.delete(id)));
   }
 
   cancelDelete = () => this.set({ confirmingPair: null, confirmingTag: null });
@@ -570,7 +560,7 @@ export class WordEditorStore {
     await this.saving.get(key);
     const pair = this.state.pairsByKey[key];
     const id = pair?.id;
-    const { data, error } = id ? await deletePair(id) : { data: [], error: null };
+    const { data, error } = id ? await this.library.deletePair(id) : { data: [], error: null };
     this.deleting.delete(key);
     if (error) {
       console.error("Error deleting pair:", error);
@@ -611,7 +601,7 @@ export class WordEditorStore {
     await Promise.all(keys.map((key) => this.saving.get(key)));
     const { pairsByKey } = this.state;
     const keyOfId = new Map(keys.flatMap((key) => (pairsByKey[key]?.id ? [[pairsByKey[key].id!, key] as const] : [])));
-    const { error, deletedIds, rows } = await deletePairs([...keyOfId.keys()]);
+    const { error, deletedIds, rows } = await this.library.deletePairs([...keyOfId.keys()]);
     keys.forEach((key) => this.deleting.delete(key));
     const back = [...keyOfId].filter(([id]) => !deletedIds.includes(id)).map(([, key]) => key);
     const gone = keys.filter((key) => !back.includes(key));
@@ -657,7 +647,7 @@ export class WordEditorStore {
         const tags = new Set(this.state.tags.map((tag) => tag.id));
         const back = rows.map((row) => ({ ...row, tag_ids: (row.tag_ids ?? []).filter((id) => tags.has(id)) }));
         for (let from = 0; from < back.length; from += 500) {
-          const { error } = await insertPairs(back.slice(from, from + 500));
+          const { error } = await this.library.insertPairs(back.slice(from, from + 500));
           if (error && !isStoredAlready(error)) return error;
         }
         for (const { tagId, addPairs } of this.undoing.values()) {
@@ -722,11 +712,10 @@ export class WordEditorStore {
     this.set({ query, isSearching: true });
     this.searchTimer = setTimeout(async () => {
       const isOutdated = this.watchChanges();
-      const tags = await findTagIdsByName(this.userId, query);
+      const tags = await this.library.findTagIdsByName(query);
       const found = tags.error
         ? tags
-        : await searchPairs(
-            this.userId,
+        : await this.library.searchPairs(
             query,
             tags.data.map((tag) => tag.id),
             () => version === this.searchVersion,
@@ -775,8 +764,8 @@ export class WordEditorStore {
       this.isReloading = true;
       const { changes } = this;
       const [count, page] = await Promise.all([
-        countPairs(this.userId),
-        fetchPairsPage(this.userId, 0, PAGE_SIZE - 1),
+        this.library.countPairs(),
+        this.library.fetchPairsPage(0, PAGE_SIZE - 1),
       ]);
       this.isReloading = false;
       if (count.error || page.error) {
@@ -873,14 +862,14 @@ export class WordEditorStore {
         let error: PostgrestError | null;
         if (id === null) {
           const ownId = this.idFor(key);
-          ({ error } = await insertTag(ownId, this.userId, committed));
+          ({ error } = await this.library.insertTag(ownId, committed));
           if (!error) this.changeTag(key, { id: ownId, saved: committed });
           else if (isStoredAlready(error)) {
             this.changeTag(key, { id: ownId, saved: "" }); // under the name of an earlier try
             continue;
           }
         } else {
-          ({ error } = await renameTag(id, committed));
+          ({ error } = await this.library.renameTag(id, committed));
           if (!error) this.changeTag(key, { saved: committed });
         }
         if (error) {
@@ -909,7 +898,7 @@ export class WordEditorStore {
       this.setTagError(key, null);
       // An earlier try may have stored it, with only the answer lost.
       const triedId = this.newIds.get(key);
-      if (triedId) deleteTag(triedId).then(({ error }) => error && console.error("Error deleting tag:", error));
+      if (triedId) this.library.deleteTag(triedId).then(({ error }) => error && console.error("Error deleting tag:", error));
     } else this.set({ confirmingTag: key });
   };
 
@@ -922,7 +911,7 @@ export class WordEditorStore {
     const tag = this.state.tags.find((t) => t.key === key);
     this.set({ tags: this.state.tags.filter((t) => t.key !== key) });
     const id = tag?.id;
-    const { data, error } = id ? await deleteTag(id) : { data: [], error: null };
+    const { data, error } = id ? await this.library.deleteTag(id) : { data: [], error: null };
     this.deleting.delete(key);
     if (error) {
       console.error("Error deleting tag:", error);
@@ -953,7 +942,7 @@ export class WordEditorStore {
       ),
     });
     const cleanup = this.rewriteTags(async () => {
-      const { ids, error: cleanupError } = await removeTagFromAllPairs(this.userId, id);
+      const { ids, error: cleanupError } = await this.library.removeTagFromAllPairs(id);
       if (cleanupError) console.error("Error updating pairs after tag deletion:", cleanupError);
       return ids;
     });
@@ -978,10 +967,10 @@ export class WordEditorStore {
       addPairs: (ids) => void broughtBack.push(...ids),
       restore: async () => {
         const ids = [...(await cleanup), ...broughtBack];
-        const { error } = await restoreTag(row);
+        const { error } = await this.library.restoreTag(row);
         if (error && !isStoredAlready(error)) return error;
         return this.rewriteTags(async () => {
-          const failed = await addTagToPairs(ids, row.id);
+          const failed = await this.library.addTagToPairs(ids, row.id);
           if (failed) return failed;
           const has = new Set(ids);
           const add = (tagIds: string[]) => (tagIds.includes(row.id) ? tagIds : [...tagIds, row.id]);
@@ -1013,7 +1002,7 @@ export class WordEditorStore {
   loadTagUse = async () => {
     const version = ++this.tagUseVersion;
     while (this.saving.size > 0) await Promise.all(this.saving.values());
-    const { data, error } = await countTagUse(this.userId);
+    const { data, error } = await this.library.countTagUse();
     if (version !== this.tagUseVersion) return;
     if (error) console.error("Error counting the pairs of each tag:", error);
     this.set({ tagUse: data });

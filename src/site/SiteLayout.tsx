@@ -17,6 +17,9 @@ import SiteAnalytics from "@/components/SiteAnalytics";
 import { SITE_URL, THEME_CSS } from "@/constants";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { UserProvider } from "@/contexts/UserContext";
+import { LibraryProvider } from "@/contexts/LibraryContext";
+import LibraryChoice from "@/components/LibraryChoice";
+import { TourProvider } from "@/components/Tour";
 import { FIRST_PAINT_SCRIPT } from "@/utils/firstPaint";
 import { SCROLL_BACK_SCRIPT } from "@/utils/scrollBack";
 
@@ -114,17 +117,22 @@ export default function SiteLayout({ lang, children }: { lang: Lang; children: R
       </head>
       <body>
         <I18nProvider lang={lang} messages={getI18n(lang).messages}>
-        <UserProvider>
-          <RefsProvider>
-            <ThemeProvider>
-              <MotionPreferences>
-                <Header />
-                {children}
-              </MotionPreferences>
-            </ThemeProvider>
-            <SiteAnalytics />
-          </RefsProvider>
-        </UserProvider>
+          <UserProvider>
+            <LibraryProvider>
+              <RefsProvider>
+                <ThemeProvider>
+                  <MotionPreferences>
+                    <TourProvider>
+                      <Header />
+                      {children}
+                      <LibraryChoice />
+                    </TourProvider>
+                  </MotionPreferences>
+                </ThemeProvider>
+                <SiteAnalytics />
+              </RefsProvider>
+            </LibraryProvider>
+          </UserProvider>
         </I18nProvider>
         <script dangerouslySetInnerHTML={{ __html: SCROLL_BACK_SCRIPT }} />
       </body>

@@ -138,6 +138,11 @@
 .option[aria-selected="true"],
 .option[data-selected] {
   color: var(--color-on-segment);
+  /* A layer of its own, like the fill under it. Safari otherwise has to notice by itself that this label lies over a
+     layer, and it doesn't while something around them moves by a `transform` (the sign-in sheet sliding up): the fill
+     was then drawn over the label until the sheet stood still. Only the chosen one: it has no hover outline, which
+     would end up under its neighbour's dividing line. */
+  will-change: transform;
 }
 
 .option input {

@@ -12,6 +12,7 @@ import TabBar from "../TabBar";
 
 import { MENU_ITEMS } from "@/constants";
 import { useRefsContext } from "@/contexts/RefsContext";
+import { useLibrary } from "@/contexts/LibraryContext";
 import { useUserContext } from "@/contexts/UserContext";
 import { onlyIf } from "@/utils/onlyIf";
 import { useI18n } from "@/i18n/I18n";
@@ -20,17 +21,20 @@ function Header() {
   const { t } = useI18n();
   const { headerRef } = useRefsContext();
   const { user, loading } = useUserContext();
+  // The tab bar is there with a library: an account's or this browser's ("Local only").
+  const { mode, loading: libraryLoading } = useLibrary();
+  const hasLibrary = mode !== null;
   const pathname = usePathname();
   // On a phone these pages start with their own title, as in the app: the name and the theme button have no place there.
   const isTab = MENU_ITEMS.some((item) => item.href === pathname);
-  const tab = !isTab ? undefined : user ? "yes" : loading ? "if-signed-in" : undefined;
+  const tab = !isTab ? undefined : hasLibrary ? "yes" : libraryLoading ? "if-signed-in" : undefined;
 
   return (
     <header ref={headerRef} className={styles.header} data-tab={tab}>
       <Link href='/' className={styles.name}>
         Pair Learner
       </Link>
-      {(user || loading) && <TabBar data-if={onlyIf("signed-in", !user)} />}
+      {(hasLibrary || libraryLoading) && <TabBar data-if={onlyIf("signed-in", !hasLibrary)} />}
       <div className={styles.end}>
         <LanguageMenu look='icon' />
         <DarkmodeToggle />

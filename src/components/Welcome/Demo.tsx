@@ -44,7 +44,7 @@ function Demo() {
   const faster = fasterChoice ?? (hydrated && readPersisted("pl-faster-refills", false));
 
   return (
-    <section className={styles.demo} aria-label={t("Try it here")}>
+    <section className={styles.demo} aria-label={t("Try it here")} data-tour='homeDemo'>
       <SegmentSwitch
         label={t("Topic")}
         options={DEMO_TOPICS.map((name) => ({ value: name, title: t(DEMO_TOPIC_TITLES[name]) }))}

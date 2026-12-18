@@ -73,7 +73,7 @@ export default function MatchMadnessAlternative({ lang }: { lang: Lang }) {
           <p>
             {rich(
               t(
-                "The game above is a demo with preset word pairs. To use your own words, sign in or register on the <link>home page</link>. An account is free and keeps your words on all your devices.",
+                "The game above is a demo with preset word pairs. To use your own words, start without an account or sign in on the <link>home page</link>. A free account keeps your words on all your devices.",
               ),
               { link: (text) => <Link href='/'>{text}</Link> },
             )}

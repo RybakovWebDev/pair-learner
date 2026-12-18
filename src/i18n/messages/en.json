@@ -31,5 +31,13 @@
   "Delete {count} word pairs?": {
     "one": "Delete {count} word pair?",
     "other": "Delete {count} word pairs?"
+  },
+  "{count} word pairs": {
+    "one": "{count} word pair",
+    "other": "{count} word pairs"
+  },
+  "{count} tags": {
+    "one": "{count} tag",
+    "other": "{count} tags"
   }
 }

@@ -29,12 +29,12 @@
 
 /* On a phone's tab pages only the tab bar is left of the header. (Not `display: none`: the bar is inside.) */
 @media (max-width: 679.98px) {
-  .header:is([data-tab="yes"], :global(html[data-signed-in]) [data-tab]) {
+  .header:is([data-tab="yes"], :global(html:is([data-signed-in], [data-local])) [data-tab]) {
     height: 0;
     padding: 0;
   }
 
-  .header:is([data-tab="yes"], :global(html[data-signed-in]) [data-tab]) > :is(.name, .end) {
+  .header:is([data-tab="yes"], :global(html:is([data-signed-in], [data-local])) [data-tab]) > :is(.name, .end) {
     display: none;
   }
 }

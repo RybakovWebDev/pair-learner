@@ -703,3 +703,14 @@ div.field {
     animation: none;
   }
 }
+
+/* "Local only": where the words are, with the way to a backup. */
+.localNote {
+  font-size: 15px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.localNote a {
+  border-bottom: 2px solid var(--color-underline-on-card);
+}

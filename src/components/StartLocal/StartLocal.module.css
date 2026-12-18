@@ -1,0 +1,7 @@
+.error {
+  margin: 0.5rem 0 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--color-text-danger);
+  text-wrap: pretty;
+}

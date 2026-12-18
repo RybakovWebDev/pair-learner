@@ -55,8 +55,12 @@ test("signing in with a password opens Learn, and a reload stays signed in", asy
   await panel.getByLabel("Password", { exact: true }).fill(process.env.E2E_PASSWORD!);
   await panel.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/learn$/);
-  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Sign in or register" })).toHaveCount(0);
+  // Signing in the first time in this browser starts the tour, once.
+  await expect(page.getByRole("dialog", { name: "Welcome to Pair Learner" })).toBeVisible();
+  await page.getByRole("button", { name: "Skip tour" }).click();
   await page.reload();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(tabs(page)).toBeVisible();
   await expect(page.getByRole("button", { name: "Start" })).toBeEnabled();
 });

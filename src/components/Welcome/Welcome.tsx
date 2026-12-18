@@ -1,6 +1,6 @@
 "use client";
 import { Link } from "@/i18n/navigation";
-import { Play } from "react-feather";
+import { Navigation, Play } from "react-feather";
 
 import styles from "./Welcome.module.css";
 
@@ -10,20 +10,44 @@ import Demo from "./Demo";
 import Features from "./Features";
 import Questions from "./Questions";
 import Auth from "../Auth";
+import authStyles from "../Auth/Auth.module.css";
+import ModeComparison from "../ModeComparison";
+import StartLocal from "../StartLocal";
+import { useTour } from "../Tour";
 
 import { donationLinks } from "@/constants";
+import { useLibrary } from "@/contexts/LibraryContext";
 import { useUserContext } from "@/contexts/UserContext";
 import { onlyIf } from "@/utils/onlyIf";
 import { useI18n } from "@/i18n/I18n";
-import { msg } from "@/i18n/translate";
-
-const SIGN_IN = msg("Sign in or register to start");
 
 /** The home page: what this is and the way in, with the game to try beside it, then what else there is. Everything starts
  * at the left of its card. */
 function Welcome() {
   const { t } = useI18n();
-  const { user, loading } = useUserContext();
+  const { user } = useUserContext();
+  // With a library (an account's, or this browser's) the way in is "Start learning"; without one, both ways to start.
+  const { mode, loading, isPreview } = useLibrary();
+  // The tour taken from here before choosing shows the pages for a while: this page stays as it was meanwhile.
+  const hasLibrary = mode !== null && !isPreview;
+  const isLocal = hasLibrary && mode === "local";
+  const tour = useTour();
+
+  // "Take the tour first", as in the app: a look around that needs no account and changes nothing. It starts here with
+  // the demo. Someone without a library comes back here after it; someone using this browser's goes on to Learn.
+  const tourButton = (
+    <div className={styles.tourFirst}>
+      <p>{t("Want to see how it works?")}</p>
+      <button
+        type='button'
+        className={authStyles.openButton}
+        onClick={() => tour.start({ withDemo: true, returnTo: hasLibrary ? "/learn" : "/" })}
+      >
+        <Navigation size={18} />
+        {t("Take the tour first")}
+      </button>
+    </div>
+  );
 
   return (
     <div className={styles.page}>
@@ -43,18 +67,31 @@ function Welcome() {
             <span aria-hidden='true'>{t("your way.")}</span>
           </h1>
           <p>{t("Make your own word pairs in any language, or of any facts, and learn them with a quick matching game.")}</p>
-          {/* Only on a wide screen: on a phone the demo comes first, and the card further down has the button. */}
-          {(user || loading) && (
-            <div className={styles.wayIn} data-if={onlyIf("signed-in", !user)}>
-              <Link href='/learn'>
-                <Play size={24} />
-                {t("Start learning")}
-              </Link>
+          {/* The way in, as on the app's home page: one raised button, and the tour for a look around first. Signing in
+              is in the header and further down. Someone with an account has the button on a wide screen only, and no
+              tour here (theirs is in Settings); on a phone they have the tab bar. */}
+          {(hasLibrary || loading) && (
+            <div
+              className={styles.wayIn}
+              data-if={onlyIf("signed-in", !hasLibrary)}
+              data-who={user ? "account" : loading ? "unknown" : "local"}
+            >
+              {/* Without an account it says again, every time, where the words are kept, as "Start now" does. */}
+              {user || loading ? (
+                <Link href='/learn'>
+                  <Play size={24} />
+                  {t("Start learning")}
+                </Link>
+              ) : (
+                <StartLocal look='plain' text={t("Start learning")} icon={<Play size={24} />} />
+              )}
+              {!user && tourButton}
             </div>
           )}
-          {!user && (
+          {!hasLibrary && (
             <div className={styles.wayIn} data-if={onlyIf("signed-out", loading)}>
-              <Auth openButtonText={t(SIGN_IN)} look='plain' />
+              <StartLocal look='plain' text={t("Start now")} icon={<Play size={24} />} />
+              {tourButton}
             </div>
           )}
         </div>
@@ -63,13 +100,20 @@ function Welcome() {
 
       <Features />
 
+      {/* The two ways to keep words, compared (the app's home page has the same). Not for someone with an account. */}
       {!user && (
-        <section className={styles.start} aria-labelledby='start-title' data-if={onlyIf("signed-out", loading)}>
-          <div>
-            <h2 id='start-title'>{t("Practice with your own words")}</h2>
-            <p>{t("With a free account, your words are saved to the cloud, for this website and your other devices.")}</p>
-          </div>
-          <Auth openButtonText={t(SIGN_IN)} look='wide' />
+        <section className={styles.start} aria-labelledby='start-title' data-if={onlyIf("signed-out", loading && mode !== "local")}>
+          <h2 id='start-title'>{t("Practice with your own words")}</h2>
+          <ModeComparison
+            localAction={
+              mode === "local" ? (
+                <StartLocal look='wide' text={t("Start learning")} icon={<Play size={20} />} />
+              ) : (
+                <StartLocal look='wide' />
+              )
+            }
+            cloudAction={<Auth openButtonText={t("Sign in or register")} look='wide' />}
+          />
         </section>
       )}
 

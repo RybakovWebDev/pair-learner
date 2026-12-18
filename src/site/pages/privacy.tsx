@@ -49,7 +49,7 @@ export default function Privacy({ lang }: { lang: Lang }) {
         </header>
 
         <p>
-          {t("You can use the Pair Learner app without an account. In Local only mode, your words and tags stay on your device. The app doesn’t send them to me or to a server.")}
+          {t("You can use the Pair Learner app and website without an account. In Local only mode, your words and tags stay on your device, and on the website in that browser. They aren’t sent to me or to a server.")}
         </p>
 
         <section>
@@ -79,7 +79,7 @@ export default function Privacy({ lang }: { lang: Lang }) {
             </tbody>
           </table>
           <p>
-            {t("Local means using the app without an account. The website always needs an account. With Apple, you can hide your email address.")}
+            {t("Local means using the app or the website without an account. With Apple, you can hide your email address.")}
           </p>
         </section>
 
@@ -117,7 +117,7 @@ export default function Privacy({ lang }: { lang: Lang }) {
         <section>
           <h2>{t("On the website")}</h2>
           <p>
-            {t("The website is hosted by Vercel. It stores cookies that keep you signed in and remember your colour theme, and keeps your game settings in your browser. It counts visits with Vercel Web Analytics, which doesn’t use cookies and doesn’t identify you.")}
+            {t("The website is hosted by Vercel. It stores cookies that keep you signed in and remember your colour theme, language and whether you use it without an account, and keeps your game settings in your browser. Without an account, your words and tags are kept in your browser’s own storage on your device. It counts visits with Vercel Web Analytics, which doesn’t use cookies and doesn’t identify you.")}
           </p>
         </section>
 

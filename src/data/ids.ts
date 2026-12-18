@@ -17,3 +17,7 @@ export const isStoredAlready = (error: PostgrestError) => error.code === "23505"
 
 /** Whether a failed request may have been carried out all the same: the database itself never answered. */
 export const mayHaveArrived = (error: PostgrestError) => !error.code;
+
+/** Two pairs are the same when both words are exactly the same (combining a browser's words into an account, restoring a
+ * library file). */
+export const pairKey = (pair: { word1: string; word2: string }) => `${pair.word1}\u0000${pair.word2}`;

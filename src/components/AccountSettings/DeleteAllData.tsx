@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import type { User } from "@supabase/supabase-js";
 import { Trash2 } from "react-feather";
 
 import styles from "./AccountSettings.module.css";
@@ -9,21 +8,21 @@ import ActionButton from "../ActionButton";
 import ConfirmDialog from "../ConfirmDialog";
 import { SectionNote, SectionRow } from "../Section";
 
-import { clearTagsFromAllPairs, countPairs, deleteAllPairs } from "@/data/pairs";
+import type { Library } from "@/data/library";
 import { msg } from "@/i18n/translate";
-import { deleteAllTags, fetchTags } from "@/data/tags";
 import { useI18n } from "@/i18n/I18n";
 
 type Kind = "pairs" | "tags";
 
 // Whole sentences: other languages don't build them from "word pairs" and "tags" the way English does.
-const KINDS: Record<Kind, { button: string; question: string; explanation: string; done: string; note: string }> = {
+const KINDS: Record<Kind, { button: string; question: string; explanation: string; done: string; note: string; localNote: string }> = {
   pairs: {
     button: msg("Delete all word pairs"),
     question: msg("Delete all word pairs?"),
     explanation: msg("This action cannot be undone. All your word pairs will be permanently deleted."),
     done: msg("All word pairs have been deleted."),
     note: msg("Deletes all your word pairs for good. Your tags and your account stay."),
+    localNote: msg("Deletes all your word pairs for good. Your tags stay."),
   },
   tags: {
     button: msg("Delete all tags"),
@@ -31,19 +30,20 @@ const KINDS: Record<Kind, { button: string; question: string; explanation: strin
     explanation: msg("This action cannot be undone. All your tags will be permanently deleted."),
     done: msg("All tags have been deleted."),
     note: msg("Deletes all your tags for good. Your word pairs and your account stay."),
+    localNote: msg("Deletes all your tags for good. Your word pairs stay."),
   },
 };
 
-async function deleteAll(kind: Kind, userId: string) {
-  if (kind === "pairs") return deleteAllPairs(userId);
+async function deleteAll(kind: Kind, library: Library) {
+  if (kind === "pairs") return library.deleteAllPairs();
   // The pairs first: if deleting the tags then fails, they're still there to try again. The other way round, the pairs
   // would keep the ids of tags that no longer exist.
-  const cleared = await clearTagsFromAllPairs(userId);
-  return cleared.error ? cleared : deleteAllTags(userId);
+  const cleared = await library.clearTagsFromAllPairs();
+  return cleared.error ? cleared : library.deleteAllTags();
 }
 
 /** The "Delete all word pairs" and "Delete all tags" rows, with their confirmation and result. */
-function DeleteAllData({ user }: { user: User }) {
+function DeleteAllData({ library }: { library: Library }) {
   const { t } = useI18n();
   const [asking, setAsking] = useState<Kind | null>(null);
   const [deleting, setDeleting] = useState<Kind | null>(null);
@@ -53,23 +53,23 @@ function DeleteAllData({ user }: { user: User }) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
-    if (!user.id) return;
+    if (!library.userId) return;
     let cancelled = false;
-    Promise.all([countPairs(user.id), fetchTags(user.id)]).then(([pairs, tags]) => {
+    Promise.all([library.countPairs(), library.fetchTags()]).then(([pairs, tags]) => {
       if (!cancelled) setEmpty({ pairs: pairs.count === 0, tags: tags.data?.length === 0 });
     });
     return () => {
       cancelled = true;
       clearTimeout(timer.current);
     };
-  }, [user.id]);
+  }, [library]);
 
   const confirm = async () => {
     if (!asking) return;
     const kind = asking;
     setAsking(null);
     setDeleting(kind);
-    const { error } = await deleteAll(kind, user.id);
+    const { error } = await deleteAll(kind, library);
     setDeleting(null);
 
     if (error) {
@@ -103,7 +103,7 @@ function DeleteAllData({ user }: { user: User }) {
               <p className={result.isError ? styles.errorMessage : undefined}>{result.text}</p>
             )}
           </div>
-          <SectionNote>{t(KINDS[kind].note)}</SectionNote>
+          <SectionNote>{t(library.kind === "local" ? KINDS[kind].localNote : KINDS[kind].note)}</SectionNote>
         </SectionRow>
       ))}
 

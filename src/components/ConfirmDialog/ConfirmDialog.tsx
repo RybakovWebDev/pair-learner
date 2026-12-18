@@ -15,6 +15,8 @@ interface ConfirmDialogProps {
   confirmText: string;
   /** The action is running: neither button can be pressed. */
   busy?: boolean;
+  /** The confirm button is red, for something that deletes. Off for one that only starts something. */
+  isDanger?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -25,7 +27,7 @@ function ConfirmDialog(props: ConfirmDialogProps) {
   return <AnimatePresence>{props.isOpen && <OpenDialog {...props} />}</AnimatePresence>;
 }
 
-function OpenDialog({ title, children, confirmText, busy = false, onConfirm, onCancel }: ConfirmDialogProps) {
+function OpenDialog({ title, children, confirmText, busy = false, isDanger = true, onConfirm, onCancel }: ConfirmDialogProps) {
   const { t } = useI18n();
   const id = useId();
   const isStill = useReducedMotion();
@@ -80,7 +82,7 @@ function OpenDialog({ title, children, confirmText, busy = false, onConfirm, onC
           <button type='button' ref={cancelRef} onClick={onCancel} disabled={busy}>
             {t("Cancel")}
           </button>
-          <button type='button' className={styles.confirm} onClick={onConfirm} disabled={busy}>
+          <button type='button' className={isDanger ? styles.confirm : undefined} onClick={onConfirm} disabled={busy}>
             {busy && <Spinner margin='0' height='20px' width='20px' borderWidth='2px' />}
             {confirmText}
           </button>

@@ -2,6 +2,7 @@
 //
 // The Account page: changing the email and the password, signing out and deleting the account. Auth is mocked, so nothing
 // here reaches a real account.
+import "fake-indexeddb/auto";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -22,6 +23,7 @@ vi.mock("@/contexts/UserContext", () => ({
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 import AccountSettings from "@/components/AccountSettings";
+import { clearLocalLibrary, localCounts } from "@/data/localLibrary";
 import AccountDeletedNotice from "@/components/Welcome/AccountDeletedNotice";
 
 const USER = { id: "u", email: "me@example.com", identities: [{ provider: "email" }] };
@@ -118,10 +120,33 @@ describe("signing out", () => {
     click("Cancel");
     expect(auth.signOut).not.toHaveBeenCalled();
     click("Sign out");
-    click("Yes, sign out");
+    click("Leave nothing in this browser");
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/"));
     expect(auth.signOut).toHaveBeenCalledTimes(1);
     expect(context.setUser).toHaveBeenCalledWith(null);
+  });
+});
+
+describe("signing out and keeping a copy", () => {
+  it("puts the account's words in this browser first, then goes on without an account", async () => {
+    await clearLocalLibrary();
+    await open();
+    click("Sign out");
+    click("Keep words in this browser");
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/learn"));
+    expect(auth.signOut).toHaveBeenCalledTimes(1);
+    expect(await localCounts()).toEqual({ pairs: 1, tags: 1 });
+  });
+
+  it("leaves nothing in this browser when signing out fails", async () => {
+    await clearLocalLibrary();
+    auth.signOut.mockResolvedValue({ error: { message: "Failed to fetch" } });
+    await open();
+    click("Sign out");
+    click("Keep words in this browser");
+    await screen.findByText("You couldn't be signed out. Please check your connection and try again.");
+    expect(await localCounts()).toEqual({ pairs: 0, tags: 0 });
+    expect(router.push).not.toHaveBeenCalled();
   });
 });
 
@@ -130,7 +155,7 @@ describe("signing out without a connection", () => {
     auth.signOut.mockResolvedValue({ error: { message: "Failed to fetch" } });
     await open();
     click("Sign out");
-    click("Yes, sign out");
+    click("Leave nothing in this browser");
     await screen.findByText("You couldn't be signed out. Please check your connection and try again.");
     expect(context.setUser).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();

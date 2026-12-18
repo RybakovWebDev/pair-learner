@@ -9,13 +9,17 @@ import Key from "../Key";
 import { SectionCard, SectionRow } from "../Section";
 
 import type { Pair } from "@/constants";
+import type { Library } from "@/data/library";
+import { readLibraryFile } from "@/data/libraryFile";
 import { handleFileImport, MAX_PAIRS } from "@/utils/fileUtils";
 import { msg } from "@/i18n/translate";
 import { AnimateChangeInHeight } from "@/utils/helpers";
 import { useI18n } from "@/i18n/I18n";
+import { Link } from "@/i18n/navigation";
+import { rich } from "@/i18n/rich";
 
 interface HelpAndImportProps {
-  userId: string;
+  library: Library | null;
   isOff: boolean;
   isImporting: boolean;
   onImportingChange: (isImporting: boolean) => void;
@@ -24,7 +28,7 @@ interface HelpAndImportProps {
 }
 
 /** The card above the Words / Tags switch: how the page works, and importing a file. */
-function HelpAndImport({ userId, isOff, isImporting, onImportingChange, onImported, scrollToList }: HelpAndImportProps) {
+function HelpAndImport({ library, isOff, isImporting, onImportingChange, onImported, scrollToList }: HelpAndImportProps) {
   const { t } = useI18n();
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
@@ -34,11 +38,19 @@ function HelpAndImport({ userId, isOff, isImporting, onImportingChange, onImport
   const importFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const input = event.target;
     const file = input.files?.[0];
-    if (!file) return;
+    if (!file || !library) return;
     setMessage(null);
     onImportingChange(true);
 
-    const result = await handleFileImport(file, userId, (saved, total) => setProgress({ saved, total }));
+    // A whole library (from Export library) is restored on the Account page, which keeps its tags and words exactly.
+    if (/\.xlsx$/i.test(file.name) && (await readLibraryFile(file)).kind === "library") {
+      setMessage({ text: t("This is a library file. Use Import library on the Account page to restore it with its tags."), isError: true });
+      onImportingChange(false);
+      input.value = "";
+      return;
+    }
+
+    const result = await handleFileImport(file, library, (saved, total) => setProgress({ saved, total }));
     setProgress(null);
     if (result.insertedPairs?.length) onImported(result.insertedPairs);
     if (!result.success) {
@@ -54,6 +66,15 @@ function HelpAndImport({ userId, isOff, isImporting, onImportingChange, onImport
 
   return (
     <SectionCard>
+      {library?.kind === "local" && (
+        <SectionRow>
+          <p className={styles.localNote}>
+            {rich(t("Saved in this browser only. <link>Back up your words</link> to keep a copy."), {
+              link: (text) => <Link href='/account'>{text}</Link>,
+            })}
+          </p>
+        </SectionRow>
+      )}
       <SectionRow>
         <button
           type='button'
@@ -82,6 +103,7 @@ function HelpAndImport({ userId, isOff, isImporting, onImportingChange, onImport
         />
         <ActionButton
           icon={<Download size={20} />}
+          data-tour='wordsImport'
           busy={isImporting}
           disabled={isOff}
           onClick={() => {

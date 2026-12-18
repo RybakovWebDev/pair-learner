@@ -17,6 +17,11 @@
     box-shadow 150ms ease-out;
 }
 
+/* In the header: on one line, also beside the tabs on a tablet ("Local only" has both there). */
+.openButton[data-look="small"] {
+  white-space: nowrap;
+}
+
 .openButton[data-look="wide"] {
   min-height: 3rem;
   width: 100%;
@@ -42,20 +47,20 @@
   outline-offset: 2px;
 }
 
+/* Only a shade on a phone: a blur fading in and out costs an iPhone frames while the sheet moves. */
 .backdrop {
   position: fixed;
   inset: 0;
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
   background-color: rgba(0, 0, 0, 0.5);
-  overflow: hidden;
-  backdrop-filter: blur(3px);
   z-index: var(--z-modal-backdrop);
 }
 
 /* A sheet from the bottom of a phone, as tall as signing in needs, so it keeps its size when the tabs are switched. */
 .panel {
+  position: fixed;
+  inset: auto 0 0 0;
+  margin: 0 auto;
+  z-index: var(--z-modal);
   min-height: min(44.75rem, 100dvh - 2rem);
   max-height: calc(100dvh - 2rem);
   width: 100%;
@@ -69,10 +74,12 @@
 
 @media (min-width: 680px) {
   .backdrop {
-    align-items: center;
+    backdrop-filter: blur(3px);
   }
 
   .panel {
+    inset: 0;
+    height: fit-content;
     min-height: min(41.5rem, 100dvh - 2rem);
     max-width: 36.25rem;
     border-radius: 38px;
