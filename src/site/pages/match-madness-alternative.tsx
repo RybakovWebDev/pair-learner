@@ -30,7 +30,7 @@ export default function MatchMadnessAlternative({ lang }: { lang: Lang }) {
       <article className={article.article}>
         <h1>{t("A Match Madness alternative with your own words")}</h1>
         <p>
-          {t("Match Madness was easily my favorite mode in Duolingo: two columns of words and a timer. I wanted to practice the same way, but with my own custom words, so I made Pair Learner. It’s free and has no ads.")}
+          {t("Match Madness was easily my favorite mode in Duolingo: two columns of words and a timer. I wanted to practice the same way, but with my own custom words, so I created Pair Learner. It’s free and has no ads.")}
         </p>
 
         <div className={styles.demo}>
