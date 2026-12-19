@@ -2,7 +2,7 @@
 
 ## Customizable Way to Learn New Words in Any Language
 
-Pair Learner is an interactive web application designed to help users learn and memorize word pairs across multiple languages or subjects through engaging memory games.
+Pair Learner is an interactive web application designed to help users learn and memorize word pairs across multiple languages or subjects through engaging memory games. Live at [pairlearner.app](https://pairlearner.app).
 
 <p align="center">
   <img src="./public/images/learn_dark.png" alt="Pair Learner Screenshot" width="700">
@@ -12,7 +12,7 @@ Pair Learner is an interactive web application designed to help users learn and 
 
 - **Custom Word Pairs**
 
-  Create, edit, and organize your own personalized word pairs.
+  Create, edit, and organize your own personalized word pairs, or import them from a CSV or Excel file.
 
 - **Flexible Tag System**
 
@@ -20,18 +20,26 @@ Pair Learner is an interactive web application designed to help users learn and 
 
 - **Interactive Learning**
 
-  Reinforce memory through dynamic word-pair matching games.
+  Reinforce memory through word-pair matching games: timed or unlimited rounds, and an endless mode where solved pairs are replaced while you play.
 
-- **User Authentication**
+- **Use Without an Account**
 
-  Secure login using Supabase Auth.
+  Everything works in the browser alone ("Local only"), with the words kept on the device.
 
 - **Cloud Sync**
 
-  All of the data is stored on Supabase, enabling quick convenient access from any device.
+  With a free account (email, Google or Apple), words are stored on Supabase and shared with the iOS app and any device.
+
+- **Library Backup**
+
+  Export the whole library to one file and import it again, here or in the app.
+
+- **Twelve Languages**
+
+  English, German, Spanish, French, Italian, Dutch, Polish, Portuguese (Brazil), Turkish, Ukrainian, Japanese and Korean, with a guided tour of the site.
 
 ## Technology Stack
 
-- **Next.js**
+- **Next.js** (static export) and **React**
+- **Supabase** (auth and Postgres) and **IndexedDB** for local libraries
 - **Framer Motion**
-- **Supabase**
