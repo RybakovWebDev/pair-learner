@@ -33,9 +33,15 @@ async function expectRoomBesideEveryWord(group: Locator, where: string) {
     expect(o.wordLeft - o.left, `${where} ${o.name} left`).toBeGreaterThanOrEqual(3 + ROOM - 0.5);
     expect(o.right - o.wordRight, `${where} ${o.name} right`).toBeGreaterThanOrEqual(3 + ROOM - 0.5);
   }
-  // Equal segments, side by side.
-  const widths = options.map((o) => o.right - o.left);
-  expect(Math.max(...widths) - Math.min(...widths), where).toBeLessThan(1);
+}
+
+/** Room beside every word in a row that scrolls: all the same, so neighbouring words are as far apart everywhere (2026-12-19:
+ * equal segments put a lot of room between two short words when the row was scrolled to its end). */
+async function expectEvenRoom(group: Locator, where: string) {
+  for (const o of await measure(group)) {
+    expect(o.wordLeft - o.left, `${where} ${o.name} left`).toBeCloseTo(3 + ROOM, 0);
+    expect(o.right - o.wordRight, `${where} ${o.name} right`).toBeCloseTo(3 + ROOM, 0);
+  }
 }
 
 const demoSwitch = (page: Page) => page.getByRole("radiogroup", { name: /./ }).first();
@@ -72,6 +78,32 @@ for (const width of [320, 375, 390]) {
     }
   });
 }
+
+test("in a row that scrolls, every word has the same room beside it, also scrolled to an end", async ({ page }) => {
+  // Wider, a long word takes what it needs and the others share the rest, so Dutch fits without scrolling.
+  await page.setViewportSize({ width: 440, height: 800 });
+  await page.goto("/nl");
+  await expect.poll(async () => (await scrollState(demoSwitch(page))).scrolls).toBe(false);
+  await expectRoomBesideEveryWord(demoSwitch(page), "nl 440");
+
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/nl");
+    const group = demoSwitch(page);
+    await expect.poll(async () => (await scrollState(group)).scrolls).toBe(true);
+    await expectEvenRoom(group, `nl ${width}`);
+    await group.getByText("Wetenschap").click();
+    await page.waitForTimeout(600);
+    await expectEvenRoom(group, `nl ${width} at the end`);
+    // The fill is under the chosen word, as wide as its segment.
+    const [fill, chosen] = await group.evaluate((el) => [el.querySelector("span[aria-hidden='true']")!, el.querySelector("[data-selected]")!].map((e) => {
+      const r = e.getBoundingClientRect();
+      return { left: r.left, width: r.width };
+    }));
+    expect(fill.left, `nl ${width}`).toBeCloseTo(chosen.left, 0);
+    expect(fill.width, `nl ${width}`).toBeCloseTo(chosen.width, 0);
+  }
+});
 
 test("a switch that scrolls fades only on a side where there's more, and the chosen word comes into view", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });

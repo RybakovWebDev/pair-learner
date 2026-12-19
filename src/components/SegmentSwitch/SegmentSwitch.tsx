@@ -42,9 +42,27 @@ function SegmentSwitch<Value extends string | number>({
   const laneRef = useRef<HTMLDivElement>(null);
   const shownIndex = useRef<number | null>(null);
 
-  // Words are 15px. Where they don't fit with their room beside them, they get smaller, all of one switch alike, down to
-  // 13px; where that's still too wide, the row scrolls (CSS). This sets the size, says whether it scrolls and which sides
-  // have more, for the fades. Set on the elements directly, so neither scrolling nor a new size draws anything anew.
+  // The chosen one, for placing the fill when the switch gets another width (kept by the effect below).
+  const indexRef = useRef(index);
+
+  /** The fill under the chosen segment, as wide as it (segments can differ). `still`: in place at once, not sliding. */
+  const placeFill = (chosen: number, still: boolean) => {
+    const track = trackRef.current;
+    const option = laneRef.current?.querySelectorAll<HTMLElement>("[data-option]")[chosen];
+    if (!track || !option) return;
+    if (still) track.setAttribute("data-placing", "");
+    track.style.setProperty("--fill-x", `${option.offsetLeft}px`);
+    track.style.setProperty("--fill-width", `${option.offsetWidth}px`);
+    if (still) {
+      void track.offsetWidth; // drawn there before the slide is on again
+      requestAnimationFrame(() => track.removeAttribute("data-placing"));
+    }
+  };
+
+  // Words are 15px. Where they don't fit side by side with their room beside them, they get smaller, all of one switch
+  // alike, down to 13px; where that's still too wide, the row scrolls (CSS). This sets the size, places the fill, and says
+  // whether it scrolls and which sides have more, for the fades. Set on the elements directly, so neither scrolling nor a
+  // new size draws anything anew.
   const titles = options.map((option) => option.title).join("\n");
   useEffect(() => {
     const track = trackRef.current;
@@ -58,40 +76,44 @@ function SegmentSwitch<Value extends string | number>({
       return range;
     });
     // (jsdom, in the unit tests, can't measure text: there the words stay 15px.)
-    const widest = () => Math.max(...words.map((word) => word.getBoundingClientRect?.().width ?? 0));
+    const allWords = () => words.reduce((sum, word) => sum + (word.getBoundingClientRect?.().width ?? 0), 0);
     let fittedFor = -1;
     const fit = () => {
       const width = track.clientWidth;
       if (width === fittedFor || words.length === 0) return;
       fittedFor = width;
       const room = parseFloat(getComputedStyle(track).getPropertyValue("--room")) || 12;
-      const each = width / words.length - 2 * room;
+      const space = width - 2 * room * words.length;
       // Small sizes of the system font are relatively wider, so it's measured, not worked out.
       let size = LARGEST;
       track.style.setProperty("--label-size", `${size}px`);
-      while (size > SMALLEST && widest() > each) {
+      while (size > SMALLEST && allWords() > space) {
         size = Math.max(SMALLEST, size - 0.25);
         track.style.setProperty("--label-size", `${size}px`);
       }
     };
-    const update = () => {
+    const edges = () => {
       const hidden = lane.scrollWidth - lane.clientWidth;
       const scrolls = hidden > 1;
       track.toggleAttribute("data-scrolls", scrolls);
       track.toggleAttribute("data-more-left", scrolls && lane.scrollLeft > 1);
       track.toggleAttribute("data-more-right", scrolls && lane.scrollLeft < hidden - 1);
     };
+    const laidOut = () => {
+      placeFill(indexRef.current, true);
+      edges();
+    };
     const refresh = () => {
       fit();
-      update();
+      laidOut();
     };
     refresh();
-    // The switch's width: its size anew. The row's width (a new size): only whether it scrolls.
+    // The switch's width: the size anew. The row's (a new size): the fill and whether it scrolls. Scrolling: the fades.
     const outer = new ResizeObserver(refresh);
     outer.observe(lane);
-    const inner = new ResizeObserver(update);
+    const inner = new ResizeObserver(laidOut);
     inner.observe(row);
-    lane.addEventListener("scroll", update, { passive: true });
+    lane.addEventListener("scroll", edges, { passive: true });
     let isCurrent = true;
     document.fonts?.ready.then(() => {
       if (!isCurrent) return;
@@ -102,16 +124,18 @@ function SegmentSwitch<Value extends string | number>({
       isCurrent = false;
       outer.disconnect();
       inner.disconnect();
-      lane.removeEventListener("scroll", update);
+      lane.removeEventListener("scroll", edges);
     };
   }, [titles]);
 
-  // The chosen one is in view: at once when the page opens, gliding when another is chosen.
+  // The fill slides to the chosen one, which comes into view: at once when the page opens, gliding when another is chosen.
   useEffect(() => {
     const lane = laneRef.current;
     const option = lane?.querySelectorAll<HTMLElement>("[data-option]")[index];
     const isFirst = shownIndex.current === null;
     shownIndex.current = index;
+    indexRef.current = index;
+    placeFill(index, isFirst);
     if (!lane || !option || lane.scrollWidth - lane.clientWidth <= 1) return;
     const inView = option.offsetLeft >= lane.scrollLeft && option.offsetLeft + option.offsetWidth <= lane.scrollLeft + lane.clientWidth;
     if (inView && !isFirst) return;

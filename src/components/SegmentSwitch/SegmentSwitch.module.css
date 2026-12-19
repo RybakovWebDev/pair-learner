@@ -23,10 +23,12 @@
   border-bottom: 1px solid var(--color-background-secondary);
 }
 
-/* Equal segments, each at least as wide as the longest word with its room on both sides, and together at least as wide as
-   the switch. Where the words fit, that's the switch's width split equally, as it always was; where they don't (a long
-   language on a phone), the row gets wider and scrolls sideways, faded at a side with more (owner's choice, 2026-12-19).
-   CSS alone, so it's right before the scripts run; they only say where it fades. */
+/* Equal segments where they can be, none narrower than its word with its room on both sides, and together at least as wide
+   as the switch. Where the words fit, that's the switch's width split equally, as it always was; where a long word needs
+   more, it takes what it needs and the others share the rest; where even that doesn't fit (a long language on a phone),
+   every word has just its room and the row scrolls sideways, faded at a side with more (owner's choice, 2026-12-19; equal
+   segments there put a lot of room between two short words). CSS alone, so it's right before the scripts run; they place
+   the fill, set the size of the words and say where it fades. */
 .lane {
   height: 100%;
   overflow-x: hidden;
@@ -73,8 +75,7 @@
   height: 100%;
   width: max-content;
   min-width: 100%;
-  display: grid;
-  grid-template-columns: repeat(var(--count), 1fr);
+  display: flex;
   /* The fill at the last segment would otherwise reach a fraction of a pixel past the row and make it scroll by 1px. */
   overflow: clip;
 }
@@ -84,12 +85,20 @@
   top: 0;
   bottom: 0;
   left: 0;
-  width: calc(100% / var(--count));
-  transform: translateX(calc(var(--index) * 100%));
+  /* Under the chosen segment: equal ones by the numbers, others where the script measured it (--fill-x, --fill-width). */
+  width: var(--fill-width, calc(100% / var(--count)));
+  transform: translateX(var(--fill-x, calc(var(--index) * 100%)));
   /* Always on a layer of its own: it then slides smoothly however busy the page is, and Safari has none to make and remove,
      which is what makes things jump there. Same time and curve as the sections of the Word Editor. */
   will-change: transform;
-  transition: transform 240ms cubic-bezier(0.3, 0, 0.2, 1);
+  transition:
+    transform 240ms cubic-bezier(0.3, 0, 0.2, 1),
+    width 240ms cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+/* Put in place at once: when the page opens, and when the switch gets another width. */
+.track[data-placing] .fill {
+  transition: none;
 }
 
 .fill::before {
@@ -106,6 +115,8 @@
 
 .option {
   position: relative;
+  flex: 1 0 0;
+  min-width: max-content;
   padding: 0 var(--room);
   display: flex;
   justify-content: center;
