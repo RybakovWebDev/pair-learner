@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { cleanupE2EData, E2E_PREFIX, testAccountClient } from "./helpers";
+import { cleanupE2EData, E2E_PREFIX, importList, testAccountClient } from "./helpers";
 
 // A pair row is the list item that contains an input showing the given word.
 const pairRow = (page: Page, word: string) =>
@@ -121,7 +121,7 @@ test("while selecting, the Delete and Cancel buttons stay in view", async ({ pag
 
 test("imports word pairs from a CSV file", async ({ page }) => {
   await openEditor(page);
-  await page.locator('input[type="file"]').setInputFiles({
+  await importList(page, {
     name: "e2e-import.csv",
     mimeType: "text/csv",
     buffer: Buffer.from(`${E2E_PREFIX}import-a,uno\n${E2E_PREFIX}import-b,dos\n`),

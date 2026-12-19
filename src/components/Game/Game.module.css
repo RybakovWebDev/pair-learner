@@ -269,7 +269,78 @@
   border-radius: 20px;
 }
 
+/* The first steps while there are too few words: each a whole row to press. */
+.step {
+  margin: 0 -8px;
+  padding: 6px 8px;
+  min-height: 3.5rem;
+  width: calc(100% + 16px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  font-size: 16px;
+  color: var(--color-text);
+  background: none;
+  border: none;
+  border-radius: 16px;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease-out,
+    box-shadow 150ms ease-out;
+}
+
+.step:disabled {
+  cursor: default;
+}
+
+.step:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: -2px;
+}
+
+.step:active:not(:disabled) {
+  background-color: color-mix(in srgb, var(--color-text) 10%, transparent);
+  transition-duration: 0s;
+}
+
+.step > svg {
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+.stepIcon {
+  height: 36px;
+  width: 36px;
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background-color: var(--color-background-highlight);
+  border-radius: 100px;
+}
+
+.stepWords {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.stepNote {
+  font-size: 14px;
+  line-height: 1.4;
+  opacity: 0.7;
+  text-wrap: pretty;
+}
+
 @media (hover: hover) and (pointer: fine) {
+  .step:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--color-text) 6%, transparent);
+    box-shadow: inset 0 0 0 2px var(--color-hover-border);
+  }
+
   .addWords:hover {
     background-color: var(--color-hover);
     border-color: var(--color-hover-border);

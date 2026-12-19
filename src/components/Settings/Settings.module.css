@@ -20,6 +20,12 @@
   visibility: hidden;
 }
 
+/* A note under a card, in line with the card's text. */
+.under {
+  margin-top: 10px;
+  padding: 0 20px;
+}
+
 /* ---- About ---- */
 .about {
   background-color: var(--color-card);

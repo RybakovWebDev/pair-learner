@@ -81,3 +81,18 @@ it("shows and saves the game options", () => {
     expect(localStorage.getItem(key)).toBe(value);
   }
 });
+
+// Settings > Word Editor, as in the app (19 December): whether the Words page shows its two buttons, under the app's names.
+it("can hide Starter packs and Import a list on the Words page, and remembers it", () => {
+  open();
+  screen.getByRole("heading", { level: 2, name: "Word Editor" });
+  screen.getByText("Buttons on the Words page. Learn always shows them while you have fewer than five pairs.");
+  expect(toggle(/^Starter packs/).checked).toBe(true);
+  expect(toggle(/^Import a list/).checked).toBe(true);
+  fireEvent.click(toggle(/^Starter packs/));
+  expect(JSON.parse(localStorage.getItem("pl-show-starter-packs")!)).toBe(false);
+  expect(JSON.parse(localStorage.getItem("pl-show-import")!)).toBe(true);
+  cleanup();
+  open();
+  expect(toggle(/^Starter packs/).checked).toBe(false);
+});

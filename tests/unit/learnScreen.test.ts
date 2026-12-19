@@ -101,10 +101,13 @@ describe("too few pairs", () => {
 
   it("says what's missing and what helps", () => {
     expect(say(pairs(5))).toBeNull();
-    expect(say([])).toMatchObject({ title: "Add 5 word pairs to play", tagsHelp: false, wordsHelp: true });
-    expect(say(pairs(4))).toMatchObject({ title: "Add 1 more word pair to play", tagsHelp: false });
-    expect(say(pairs(9), ["a", "b", "c"])).toMatchObject({ title: "No tags chosen", tagsHelp: true, wordsHelp: false });
-    expect(say(pairs(9), ["a"])).toMatchObject({ title: "No pairs with these tags", tagsHelp: true, wordsHelp: true });
+    // Fewer than five in the whole library: the three ways to get words (the app's first steps), whatever the tags.
+    expect(say([])).toMatchObject({ title: "What would you like to practice?", tagsHelp: false, wordsHelp: true, firstSteps: true });
+    expect(say(pairs(4))).toMatchObject({ title: "Add 1 more word pair to play", tagsHelp: false, firstSteps: true });
+    expect(say(pairs(4, "a"), ["a"])).toMatchObject({ title: "Add 1 more word pair to play", firstSteps: true });
+    // Enough in all, too few with the ticked tags: the help with tags stays as it was.
+    expect(say(pairs(9), ["a", "b", "c"])).toMatchObject({ title: "No tags chosen", tagsHelp: true, wordsHelp: false, firstSteps: false });
+    expect(say(pairs(9), ["a"])).toMatchObject({ title: "No pairs with these tags", tagsHelp: true, wordsHelp: true, firstSteps: false });
     expect(say([...pairs(9), ...pairs(1, "a")], ["b", "c"])).toMatchObject({ title: "Only 1 pair with this tag" });
   });
 });

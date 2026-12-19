@@ -6,6 +6,7 @@ import { clearLocalLibrary, localLibrary } from "@/data/localLibrary";
 import {
   applyPlan,
   emptyLibrary,
+  holdsNothingElse,
   planMerge,
   planReplace,
   readLibraryFile,
@@ -107,4 +108,63 @@ describe("restoring", () => {
     const { pairs, tags } = await readWholeLibrary(lib);
     expect(toContents(pairs!, tags!)).toEqual({ pairs: [{ word1: "new", word2: "neu", tags: [] }], tags: ["New"] });
   });
+
+  // Replacing is offered for a file that adds nothing, to go back to an older backup. With a file that is the library
+  // itself it would only delete everything and write it back (2026-12-19).
+  describe("a file that adds nothing", () => {
+    const contents = { pairs: tricky, tags: ["Numbers, misc", 'Quote "q"', "Unused"] };
+    const restored = async () => {
+      await applyPlan(lib, planReplace(contents));
+      const whole = await readWholeLibrary(lib);
+      return { pairs: whole.pairs!, tags: whole.tags! };
+    };
+
+    it("is the library itself: nothing to replace", async () => {
+      const library = await restored();
+      expect(holdsNothingElse(library, contents)).toBe(true);
+      // The order of rows and of tags on a pair doesn't matter, nor a pair twice in the file.
+      const shuffled = {
+        pairs: [...tricky].reverse().map((pair) => ({ ...pair, tags: [...pair.tags].reverse() })).concat(tricky[1]),
+        tags: [...contents.tags].reverse(),
+      };
+      expect(holdsNothingElse(library, shuffled)).toBe(true);
+    });
+
+    it("is an older backup when the library has a pair, a tag or a tag on a pair more", async () => {
+      const library = await restored();
+      await lib.insertPairs([{ word1: "later", word2: "später", tag_ids: [], user_id: lib.userId }]);
+      expect(holdsNothingElse(await readBoth(), contents)).toBe(false);
+      await clearLocalLibrary();
+
+      const again = await restored();
+      await lib.insertTag("11111111-1111-4111-8111-111111111111", "Later");
+      expect(holdsNothingElse(await readBoth(), contents)).toBe(false);
+      await clearLocalLibrary();
+
+      const third = await restored();
+      const unused = third.tags.find((tag) => tag.name === "Unused")!;
+      const plain = third.pairs.find((pair) => pair.word1 === "TRUE")!;
+      await lib.updatePair(plain.id, { tag_ids: [unused.id] });
+      expect(holdsNothingElse(await readBoth(), contents)).toBe(false);
+      expect(library.pairs).toHaveLength(3);
+      expect(again.pairs).toHaveLength(3);
+    });
+
+    it("is an older backup when the library has the same pair twice", async () => {
+      await restored();
+      await lib.insertPairs([{ word1: "TRUE", word2: "  spaced  ", tag_ids: [], user_id: lib.userId }]);
+      expect(holdsNothingElse(await readBoth(), contents)).toBe(false);
+    });
+
+    it("doesn't count ids of tags that are gone", async () => {
+      const library = await restored();
+      const pairs = library.pairs.map((pair) => ({ ...pair, tag_ids: [...(pair.tag_ids ?? []), "gone"] }));
+      expect(holdsNothingElse({ pairs, tags: library.tags }, contents)).toBe(true);
+    });
+  });
 });
+
+async function readBoth() {
+  const whole = await readWholeLibrary(lib);
+  return { pairs: whole.pairs!, tags: whole.tags! };
+}

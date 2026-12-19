@@ -714,3 +714,28 @@ div.field {
 .localNote a {
   border-bottom: 2px solid var(--color-underline-on-card);
 }
+
+/* Help, starter packs and importing: one area for the tour to point at. Its rows are the card's rows, so the line above
+   the first is drawn here (not above a row that's only for "Local only" and hidden). */
+.tools:not(:first-child) {
+  border-top: 1px solid var(--color-divider);
+}
+
+:global(html:not([data-local])) [data-if="local"] + .tools {
+  border-top: none;
+}
+
+/* On a laptop the two buttons share a line under the help, so the cards still start high on the page. One alone (the
+   other put away in Settings) takes the whole line. */
+@media (min-width: 1000px) {
+  .tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 20px;
+  }
+
+  .tools > :first-child,
+  .tools > :nth-child(2):last-child {
+    grid-column: 1 / -1;
+  }
+}

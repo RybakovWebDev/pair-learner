@@ -44,14 +44,14 @@ const frames = (page: Page) => page.evaluate(() => (window as unknown as { __fra
 test("Learn with fewer than five pairs shows the way to add them from the first frame, and nothing moves", async ({ page }) => {
   await startLocal(page);
   // The page as it is once the words are known, as the next visit should show it at once.
-  await expect(page.getByText("Add 5 word pairs to play")).toBeVisible();
+  await expect(page.getByText("What would you like to practice?")).toBeVisible();
   await recordFrames(page, {
     settings: "[data-tour='learnOptions']",
     shortage: "[data-tour='learnStart']",
     start: "main button[aria-keyshortcuts='Space']",
   });
   await page.reload();
-  await expect(page.getByText("Add 5 word pairs to play")).toBeVisible();
+  await expect(page.getByText("What would you like to practice?")).toBeVisible();
   await page.waitForTimeout(1200);
   const seen = await frames(page);
   // Before the scripts the page has only its title; then each part is where it stays.
@@ -151,11 +151,11 @@ const faded = (page: Page) => page.evaluate(() => (window as unknown as { __fade
 
 test("Learn doesn't fade in on a reload, also with too few pairs in this browser", async ({ page }) => {
   await startLocal(page);
-  await expect(page.getByText("Add 5 word pairs to play")).toBeVisible();
+  await expect(page.getByText("What would you like to practice?")).toBeVisible();
   await watchFades(page);
   await slowScripts(page);
   await page.reload();
-  await expect(page.getByText("Add 5 word pairs to play")).toBeVisible();
+  await expect(page.getByText("What would you like to practice?")).toBeVisible();
   await page.waitForTimeout(800);
   expect(await faded(page)).toEqual([]);
 });

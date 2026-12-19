@@ -82,6 +82,8 @@ html:is([data-signed-in], [data-local]) [data-if="signed-out"],
 html[data-local]:not([data-signed-in]) [data-if][data-account],
 html:not([data-local]) [data-if="local"],
 html[data-signed-in] [data-if="no-account"],
+html[data-no-packs] [data-if="packs"],
+html[data-no-import] [data-if="import"],
 html[data-no-pairs] [data-if="pairs"],
 html:not([data-no-pairs]) [data-if="no-pairs"] {
   display: none !important;

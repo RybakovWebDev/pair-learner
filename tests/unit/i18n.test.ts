@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { STARTER_TOPICS } from "@/data/starter";
 import { catalog } from "@/i18n/catalog";
 import { DEFAULT_LANG, LANGUAGES, pathIn, splitPath, type Lang } from "@/i18n/languages";
 import { MESSAGES } from "@/i18n/server";
@@ -39,7 +40,8 @@ describe.each(others)("%s", (lang: Lang) => {
   });
 
   it("has nothing the site no longer uses", () => {
-    expect(Object.keys(messages).filter((key) => !texts.includes(key) && !key.startsWith("demo."))).toEqual([]);
+    const byKey = (key: string) => key.startsWith("demo.") || key.startsWith("starter.");
+    expect(Object.keys(messages).filter((key) => !texts.includes(key) && !byKey(key))).toEqual([]);
   });
 
   it("keeps the variables and marked parts", () => {
@@ -63,6 +65,16 @@ describe.each(others)("%s", (lang: Lang) => {
       expect(categories, key).toEqual(expect.arrayContaining(Object.keys(value)));
       expect(Object.keys(value), key).toEqual(expect.arrayContaining(needed));
     }
+  });
+
+  // Looked up by key, as the demo's words: the starter packs' tags (short enough for a tag) and "Added", which the app
+  // says differently for one pair and for several.
+  it("has the starter packs' tag names and \"Added\"", () => {
+    const keys = Object.keys(messages).filter((key) => key.startsWith("starter."));
+    expect(keys.sort()).toEqual(
+      ["starter.added.pair", "starter.added.pairs", ...STARTER_TOPICS.map((topic) => `starter.tag.${topic}`)].sort(),
+    );
+    for (const topic of STARTER_TOPICS) expect((messages[`starter.tag.${topic}`] as string).length, topic).toBeLessThanOrEqual(15);
   });
 
   it("has the demo's words", () => {

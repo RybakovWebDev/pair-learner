@@ -52,6 +52,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// As in the app (18 December): the first card has its header above it like the others, so the page reads the same with
+// and without an account ("Local only" there).
+describe("the first card", () => {
+  it("has the header \"Signed in\" above it", async () => {
+    await open();
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(headings).toEqual(["Signed in", "Backup", "Delete data"]);
+    const section = screen.getByRole("heading", { level: 2, name: "Signed in" }).closest("section")!;
+    expect(within(section).getByLabelText("Email")).toBeTruthy();
+    expect(within(section).getByRole("button", { name: "Sign out" })).toBeTruthy();
+  });
+});
+
 describe("email", () => {
   it("is changed on its own, and says where the link was sent", async () => {
     await open();

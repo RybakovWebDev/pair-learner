@@ -17,7 +17,7 @@ export const SectionCard = ({ children }: { children: ReactNode }) => <div class
 
 /** `dense` is for a row that holds one line, such as a switch. `onlyIf`: shown only where the first-paint script found it
  * fits, until the page knows (`utils/onlyIf.ts`). */
-export const SectionRow = ({ children, dense, onlyIf }: { children: ReactNode; dense?: boolean; onlyIf?: "local" }) => (
+export const SectionRow = ({ children, dense, onlyIf }: { children: ReactNode; dense?: boolean; onlyIf?: "local" | "packs" | "import" }) => (
   <div className={styles.row} data-dense={dense || undefined} data-if={onlyIf}>
     {children}
   </div>

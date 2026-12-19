@@ -97,10 +97,17 @@ const search = (query: string) =>
   fireEvent.change(document.querySelector("#search-input")!, { target: { value: query } });
 
 /** Imports a file of `count` pairs: w0/v0, w1/v1 and so on. */
+/** Through "Import a list": the file is chosen in its sheet, shown first, and saved with "Add to my words". Not awaited by
+ * the tests, which wait for what the page says afterwards. */
 function importFile(count: number) {
   const rows = Array.from({ length: count }, (_, i) => `w${i},v${i}`).join("\n");
   const file = new File([rows], "words.csv");
-  fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+  void (async () => {
+    fireEvent.click(button("Import a list"));
+    const sheet = await screen.findByRole("dialog", { name: "Import a list" });
+    fireEvent.change(sheet.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    fireEvent.click(await screen.findByRole("button", { name: /^Add to my words/ }));
+  })();
 }
 
 /** jsdom doesn't scroll: the function returned says that the end of the list has come into view. */
@@ -748,14 +755,12 @@ describe("importing", () => {
     expect(shown().slice(-3)).toEqual(["3 W39/V39", "2 Dog/Perro", "1 Cat/Gato"]);
   });
 
-  it("doesn't drop what's being typed: the list waits until that card is left", async () => {
+  // The sheet takes the focus, so the card being typed in is left, and saved, before anything is imported.
+  it("doesn't drop what's being typed: it's saved as the sheet opens", async () => {
     await openEditor();
     type(word2Of(rowOf("Dog")), "Chien");
     importFile(40);
     await screen.findByText("Success! Imported 40 pairs.");
-    await pause(50);
-    expect(shown()).toEqual(["2 Dog/Chien", "1 Cat/Gato"]);
-    leave();
     await waitFor(() => expect(shown()).toHaveLength(30));
     expect(saved()).toContain("Dog/Chien");
   });
@@ -786,10 +791,31 @@ describe("importing", () => {
     expect(scroll).toHaveBeenCalledTimes(1);
   });
 
+  // What's shown before saving, and Back to choose again: nothing is saved until "Add to my words".
+  it("shows what would be added first, with what's left out, and saves nothing on Back or Close", async () => {
+    await openEditor();
+    fireEvent.click(button("Import a list"));
+    const sheet = await screen.findByRole("dialog", { name: "Import a list" });
+    fireEvent.change(screen.getByLabelText("Paste a list"), { target: { value: "sun, sol\ncat,gato\nmoon, luna\nonly one\n" } });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Preview" }));
+    const preview = await screen.findByRole("dialog", { name: "Preview" });
+    expect([...preview.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["SunSol", "MoonLuna"]);
+    within(preview).getByText("Duplicates skipped: 1.");
+    within(preview).getByText("Incomplete rows skipped: 1.");
+    within(preview).getByRole("button", { name: "Add to my words (2)" });
+
+    fireEvent.click(within(preview).getByRole("button", { name: "Back" }));
+    expect((screen.getByLabelText("Paste a list") as HTMLTextAreaElement).value).toContain("moon, luna"); // still there to edit
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await pause(50);
+    expect(saved().sort()).toEqual(["Cat/Gato", "Dog/Perro"]);
+  });
+
   it("is off while a new pair is open or a search is on", async () => {
     await openEditor();
     fireEvent.click(button("Add word pair"));
-    expect(button("Import word pairs").disabled).toBe(true);
+    expect(button("Import a list").disabled).toBe(true);
+    expect(button("Starter packs").disabled).toBe(true);
   });
 });
 
@@ -991,10 +1017,9 @@ describe("slow or failing requests", () => {
     it("a change that couldn't be saved stays, with its message", async () => {
       await openEditor();
       type(word2Of(rowOf("Dog")), "Chien");
+      db.failNext("word-pairs", "update"); // the save as the sheet opens and the card is left
       importFile(40);
       await screen.findByText("Success! Imported 40 pairs.");
-      db.failNext("word-pairs", "update");
-      leave();
       await waitFor(() => expect(shown().length).toBeGreaterThan(20));
       expect(shown().some((text) => text.includes("Dog/Chien"))).toBe(true);
       press(rowOf("Dog"), "Try again");

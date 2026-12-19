@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { useRouter } from "@/i18n/navigation";
-import { Plus, RefreshCw, Tag as TagIcon, X } from "react-feather";
+import { BookOpen, ChevronRight, Download, Plus, RefreshCw, Tag as TagIcon, X } from "react-feather";
 
 import styles from "./Game.module.css";
 
@@ -10,6 +10,7 @@ import ActionButton from "../ActionButton";
 import Key from "../Key";
 import PairList from "../PairList";
 import { SectionCard, SectionNote, SectionRow } from "../Section";
+import { StarterDialogs, type StarterDestination } from "../Starter";
 import RoundSettings from "./RoundSettings";
 
 import { useLibrary } from "@/contexts/LibraryContext";
@@ -24,6 +25,20 @@ import { formatTime } from "@/utils/helpers";
 import { useI18n } from "@/i18n/I18n";
 import type { Pair } from "@/constants";
 
+/** One of the first steps: its symbol in a circle, what it is and a line about it, and an arrow. */
+const firstStep = (icon: React.ReactNode, title: string, note: string) => (
+  <>
+    <span className={styles.stepIcon} aria-hidden='true'>
+      {icon}
+    </span>
+    <span className={styles.stepWords}>
+      <span className={styles.resultTitle}>{title}</span>
+      <span className={styles.stepNote}>{note}</span>
+    </span>
+    <ChevronRight size={18} aria-hidden='true' />
+  </>
+);
+
 /** The Learn page. Between rounds it has the round's settings, Start and the board last, so changing the number of rows
  * moves nothing else. A round has the screen to itself: the counters, the board, and Stop in reach of the thumbs. */
 function Game() {
@@ -34,6 +49,8 @@ function Game() {
   const { showSparkles, endlessMode, fasterRefills, mixColumns, showMistakes, fastAnimations } = useGameOptions();
   const [loadFailed, setLoadFailed] = useState(false);
   const [isChoosingTags, setIsChoosingTags] = useState(false);
+  /** Starter packs or Import a list, opened from the first steps. */
+  const [destination, setDestination] = useState<StarterDestination | null>(null);
   const { pairs, tags, untickedTags, isGameRunning, roundLength, lastRound } = state;
 
   const playable = useMemo(() => playablePairs(pairs, tags, untickedTags), [pairs, tags, untickedTags]);
@@ -327,22 +344,55 @@ function Game() {
         <SectionRow>
           <div>
             <p className={styles.resultTitle}>{short.title}</p>
-            <SectionNote>{short.hint}</SectionNote>
+            {!short.firstSteps && <SectionNote>{short.hint}</SectionNote>}
           </div>
           {short.tagsHelp && (
             <ActionButton icon={<TagIcon size={20} />} onClick={() => setIsChoosingTags(true)}>
               {t("Choose tags")}
             </ActionButton>
           )}
-          {short.wordsHelp && (
+          {short.wordsHelp && !short.firstSteps && (
             <Link href='/edit' className={styles.addWords}>
               <Plus size={20} />
               {t("Add words")}
             </Link>
           )}
         </SectionRow>
+        {/* The three ways to get words, as in the app: by hand, from a starter pack, or a whole list. */}
+        {short.firstSteps && (
+          <>
+            <SectionRow dense>
+              <Link href='/edit' className={styles.step}>
+                {firstStep(<Plus size={20} />, t("Add your own words"), t("Create word pairs in any language."))}
+              </Link>
+            </SectionRow>
+            <SectionRow dense>
+              <button type='button' className={styles.step} onClick={() => setDestination("packs")} disabled={isWaiting}>
+                {firstStep(<BookOpen size={20} />, t("Explore starter packs"), t("Play without saving or add words you like."))}
+              </button>
+            </SectionRow>
+            <SectionRow dense>
+              <button type='button' className={styles.step} onClick={() => setDestination("import")} disabled={isWaiting}>
+                {firstStep(<Download size={20} />, t("Import a list"), t("Paste two columns or choose a CSV or Excel file."))}
+              </button>
+            </SectionRow>
+          </>
+        )}
       </SectionCard>
     </div>
+  );
+
+  // Beside the page's parts, not in the card that opens them: the card goes once there are five pairs, and a sheet in it
+  // would go with it, in the middle of adding.
+  const starter = (
+    <StarterDialogs
+      key='starter'
+      destination={destination}
+      library={library}
+      onClose={() => setDestination(null)}
+      onImported={() => void load()}
+      onPacksChanged={() => void load()}
+    />
   );
 
   return (
@@ -374,6 +424,7 @@ function Game() {
               result,
               board,
             ]),
+        starter,
       ]}
     </section>
   );

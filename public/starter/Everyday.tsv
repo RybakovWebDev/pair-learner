@@ -1,0 +1,201 @@
+id	topic	en	de	es	fr	pt-BR	it	nl	pl	tr	uk	ja	ko
+water	food	water	das Wasser	el agua	l’eau	a água	l’acqua	het water	woda	su	вода	水	물
+bread	food	bread	das Brot	el pan	le pain	o pão	il pane	het brood	chleb	ekmek	хліб	パン	빵
+milk	food	milk	die Milch	la leche	le lait	o leite	il latte	de melk	mleko	süt	молоко	牛乳	우유
+cheese	food	cheese	der Käse	el queso	le fromage	o queijo	il formaggio	de kaas	ser	peynir	сир	チーズ	치즈
+egg	food	egg	das Ei	el huevo	l’œuf	o ovo	l’uovo	het ei	jajko	yumurta	яйце	卵	달걀
+apple	food	apple	der Apfel	la manzana	la pomme	a maçã	la mela	de appel	jabłko	elma	яблуко	りんご	사과
+banana	food	banana	die Banane	el plátano	la banane	a banana	la banana	de banaan	banan	muz	банан	バナナ	바나나
+lemon	food	lemon	die Zitrone	el limón	le citron	o limão-siciliano	il limone	de citroen	cytryna	limon	лимон	レモン	레몬
+strawberry	food	strawberry	die Erdbeere	la fresa	la fraise	o morango	la fragola	de aardbei	truskawka	çilek	полуниця	いちご	딸기
+potato	food	potato	die Kartoffel	la patata	la pomme de terre	a batata	la patata	de aardappel	ziemniak	patates	картопля	じゃがいも	감자
+tomato	food	tomato	die Tomate	el tomate	la tomate	o tomate	il pomodoro	de tomaat	pomidor	domates	помідор	トマト	토마토
+carrot	food	carrot	die Karotte	la zanahoria	la carotte	a cenoura	la carota	de wortel	marchewka	havuç	морква	にんじん	당근
+onion	food	onion	die Zwiebel	la cebolla	l’oignon	a cebola	la cipolla	de ui	cebula	soğan	цибуля	玉ねぎ	양파
+salt	food	salt	das Salz	la sal	le sel	o sal	il sale	het zout	sól	tuz	сіль	塩	소금
+sugar	food	sugar	der Zucker	el azúcar	le sucre	o açúcar	lo zucchero	de suiker	cukier	şeker	цукор	砂糖	설탕
+honey	food	honey	der Honig	la miel	le miel	o mel	il miele	de honing	miód	bal	мед	はちみつ	꿀
+butter	food	butter	die Butter	la mantequilla	le beurre	a manteiga	il burro	de boter	masło	tereyağı	вершкове масло	バター	버터
+soup	food	soup	die Suppe	la sopa	la soupe	a sopa	la zuppa	de soep	zupa	çorba	суп	スープ	수프
+meat	food	meat	das Fleisch	la carne	la viande	a carne	la carne	het vlees	mięso	et	м’ясо	肉	고기
+chocolate	food	chocolate	die Schokolade	el chocolate	le chocolat	o chocolate	il cioccolato	de chocolade	czekolada	çikolata	шоколад	チョコレート	초콜릿
+coffee	food	coffee	der Kaffee	el café	le café	o café	il caffè	de koffie	kawa	kahve	кава	コーヒー	커피
+tea	food	tea	der Tee	el té	le thé	o chá	il tè	de thee	herbata	çay	чай	お茶	차
+fruit-juice	food	fruit juice	der Fruchtsaft	el zumo de fruta	le jus de fruits	o suco de fruta	il succo di frutta	het vruchtensap	sok owocowy	meyve suyu	фруктовий сік	果汁	과일 주스
+breakfast	food	breakfast	das Frühstück	el desayuno	le petit-déjeuner	o café da manhã	la colazione	het ontbijt	śniadanie	kahvaltı	сніданок	朝食	아침 식사
+dinner	food	dinner	das Abendessen	la cena	le dîner	o jantar	la cena	het avondeten	kolacja	akşam yemeği	вечеря	夕食	저녁 식사
+house	home	house	das Haus	la casa	la maison	a casa	la casa	het huis	dom	ev	будинок	家	집
+room	home	room	das Zimmer	la habitación	la pièce	o cômodo	la stanza	de kamer	pokój	oda	кімната	部屋	방
+kitchen	home	kitchen	die Küche	la cocina	la cuisine	a cozinha	la cucina	de keuken	kuchnia	mutfak	кухня	台所	부엌
+bathroom	home	bathroom	das Badezimmer	el cuarto de baño	la salle de bains	o banheiro	il bagno	de badkamer	łazienka	banyo	ванна кімната	浴室	욕실
+bedroom	home	bedroom	das Schlafzimmer	el dormitorio	la chambre à coucher	o quarto	la camera da letto	de slaapkamer	sypialnia	yatak odası	спальня	寝室	침실
+door	home	door	die Tür	la puerta	la porte	a porta	la porta	de deur	drzwi	kapı	двері	ドア	문
+window	home	window	das Fenster	la ventana	la fenêtre	a janela	la finestra	het raam	okno	pencere	вікно	窓	창문
+key	home	key	der Schlüssel	la llave	la clé	a chave	la chiave	de sleutel	klucz	anahtar	ключ	鍵	열쇠
+table	home	table	der Tisch	la mesa	la table	a mesa	il tavolo	de tafel	stół	masa	стіл	テーブル	탁자
+chair	home	chair	der Stuhl	la silla	la chaise	a cadeira	la sedia	de stoel	krzesło	sandalye	стілець	椅子	의자
+bed	home	bed	das Bett	la cama	le lit	a cama	il letto	het bed	łóżko	yatak	ліжко	ベッド	침대
+pillow	home	pillow	das Kissen	la almohada	l’oreiller	o travesseiro	il cuscino	het kussen	poduszka	yastık	подушка	枕	베개
+mirror	home	mirror	der Spiegel	el espejo	le miroir	o espelho	lo specchio	de spiegel	lustro	ayna	дзеркало	鏡	거울
+lamp	home	lamp	die Lampe	la lámpara	la lampe	a lâmpada	la lampada	de lamp	lampa	lamba	лампа	ランプ	램프
+refrigerator	home	refrigerator	der Kühlschrank	la nevera	le réfrigérateur	a geladeira	il frigorifero	de koelkast	lodówka	buzdolabı	холодильник	冷蔵庫	냉장고
+plate	home	plate	der Teller	el plato	l’assiette	o prato	il piatto	het bord	talerz	tabak	тарілка	皿	접시
+cup	home	cup	die Tasse	la taza	la tasse	a xícara	la tazza	het kopje	filiżanka	fincan	чашка	カップ	컵
+fork	home	fork	die Gabel	el tenedor	la fourchette	o garfo	la forchetta	de vork	widelec	çatal	виделка	フォーク	포크
+spoon	home	spoon	der Löffel	la cuchara	la cuillère	a colher	il cucchiaio	de lepel	łyżka	kaşık	ложка	スプーン	숟가락
+knife	home	knife	das Messer	el cuchillo	le couteau	a faca	il coltello	het mes	nóż	bıçak	ніж	ナイフ	칼
+towel	home	towel	das Handtuch	la toalla	la serviette de bain	a toalha	l’asciugamano	de handdoek	ręcznik	havlu	рушник	タオル	수건
+soap	home	soap	die Seife	el jabón	le savon	o sabonete	il sapone	de zeep	mydło	sabun	мило	石けん	비누
+book	home	book	das Buch	el libro	le livre	o livro	il libro	het boek	książka	kitap	книга	本	책
+pencil	home	pencil	der Bleistift	el lápiz	le crayon	o lápis	la matita	het potlood	ołówek	kurşun kalem	олівець	鉛筆	연필
+phone	home	phone	das Telefon	el teléfono	le téléphone	o telefone	il telefono	de telefoon	telefon	telefon	телефон	電話	전화기
+person	people	person	die Person	la persona	la personne	a pessoa	la persona	de persoon	osoba	kişi	людина	人	사람
+man	people	man	der Mann	el hombre	l’homme	o homem	l’uomo	de man	mężczyzna	erkek	чоловік	男性	남자
+woman	people	woman	die Frau	la mujer	la femme	a mulher	la donna	de vrouw	kobieta	kadın	жінка	女性	여자
+child	people	child	das Kind	el niño o la niña	l’enfant	a criança	il bambino o la bambina	het kind	dziecko	çocuk	дитина	子ども	아이
+baby	people	baby	das Baby	el bebé	le bébé	o bebê	il neonato	de baby	niemowlę	bebek	немовля	赤ちゃん	아기
+family	people	family	die Familie	la familia	la famille	a família	la famiglia	het gezin	rodzina	aile	сім’я	家族	가족
+parents	people	parents	die Eltern	los padres	les parents	os pais	i genitori	de ouders	rodzice	anne baba	батьки	両親	부모님
+mother	people	mother	die Mutter	la madre	la mère	a mãe	la madre	de moeder	matka	anne	мати	母	어머니
+father	people	father	der Vater	el padre	le père	o pai	il padre	de vader	ojciec	baba	батько	父	아버지
+son	people	son	der Sohn	el hijo	le fils	o filho	il figlio	de zoon	syn	oğul	син	息子	아들
+daughter	people	daughter	die Tochter	la hija	la fille	a filha	la figlia	de dochter	córka	kız evlat	донька	娘	딸
+grandfather	people	grandfather	der Großvater	el abuelo	le grand-père	o avô	il nonno	de grootvader	dziadek	büyükbaba	дідусь	祖父	할아버지
+grandmother	people	grandmother	die Großmutter	la abuela	la grand-mère	a avó	la nonna	de grootmoeder	babcia	büyükanne	бабуся	祖母	할머니
+friend	people	friend	der Freund	el amigo	l’ami	o amigo	l’amico	de vriend	przyjaciel	arkadaş	друг	友達	친구
+neighbor	people	neighbor	der Nachbar	el vecino	le voisin	o vizinho	il vicino	de buurman	sąsiad	komşu	сусід	隣人	이웃
+teacher	people	teacher	der Lehrer	el profesor	le professeur	o professor	l’insegnante	de leraar	nauczyciel	öğretmen	учитель	先生	선생님
+doctor	people	doctor	der Arzt	el médico	le médecin	o médico	il medico	de arts	lekarz	doktor	лікар	医師	의사
+driver	people	driver	der Fahrer	el conductor	le conducteur	o motorista	l’autista	de bestuurder	kierowca	sürücü	водій	運転手	운전기사
+guest	people	guest	der Gast	el invitado	l’invité	o convidado	l’ospite	de gast	gość	misafir	гість	客	손님
+cook	people	cook	der Koch	el cocinero	le cuisinier	o cozinheiro	il cuoco	de kok	kucharz	aşçı	кухар	料理人	요리사
+to-eat	verbs	to eat	essen	comer	manger	comer	mangiare	eten	jeść	yemek	їсти	食べる	먹다
+to-drink	verbs	to drink	trinken	beber	boire	beber	bere	drinken	pić	içmek	пити	飲む	마시다
+to-sleep	verbs	to sleep	schlafen	dormir	dormir	dormir	dormire	slapen	spać	uyumak	спати	寝る	자다
+to-wake-up	verbs	to wake up	aufwachen	despertarse	se réveiller	acordar	svegliarsi	wakker worden	budzić się	uyanmak	прокидатися	目を覚ます	잠에서 깨다
+to-walk	verbs	to walk	zu Fuß gehen	caminar	marcher	caminhar	camminare	lopen	chodzić pieszo	yürümek	ходити пішки	歩く	걷다
+to-run	verbs	to run	rennen	correr	courir	correr	correre	rennen	biegać	koşmak	бігати	走る	달리다
+to-swim	verbs	to swim	schwimmen	nadar	nager	nadar	nuotare	zwemmen	pływać	yüzmek	плавати	泳ぐ	수영하다
+to-sit-down	verbs	to sit down	sich setzen	sentarse	s’asseoir	sentar-se	sedersi	gaan zitten	siadać	oturmak	сідати	座る	앉다
+to-stand-up	verbs	to stand up	aufstehen	levantarse	se lever	levantar-se	alzarsi	opstaan	wstawać	ayağa kalkmak	вставати	立ち上がる	일어서다
+to-read	verbs	to read	lesen	leer	lire	ler	leggere	lezen	czytać	okumak	читати	読む	읽다
+to-write	verbs	to write	schreiben	escribir	écrire	escrever	scrivere	schrijven	pisać	yazmak	писати	書く	쓰다
+to-speak	verbs	to speak	sprechen	hablar	parler	falar	parlare	spreken	mówić	konuşmak	говорити	話す	말하다
+to-listen	verbs	to listen	zuhören	escuchar	écouter	escutar	ascoltare	luisteren	słuchać	dinlemek	слухати	耳を傾ける	귀 기울여 듣다
+to-see	verbs	to see	sehen	ver	voir	ver	vedere	zien	widzieć	görmek	бачити	見える	보다
+to-learn	verbs	to learn	lernen	aprender	apprendre	aprender	imparare	leren	uczyć się	öğrenmek	вчитися	学ぶ	배우다
+to-understand	verbs	to understand	verstehen	entender	comprendre	entender	capire	begrijpen	rozumieć	anlamak	розуміти	分かる	이해하다
+to-ask-a-question	verbs	to ask a question	eine Frage stellen	hacer una pregunta	poser une question	fazer uma pergunta	fare una domanda	een vraag stellen	zadawać pytanie	soru sormak	ставити запитання	質問する	질문하다
+to-answer	verbs	to answer	antworten	responder	répondre	responder	rispondere	antwoorden	odpowiadać	cevap vermek	відповідати	答える	대답하다
+to-work	verbs	to work	arbeiten	trabajar	travailler	trabalhar	lavorare	werken	pracować	çalışmak	працювати	働く	일하다
+to-buy	verbs	to buy	kaufen	comprar	acheter	comprar	comprare	kopen	kupować	satın almak	купувати	買う	사다
+to-sell	verbs	to sell	verkaufen	vender	vendre	vender	vendere	verkopen	sprzedawać	satmak	продавати	売る	팔다
+to-pay	verbs	to pay	bezahlen	pagar	payer	pagar	pagare	betalen	płacić	ödemek	платити	支払う	지불하다
+to-open	verbs	to open	öffnen	abrir	ouvrir	abrir	aprire	openen	otwierać	açmak	відкривати	開ける	열다
+to-close	verbs	to close	schließen	cerrar	fermer	fechar	chiudere	sluiten	zamykać	kapatmak	закривати	閉める	닫다
+to-wait	verbs	to wait	warten	esperar	attendre	esperar	aspettare	wachten	czekać	beklemek	чекати	待つ	기다리다
+to-help	verbs	to help	helfen	ayudar	aider	ajudar	aiutare	helpen	pomagać	yardım etmek	допомагати	助ける	돕다
+to-sing	verbs	to sing	singen	cantar	chanter	cantar	cantare	zingen	śpiewać	şarkı söylemek	співати	歌う	노래하다
+to-dance	verbs	to dance	tanzen	bailar	danser	dançar	ballare	dansen	tańczyć	dans etmek	танцювати	踊る	춤추다
+to-laugh	verbs	to laugh	lachen	reír	rire	rir	ridere	lachen	śmiać się	gülmek	сміятися	笑う	웃다
+to-cook	verbs	to cook	kochen	cocinar	cuisiner	cozinhar	cucinare	koken	gotować	yemek pişirmek	готувати їжу	料理する	요리하다
+big	adjectives	big	groß	grande	grand	grande	grande	groot	duży	büyük	великий	大きい	크다
+small	adjectives	small	klein	pequeño	petit	pequeno	piccolo	klein	mały	küçük	малий	小さい	작다
+long	adjectives	long	lang	largo	long	longo	lungo	lang	długi	uzun	довгий	長い	길다
+short-length	adjectives	short (length)	kurz	corto	court	curto	corto	kort	krótki	kısa	короткий	短い	짧다
+heavy	adjectives	heavy	schwer	pesado	lourd	pesado	pesante	zwaar	ciężki	ağır	важкий	重い	무겁다
+light-weight	adjectives	light (weight)	leicht	ligero	léger	leve	leggero	licht	lekki	hafif	легкий	軽い	가볍다
+fast	adjectives	fast	schnell	rápido	rapide	rápido	veloce	snel	szybki	hızlı	швидкий	速い	빠르다
+slow	adjectives	slow	langsam	lento	lent	lento	lento	langzaam	wolny	yavaş	повільний	遅い	느리다
+new	adjectives	new	neu	nuevo	nouveau	novo	nuovo	nieuw	nowy	yeni	новий	新しい	새롭다
+old-object	adjectives	old (object)	alt (Gegenstand)	viejo (objeto)	vieux (objet)	velho (objeto)	vecchio (oggetto)	oud (voorwerp)	stary (przedmiot)	eski	старий (предмет)	古い	오래되다
+hot-to-touch	adjectives	hot (to touch)	heiß	caliente	chaud	quente	caldo	heet	gorący	sıcak	гарячий	熱い	뜨겁다
+cold-to-touch	adjectives	cold (to touch)	kalt	frío	froid	frio	freddo	koud	zimny	soğuk	холодний	冷たい	차갑다
+clean	adjectives	clean	sauber	limpio	propre	limpo	pulito	schoon	czysty	temiz	чистий	清潔な	깨끗하다
+dirty	adjectives	dirty	schmutzig	sucio	sale	sujo	sporco	vies	brudny	kirli	брудний	汚い	더럽다
+expensive	adjectives	expensive	teuer	caro	cher	caro	costoso	duur	drogi	pahalı	дорогий	高価な	비싸다
+cheap	adjectives	cheap	billig	barato	bon marché	barato	economico	goedkoop	tani	ucuz	дешевий	安い	싸다
+happy	adjectives	happy	glücklich	feliz	heureux	feliz	felice	gelukkig	szczęśliwy	mutlu	щасливий	幸せな	행복하다
+sad	adjectives	sad	traurig	triste	triste	triste	triste	verdrietig	smutny	üzgün	сумний	悲しい	슬프다
+beautiful	adjectives	beautiful	schön	hermoso	beau	bonito	bello	mooi	piękny	güzel	гарний	美しい	아름답다
+sweet	adjectives	sweet	süß	dulce	sucré	doce	dolce	zoet	słodki	tatlı	солодкий	甘い	달다
+salty	adjectives	salty	salzig	salado	salé	salgado	salato	zout	słony	tuzlu	солоний	塩辛い	짜다
+red	adjectives	red	rot	rojo	rouge	vermelho	rosso	rood	czerwony	kırmızı	червоний	赤い	빨갛다
+blue	adjectives	blue	blau	azul	bleu	azul	blu	blauw	niebieski	mavi	синій	青い	파랗다
+green	adjectives	green	grün	verde	vert	verde	verde	groen	zielony	yeşil	зелений	緑色の	초록색이다
+white	adjectives	white	weiß	blanco	blanc	branco	bianco	wit	biały	beyaz	білий	白い	하얗다
+car	travel	car	das Auto	el coche	la voiture	o carro	l’auto	de auto	samochód	araba	автомобіль	自動車	자동차
+bus	travel	bus	der Bus	el autobús	le bus	o ônibus	l’autobus	de bus	autobus	otobüs	автобус	バス	버스
+train	travel	train	der Zug	el tren	le train	o trem	il treno	de trein	pociąg	tren	потяг	列車	기차
+bicycle	travel	bicycle	das Fahrrad	la bicicleta	le vélo	a bicicleta	la bicicletta	de fiets	rower	bisiklet	велосипед	自転車	자전거
+airplane	travel	airplane	das Flugzeug	el avión	l’avion	o avião	l’aereo	het vliegtuig	samolot	uçak	літак	飛行機	비행기
+ship	travel	ship	das Schiff	el barco	le navire	o navio	la nave	het schip	statek	gemi	корабель	船	배
+taxi	travel	taxi	das Taxi	el taxi	le taxi	o táxi	il taxi	de taxi	taksówka	taksi	таксі	タクシー	택시
+airport	travel	airport	der Flughafen	el aeropuerto	l’aéroport	o aeroporto	l’aeroporto	de luchthaven	lotnisko	havalimanı	аеропорт	空港	공항
+train-station	travel	train station	der Bahnhof	la estación de tren	la gare	a estação de trem	la stazione ferroviaria	het treinstation	dworzec kolejowy	tren istasyonu	залізнична станція	鉄道駅	기차역
+bus-stop	travel	bus stop	die Bushaltestelle	la parada de autobús	l’arrêt de bus	o ponto de ônibus	la fermata dell’autobus	de bushalte	przystanek autobusowy	otobüs durağı	автобусна зупинка	バス停	버스 정류장
+ticket	travel	ticket	die Fahrkarte	el billete	le billet	a passagem	il biglietto	het kaartje	bilet	bilet	квиток	切符	승차권
+passport	travel	passport	der Reisepass	el pasaporte	le passeport	o passaporte	il passaporto	het paspoort	paszport	pasaport	паспорт	パスポート	여권
+suitcase	travel	suitcase	der Koffer	la maleta	la valise	a mala	la valigia	de koffer	walizka	bavul	валіза	スーツケース	여행 가방
+backpack	travel	backpack	der Rucksack	la mochila	le sac à dos	a mochila	lo zaino	de rugzak	plecak	sırt çantası	рюкзак	リュックサック	배낭
+map	travel	map	die Landkarte	el mapa	la carte géographique	o mapa	la mappa	de kaart	mapa	harita	карта	地図	지도
+road	travel	road	die Straße	la carretera	la route	a estrada	la strada	de weg	droga	yol	дорога	道路	도로
+bridge	travel	bridge	die Brücke	el puente	le pont	a ponte	il ponte	de brug	most	köprü	міст	橋	다리
+journey	travel	journey	die Reise	el viaje	le voyage	a viagem	il viaggio	de reis	podróż	seyahat	подорож	旅行	여행
+arrival	travel	arrival	die Ankunft	la llegada	l’arrivée	a chegada	l’arrivo	de aankomst	przyjazd	varış	прибуття	到着	도착
+departure	travel	departure	die Abfahrt	la salida	le départ	a partida	la partenza	het vertrek	odjazd	kalkış	відправлення	出発	출발
+one	time	one	eins	uno	un	um	uno	één	jeden	bir	один	一	일
+two	time	two	zwei	dos	deux	dois	due	twee	dwa	iki	два	二	이
+three	time	three	drei	tres	trois	três	tre	drie	trzy	üç	три	三	삼
+four	time	four	vier	cuatro	quatre	quatro	quattro	vier	cztery	dört	чотири	四	사
+five	time	five	fünf	cinco	cinq	cinco	cinque	vijf	pięć	beş	п’ять	五	오
+six	time	six	sechs	seis	six	seis	sei	zes	sześć	altı	шість	六	육
+seven	time	seven	sieben	siete	sept	sete	sette	zeven	siedem	yedi	сім	七	칠
+eight	time	eight	acht	ocho	huit	oito	otto	acht	osiem	sekiz	вісім	八	팔
+nine	time	nine	neun	nueve	neuf	nove	nove	negen	dziewięć	dokuz	дев’ять	九	구
+ten	time	ten	zehn	diez	dix	dez	dieci	tien	dziesięć	on	десять	十	십
+today	time	today	heute	hoy	aujourd’hui	hoje	oggi	vandaag	dzisiaj	bugün	сьогодні	今日	오늘
+tomorrow	time	tomorrow	morgen	mañana	demain	amanhã	domani	morgen	jutro	yarın	завтра	明日	내일
+yesterday	time	yesterday	gestern	ayer	hier	ontem	ieri	gisteren	wczoraj	dün	вчора	昨日	어제
+morning	time	morning	der Morgen	la mañana	le matin	a manhã	la mattina	de ochtend	poranek	sabah	ранок	朝	아침
+night	time	night	die Nacht	la noche	la nuit	a noite	la notte	de nacht	noc	gece	ніч	夜	밤
+minute	time	minute	die Minute	el minuto	la minute	o minuto	il minuto	de minuut	minuta	dakika	хвилина	分	분
+hour	time	hour	die Stunde	la hora	l’heure	a hora	l’ora	het uur	godzina	saat	година	時間	시간
+week	time	week	die Woche	la semana	la semaine	a semana	la settimana	de week	tydzień	hafta	тиждень	週	주
+month	time	month	der Monat	el mes	le mois	o mês	il mese	de maand	miesiąc	ay	місяць	月（期間）	한 달
+year	time	year	das Jahr	el año	l’année	o ano	l’anno	het jaar	rok	yıl	рік	年	년
+dog	nature	dog	der Hund	el perro	le chien	o cachorro	il cane	de hond	pies	köpek	собака	犬	개
+cat	nature	cat	die Katze	el gato	le chat	o gato	il gatto	de kat	kot	kedi	кіт	猫	고양이
+bird	nature	bird	der Vogel	el pájaro	l’oiseau	o pássaro	l’uccello	de vogel	ptak	kuş	птах	鳥	새
+horse	nature	horse	das Pferd	el caballo	le cheval	o cavalo	il cavallo	het paard	koń	at	кінь	馬	말
+cow	nature	cow	die Kuh	la vaca	la vache	a vaca	la mucca	de koe	krowa	inek	корова	雌牛	암소
+rabbit	nature	rabbit	das Kaninchen	el conejo	le lapin	o coelho	il coniglio	het konijn	królik	tavşan	кріль	うさぎ	토끼
+butterfly	nature	butterfly	der Schmetterling	la mariposa	le papillon	a borboleta	la farfalla	de vlinder	motyl	kelebek	метелик	蝶	나비
+tree	nature	tree	der Baum	el árbol	l’arbre	a árvore	l’albero	de boom	drzewo	ağaç	дерево	木	나무
+flower	nature	flower	die Blume	la flor	la fleur	a flor	il fiore	de bloem	kwiat	çiçek	квітка	花	꽃
+forest	nature	forest	der Wald	el bosque	la forêt	a floresta	la foresta	het bos	las	orman	ліс	森	숲
+mountain	nature	mountain	der Berg	la montaña	la montagne	a montanha	la montagna	de berg	góra	dağ	гора	山	산
+river	nature	river	der Fluss	el río	la rivière	o rio	il fiume	de rivier	rzeka	nehir	річка	川	강
+sea	nature	sea	das Meer	el mar	la mer	o mar	il mare	de zee	morze	deniz	море	海	바다
+sun	nature	sun	die Sonne	el sol	le soleil	o sol	il sole	de zon	słońce	güneş	сонце	太陽	태양
+rain	nature	rain	der Regen	la lluvia	la pluie	a chuva	la pioggia	de regen	deszcz	yağmur	дощ	雨	비
+school	town	school	die Schule	la escuela	l’école	a escola	la scuola	de school	szkoła	okul	школа	学校	학교
+hospital	town	hospital	das Krankenhaus	el hospital	l’hôpital	o hospital	l’ospedale	het ziekenhuis	szpital	hastane	лікарня	病院	병원
+pharmacy	town	pharmacy	die Apotheke	la farmacia	la pharmacie	a farmácia	la farmacia	de apotheek	apteka	eczane	аптека	薬局	약국
+supermarket	town	supermarket	der Supermarkt	el supermercado	le supermarché	o supermercado	il supermercato	de supermarkt	supermarket	süpermarket	супермаркет	スーパー	슈퍼마켓
+bakery	town	bakery	die Bäckerei	la panadería	la boulangerie	a padaria	il panificio	de bakkerij	piekarnia	fırın	пекарня	パン屋	빵집
+restaurant	town	restaurant	das Restaurant	el restaurante	le restaurant	o restaurante	il ristorante	het restaurant	restauracja	restoran	ресторан	レストラン	식당
+hotel	town	hotel	das Hotel	el hotel	l’hôtel	o hotel	l’albergo	het hotel	hotel	otel	готель	ホテル	호텔
+park	town	park	der Park	el parque	le parc	o parque	il parco	het park	park	park	парк	公園	공원
+library	town	library	die Bibliothek	la biblioteca	la bibliothèque	a biblioteca	la biblioteca	de bibliotheek	biblioteka	kütüphane	бібліотека	図書館	도서관
+museum	town	museum	das Museum	el museo	le musée	o museu	il museo	het museum	muzeum	müze	музей	博物館	박물관
+hello	phrases	Hello!	Hallo!	¡Hola!	Salut !	Olá!	Ciao!	Hallo!	Cześć!	Merhaba!	Привіт!	こんにちは！	안녕하세요!
+good-morning	phrases	Good morning!	Guten Morgen!	¡Buenos días!	Bonjour !	Bom dia!	Buongiorno!	Goedemorgen!	Dzień dobry!	Günaydın!	Доброго ранку!	おはようございます！	좋은 아침이에요!
+good-night	phrases	Good night!	Gute Nacht!	¡Buenas noches!	Bonne nuit !	Boa noite!	Buonanotte!	Welterusten!	Dobranoc!	İyi geceler!	На добраніч!	おやすみなさい！	안녕히 주무세요!
+see-you-tomorrow	phrases	See you tomorrow!	Bis morgen!	¡Hasta mañana!	À demain !	Até amanhã!	A domani!	Tot morgen!	Do jutra!	Yarın görüşürüz!	До завтра!	また明日！	내일 봐요!
+thank-you	phrases	Thank you!	Danke!	¡Gracias!	Merci !	Obrigado!	Grazie!	Dank je!	Dziękuję!	Teşekkürler!	Дякую!	ありがとうございます！	감사합니다!
+yes	phrases	Yes	Ja	Sí	Oui	Sim	Sì	Ja	Tak	Evet	Так	はい	네
+no	phrases	No	Nein	No	Non	Não	No	Nee	Nie	Hayır	Ні	いいえ	아니요
+how-much-is-it	phrases	How much is it?	Wie viel kostet das?	¿Cuánto cuesta?	Combien ça coûte ?	Quanto custa?	Quanto costa?	Hoeveel kost het?	Ile to kosztuje?	Ne kadar?	Скільки це коштує?	いくらですか？	얼마예요?
+i-don-t-understand	phrases	I don’t understand.	Ich verstehe nicht.	No entiendo.	Je ne comprends pas.	Não entendo.	Non capisco.	Ik begrijp het niet.	Nie rozumiem.	Anlamıyorum.	Я не розумію.	分かりません。	이해가 안 돼요.
+help	phrases	Help!	Hilfe!	¡Socorro!	Au secours !	Socorro!	Aiuto!	Help!	Pomocy!	İmdat!	Допоможіть!	助けて！	도와주세요!

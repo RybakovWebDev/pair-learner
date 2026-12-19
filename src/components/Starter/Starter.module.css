@@ -1,0 +1,519 @@
+/* Starter packs and Import a list: what's inside their sheets. The measures are the cards' (Section.module.css). */
+
+.title {
+  font-weight: 600;
+}
+
+.count {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+.error {
+  color: var(--color-text-danger);
+}
+
+.status:empty {
+  display: none;
+}
+
+.status > p {
+  padding: 0 1.25rem;
+}
+
+/* ---- The two languages ---- */
+.picker {
+  min-height: 2.75rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.select {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.select select {
+  padding: 0 2.25rem 0 0.875rem;
+  height: 2.5rem;
+  max-width: 100%;
+  font: inherit;
+  font-size: 16px;
+  color: var(--color-text);
+  background-color: var(--color-background);
+  border: 1px solid var(--color-background-secondary);
+  border-radius: 20px;
+  appearance: none;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    box-shadow 150ms ease-out;
+}
+
+.select svg {
+  position: absolute;
+  right: 0.75rem;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.select select:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .select select:hover {
+    background-color: var(--color-hover);
+    border-color: var(--color-hover-border);
+    box-shadow: inset 0 0 0 1px var(--color-hover-border);
+  }
+}
+
+/* ---- A message that can be put away, as "Last round results" on Learn ---- */
+.notice {
+  padding: 0.5rem 0;
+  min-height: 3.75rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.notice button,
+.trash {
+  margin: 0 -0.75rem 0 0;
+  height: 2.75rem;
+  width: 2.75rem;
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: inherit;
+  background: none;
+  border: none;
+  border-radius: 12px;
+  opacity: 0.7;
+  cursor: pointer;
+}
+
+.trash {
+  color: var(--color-text-danger);
+  opacity: 1;
+}
+
+.notice button:focus-visible,
+.trash:focus-visible,
+.all:focus-visible,
+.round:focus-visible,
+.expand:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .notice button:hover {
+    opacity: 1;
+  }
+
+  .trash:hover,
+  .expand:hover,
+  .entry:not([data-added]):hover {
+    background-color: color-mix(in srgb, var(--color-text) 6%, transparent);
+  }
+}
+
+/* ---- The pack: its name, Select all, and the topics ---- */
+.packTitle {
+  margin-bottom: 0.25rem;
+  min-height: 2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.all {
+  margin: -0.375rem -0.5rem;
+  padding: 0.375rem 0.5rem;
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.topic {
+  margin: 0 -20px;
+  border-top: 1px solid var(--color-divider);
+}
+
+.topicRow {
+  padding: 0 12px 0 8px;
+  min-height: 3.25rem;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* The tick for a whole topic: 44px to hit, a circle of 24 inside. */
+.round {
+  position: relative;
+  height: 2.75rem;
+  width: 2.75rem;
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: var(--color-on-segment);
+  background: none;
+  border: none;
+  border-radius: 100px;
+  cursor: pointer;
+}
+
+.round::before {
+  content: "";
+  position: absolute;
+  inset: 10px;
+  border: 2px solid var(--color-background-secondary);
+  border-radius: 100px;
+}
+
+.round:is([aria-checked="true"], [aria-checked="mixed"])::before {
+  background-color: var(--color-segment);
+  border-color: var(--color-segment);
+}
+
+.round svg {
+  position: relative;
+}
+
+.round:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.expand {
+  padding: 0 8px 0 4px;
+  min-height: 2.75rem;
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: left;
+  color: var(--color-text);
+  font-size: 16px;
+  background: none;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.expand .title {
+  margin-right: auto;
+  min-width: 0;
+}
+
+.expand svg {
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+/* Closed it points to the side, open down. The shape inside turns, not the svg: see DeleteControl.module.css. */
+.expand svg > * {
+  transform-box: view-box;
+  transform-origin: center;
+  transform: rotate(-90deg);
+  transition: transform 200ms ease-out;
+}
+
+.expand svg[data-open] > * {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expand svg > * {
+    transition: none;
+  }
+}
+
+.pill {
+  padding: 3px 8px;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  background-color: var(--color-background);
+  border: 1px solid var(--color-background-secondary);
+  border-radius: 100px;
+  opacity: 0.8;
+}
+
+/* A topic's pairs: set in from its name, on the colour of the word buttons, with a line down their side. */
+.entries {
+  padding: 0 0 0 22px;
+  list-style: none;
+  background-color: color-mix(in srgb, var(--color-text) 4%, var(--color-card));
+}
+
+.entries li + li {
+  border-top: 1px solid var(--color-divider);
+}
+
+.entry {
+  position: relative;
+  padding: 0.375rem 16px 0.375rem 12px;
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: 15px;
+  border-left: 2px solid color-mix(in srgb, var(--color-segment) 35%, transparent);
+  cursor: pointer;
+}
+
+.entry[data-added] {
+  cursor: default;
+}
+
+.entry input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  height: 100%;
+  width: 100%;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.entry:has(input:focus-visible) {
+  outline: 2px solid var(--color-text);
+  outline-offset: -2px;
+}
+
+.square {
+  height: 20px;
+  width: 20px;
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: transparent;
+  border: 2px solid var(--color-background-secondary);
+  border-radius: 6px;
+}
+
+.entry input:checked + .square {
+  color: var(--color-on-segment);
+  background-color: var(--color-segment);
+  border-color: var(--color-segment);
+}
+
+.entry[data-added] .square {
+  opacity: 0.4;
+}
+
+.entry[data-added] .pairLine {
+  opacity: 0.6;
+}
+
+/* A pair on one line: the first word from the left, the second ending at the right. */
+.pairLine {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.pairLine span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pairLine span:last-child {
+  text-align: right;
+}
+
+/* ---- "Added" ---- */
+.savedTopic {
+  min-height: 3.25rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+/* ---- The buttons under what scrolls ---- */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.actions button {
+  padding: 0.5rem 1rem;
+  min-height: 3rem;
+  flex: 1 1 auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 16px;
+  font-weight: 600;
+  border-radius: 20px;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    box-shadow 150ms ease-out;
+}
+
+.second {
+  color: var(--color-text);
+  background-color: var(--color-background);
+  border: 1px solid var(--color-background-secondary);
+}
+
+/* The one that adds: the colour of a switch's chosen option, as in the app. */
+.main {
+  color: var(--color-on-segment);
+  background-color: var(--color-segment);
+  border: 1px solid var(--color-segment);
+}
+
+.actions button:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .second:hover:not(:disabled) {
+    background-color: var(--color-hover);
+    border-color: var(--color-hover-border);
+    box-shadow: inset 0 0 0 1px var(--color-hover-border);
+  }
+
+  .main:hover:not(:disabled) {
+    box-shadow: inset 0 0 0 2px var(--color-hover-border);
+  }
+}
+
+.actions button:active:not(:disabled) {
+  opacity: 0.8;
+  transition-duration: 0s;
+}
+
+.actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.steady {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Trying the pairs ---- */
+.practice {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.counters {
+  padding: 0 0.25rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.board {
+  width: 100%;
+  display: grid;
+}
+
+/* ---- Import a list ---- */
+.exampleTitle {
+  margin-bottom: 0.375rem;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.example {
+  margin: 0;
+  padding-left: 12px;
+  min-height: calc(4 * 1.5em);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-left: 3px solid var(--color-segment);
+  border-radius: 2px;
+}
+
+.paste {
+  padding: 0.625rem 0.75rem;
+  min-height: 5.5rem;
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--color-text);
+  background-color: var(--color-background);
+  border: 1px solid var(--color-background-secondary);
+  border-radius: 12px;
+  resize: vertical;
+}
+
+.paste:focus-visible {
+  outline: 2px solid var(--color-control);
+  outline-offset: -1px;
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.previewList {
+  list-style: none;
+}
+
+.previewList li {
+  padding: 0.625rem 0;
+  font-size: 15px;
+}
+
+.previewList li + li {
+  border-top: 1px solid var(--color-divider);
+}
+
+.more {
+  padding: 0.75rem 0;
+  font-size: 14px;
+  opacity: 0.7;
+  border-top: 1px solid var(--color-divider);
+}

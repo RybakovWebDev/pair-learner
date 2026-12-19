@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import * as XLSX from "xlsx";
 
-import { cleanupE2EData, credentials, E2E_PREFIX, expectBoardReady, testAccountClient } from "./helpers";
+import { cleanupE2EData, credentials, E2E_PREFIX, expectBoardReady, importList as importThroughSheet, testAccountClient } from "./helpers";
 
 // Using the site without an account ("Local only"): the library lives in this browser (IndexedDB). Then the library file
 // (Export library / Import library), and what signing in does with the browser's words. The roadmap's acceptance test is
@@ -21,7 +21,7 @@ async function startLocal(page: Page) {
 
 async function importList(page: Page, rows: string[][]) {
   await page.goto("/edit");
-  await page.getByLabel("Import word pairs from CSV or Excel file").setInputFiles({
+  await importThroughSheet(page, {
     name: "words.csv",
     mimeType: "text/csv",
     buffer: Buffer.from(rows.map((row) => row.join(",")).join("\n")),
@@ -143,15 +143,14 @@ test.describe("without an account", () => {
     await expect(page.getByText("Imported: 3 word pairs.")).toBeVisible();
     expect(await exportLibrary(page)).toEqual(exported);
 
-    // The same file again: nothing to do.
+    // The same file again: nothing to do, so nothing is asked (Replace would only delete it all and write it back).
     await importLibrary(page, libraryFile(exported.pairs, exported.tags));
-    await expect(page.getByRole("alertdialog")).toContainText("Nothing new to import: you already have all the pairs in this file.");
-    await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByText("Nothing new to import: you already have all the pairs in this file.")).toBeVisible();
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
 
     // A library file in the ordinary import is sent to the right place.
     await page.goto("/edit");
-    await page.getByLabel("Import word pairs from CSV or Excel file").setInputFiles({
+    await importThroughSheet(page, {
       name: "library.xlsx",
       mimeType: "application/octet-stream",
       buffer: libraryFile(exported.pairs, exported.tags),
@@ -277,8 +276,7 @@ test("an account's library goes out and back the same way, and twice adds nothin
     expect(exported.pairs.length).toBeGreaterThanOrEqual(8 + 3); // the fixtures too: the whole library
 
     await importLibrary(page, libraryFile(exported.pairs, exported.tags));
-    await expect(page.getByRole("alertdialog")).toContainText("Nothing new to import: you already have all the pairs in this file.");
-    await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByText("Nothing new to import: you already have all the pairs in this file.")).toBeVisible();
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
   } finally {
     await cleanupE2EData(supabase);
@@ -423,11 +421,11 @@ test.describe("the tour's highlight", () => {
       await card.getByRole("button", { name }).click();
       await expect(card).toContainText(title);
     };
-    for (const title of ["This is the Learn page", "Play a round", "Shape each round", "This is the Words page", "Add your own pairs", "Bring a whole list", "Organise with tags", "This is the Account page"]) await press("Next", title);
+    for (const title of ["This is the Learn page", "Play a round", "Shape each round", "This is the Words page", "Add your own pairs", "Starter packs and lists", "Organise with tags", "This is the Account page"]) await press("Next", title);
     await press("Back", "Organise with tags");
     await expect(page.getByRole("heading", { level: 1, name: "Word Editor" })).toBeVisible();
     await expect(page.locator("[data-shown]")).toBeVisible();
-    await press("Back", "Bring a whole list");
+    await press("Back", "Starter packs and lists");
     await page.waitForTimeout(600);
     // From here the highlight never closes on its way: watched for half a second, frame by frame.
     const closed = await page.evaluate(

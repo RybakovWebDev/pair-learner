@@ -2,7 +2,7 @@
 //
 // Learn screen limits: the minimum number of pairs, and which row counts are offered. In endless mode the board needs
 // at least one spare pair (rows + 1) so there's always something to refill with.
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makePairs } from "./board";
@@ -53,8 +53,20 @@ describe("Learn screen limits", () => {
   it("asks for at least 5 pairs and has no Start below that", async () => {
     await renderGame(4);
     screen.getByText("Add 1 more word pair to play");
-    expect(screen.getByRole("link", { name: "Add words" }).getAttribute("href")).toBe("/edit");
     expect(screen.queryByText("Start")).toBeNull();
+  });
+
+  // The app's first steps (19 December): three ways to get words while the whole library has fewer than five pairs.
+  it("offers three ways to get words below 5 pairs", async () => {
+    await renderGame(0);
+    screen.getByText("What would you like to practice?");
+    expect(screen.getByRole("link", { name: /Add your own words/ }).getAttribute("href")).toBe("/edit");
+    fireEvent.click(screen.getByRole("button", { name: /Explore starter packs/ }));
+    expect(await screen.findByRole("dialog", { name: "Starter packs" })).toBeTruthy();
+    // (The sheet's own Close is the first; a message in it has one too.)
+    fireEvent.click(within(screen.getByRole("dialog")).getAllByRole("button", { name: "Close" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: /Import a list/ }));
+    expect(await screen.findByRole("dialog", { name: "Import a list" })).toBeTruthy();
   });
 
   it("offers row counts up to the number of pairs in normal mode", async () => {

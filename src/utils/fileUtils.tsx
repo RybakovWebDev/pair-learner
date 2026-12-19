@@ -19,12 +19,12 @@ type ImportResult =
 export const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2 MB
 export const MAX_PAIRS = 5000;
 /** The most pairs importing can bring a library to. (The database's own limit is 25,000.) */
-const MAX_LIBRARY = 20_000;
+export const MAX_LIBRARY = 20_000;
 const MAX_WORD_LENGTH = 35;
 /** Pairs saved per request: the API returns at most 2,000 rows, and smaller groups show progress. */
 const INSERT_BATCH_SIZE = 500;
 
-const libraryFull = () => tr("Your library is full. Importing can fill it up to {count} pairs.", { count: MAX_LIBRARY });
+export const libraryFull = () => tr("Your library is full. Importing can fill it up to {count} pairs.", { count: MAX_LIBRARY });
 
 /** A number as the messages show it: "5,000". */
 export function grouped(count: number) {
@@ -68,7 +68,7 @@ async function readRows(file: File, fileExtension: string) {
 }
 
 /** What makes two pairs the same: both words, whatever their capitals (an import gives every word one). */
-const identity = (pair: ImportedPair) => JSON.stringify([pair.word1.toLowerCase(), pair.word2.toLowerCase()]);
+export const identity = (pair: ImportedPair) => JSON.stringify([pair.word1.toLowerCase(), pair.word2.toLowerCase()]);
 
 /** Picks the pairs to save from a file's rows, and counts what was left out and why. */
 function pickPairs(rows: unknown[][], library: Pair[]) {
@@ -100,9 +100,10 @@ function pickPairs(rows: unknown[][], library: Pair[]) {
   return { ...picked, fillsLibrary: room <= MAX_PAIRS };
 }
 
-type Picked = ReturnType<typeof pickPairs>;
+export type Picked = ReturnType<typeof pickPairs>;
 
-function report({ pairs, duplicates, incomplete, shortened, didNotFit, fillsLibrary }: Picked) {
+/** What was left out of an import and why, a sentence each. */
+export function notesOf({ pairs, duplicates, incomplete, shortened, didNotFit, fillsLibrary }: Picked) {
   const notes: string[] = [];
   if (duplicates && pairs.length) notes.push(tr("Duplicates skipped: {count}.", { count: duplicates }));
   if (incomplete) notes.push(tr("Incomplete rows skipped: {count}.", { count: incomplete }));
@@ -114,10 +115,14 @@ function report({ pairs, duplicates, incomplete, shortened, didNotFit, fillsLibr
     );
   }
   if (shortened) notes.push(tr("Words shortened: {count}.", { count: shortened }));
+  return notes;
+}
 
-  const summary = pairs.length
-    ? tr("Success! Imported {count} pairs.", { count: pairs.length })
-    : tr("Nothing new to import: you already have all the pairs in this file.");
+const nothingNew = () => tr("Nothing new to import: you already have all the pairs in this file.");
+
+function report(picked: Picked) {
+  const notes = notesOf(picked);
+  const summary = picked.pairs.length ? tr("Success! Imported {count} pairs.", { count: picked.pairs.length }) : nothingNew();
   return { successMessage: [summary, ...notes].join(" "), hasNotes: notes.length > 0 };
 }
 
@@ -133,28 +138,27 @@ export function creationTimes(count: number, library: Pair[]) {
   });
 }
 
-/** Imports the word pairs of a CSV or Excel file. `onProgress` is told how many are saved, before each request. */
-export async function handleFileImport(
-  file: File,
-  library: Library,
-  onProgress?: (saved: number, total: number) => void,
-): Promise<ImportResult> {
+/** A list that was read and checked against the library, before anything is saved: the pairs to add, and what's left out. */
+export type ImportPlan = { ok: true; picked: Picked; existing: Pair[] } | { ok: false; error?: string };
+
+/** Reads a CSV or Excel file and picks the pairs an import would add to the library as it is now. Nothing is saved. */
+export async function planImport(file: File, library: Library): Promise<ImportPlan> {
   if (!file) {
-    return { success: false };
+    return { ok: false };
   }
 
   const fileExtension = file.name.split(".").pop()?.toLowerCase();
 
   if (!fileExtension || !["csv", "xlsx", "xls"].includes(fileExtension)) {
     return {
-      success: false,
+      ok: false,
       error: tr("Please select a CSV or Excel file"),
     };
   }
 
   if (file.size > MAX_FILE_SIZE) {
     return {
-      success: false,
+      ok: false,
       error: tr("File is too large. Maximum size is 2 MB."),
     };
   }
@@ -165,7 +169,7 @@ export async function handleFileImport(
   } catch (error) {
     console.error("Error processing file:", error);
     return {
-      success: false,
+      ok: false,
       error: tr("Error reading file. Please make sure it's a valid file format."),
     };
   }
@@ -176,31 +180,44 @@ export async function handleFileImport(
 
   if (hasExtraColumns) {
     return {
-      success: false,
+      ok: false,
       error: tr("File contains more than 2 columns. Please ensure your file has exactly two columns for word pairs."),
     };
   }
 
+  const { data: existing, error: libraryError } = await library.fetchAllPairs();
+  if (libraryError) {
+    console.error("Error importing pairs:", libraryError);
+    return { ok: false, error: tr("Failed to import pairs. Please try again.") };
+  }
+
+  const picked = pickPairs(rows, existing);
+  if (picked.pairs.length === 0 && picked.didNotFit > 0) {
+    return { ok: false, error: libraryFull() };
+  }
+  if (picked.pairs.length === 0 && picked.duplicates === 0) {
+    return {
+      ok: false,
+      error: tr("No valid word pairs found in file. Make sure each row has exactly two words."),
+    };
+  }
+  return { ok: true, picked, existing };
+}
+
+/** A pasted list as the file it would be: two columns separated by a tab, a comma or a semicolon, one pair per line. */
+export const pastedFile = (text: string) => new File([text], "paste.csv", { type: "text/csv" });
+
+/** Saves what `planImport` picked. `onProgress` is told how many are saved, before each request. */
+async function savePicked(
+  picked: Picked,
+  existing: Pair[],
+  library: Library,
+  onProgress?: (saved: number, total: number) => void,
+): Promise<ImportResult> {
   const insertedPairs: Pair[] = [];
-  let total = 0;
+  const { pairs } = picked;
+  const total = pairs.length;
   try {
-    const { data: existing, error: libraryError } = await library.fetchAllPairs();
-    if (libraryError) throw libraryError;
-
-    const picked = pickPairs(rows, existing);
-    const { pairs } = picked;
-    total = pairs.length;
-
-    if (total === 0 && picked.didNotFit > 0) {
-      return { success: false, error: libraryFull() };
-    }
-    if (total === 0 && picked.duplicates === 0) {
-      return {
-        success: false,
-        error: tr("No valid word pairs found in file. Make sure each row has exactly two words."),
-      };
-    }
-
     const times = creationTimes(total, existing);
     const pairsToInsert = pairs.map((pair, i) => ({ ...pair, user_id: library.userId, tag_ids: [], created_at: times[i] }));
 
@@ -226,4 +243,42 @@ export async function handleFileImport(
       insertedPairs,
     };
   }
+}
+
+/** Saves a list that was shown first. The library may have changed since it was read (another tab, another device), so
+ * it's read again: pairs that are there by now are skipped, and it's never filled beyond its limit. */
+export async function saveImport(
+  picked: Picked,
+  library: Library,
+  onProgress?: (saved: number, total: number) => void,
+): Promise<ImportResult> {
+  const { data: existing, error } = await library.fetchAllPairs();
+  if (error) {
+    console.error("Error importing pairs:", error);
+    return { success: false, error: tr("Failed to import pairs. Please try again.") };
+  }
+  const known = new Set(existing.map(identity));
+  const fresh = picked.pairs.filter((pair) => !known.has(identity(pair)));
+  const room = Math.max(0, MAX_LIBRARY - existing.length);
+  if (fresh.length > 0 && room === 0) return { success: false, error: libraryFull() };
+  const pairs = fresh.slice(0, room);
+  const now: Picked = {
+    ...picked,
+    pairs,
+    duplicates: picked.duplicates + (picked.pairs.length - fresh.length),
+    didNotFit: picked.didNotFit + (fresh.length - pairs.length),
+    fillsLibrary: picked.fillsLibrary || fresh.length > pairs.length,
+  };
+  return savePicked(now, existing, library, onProgress);
+}
+
+/** Imports the word pairs of a CSV or Excel file in one go. `onProgress` is told how many are saved, before each request. */
+export async function handleFileImport(
+  file: File,
+  library: Library,
+  onProgress?: (saved: number, total: number) => void,
+): Promise<ImportResult> {
+  const plan = await planImport(file, library);
+  if (!plan.ok) return { success: false, ...(plan.error && { error: plan.error }) };
+  return savePicked(plan.picked, plan.existing, library, onProgress);
 }

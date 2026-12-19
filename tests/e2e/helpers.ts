@@ -116,3 +116,14 @@ export const standStill = (page: Page) =>
 export async function expectBoardReady(page: Page, rows = 5) {
   await expect(wordCells(page)).toHaveCount(rows * 2);
 }
+
+/** Imports a list through "Import a list" on the Words page: the file is chosen in its sheet and, when there's something
+ * to add, confirmed in the preview. When there's nothing to add, the sheet stays open with the reason in it. */
+export async function importList(page: Page, file: { name: string; mimeType: string; buffer: Buffer }) {
+  await page.getByRole("button", { name: "Import a list" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Import word pairs from CSV or Excel file").setInputFiles(file);
+  const add = sheet.getByRole("button", { name: /^Add to my words/ });
+  await expect(add.or(sheet.locator("[class*='error']")).first()).toBeVisible({ timeout: 30_000 });
+  if (await add.isVisible()) await add.click();
+}

@@ -158,6 +158,8 @@ export class WordEditorStore {
   private listVersion = 0;
   /** After a large import the list starts again from its first page, as soon as nothing is in the way. */
   private reloadPending = false;
+  /** The tags are read again with the next reload: a starter pack made or deleted some. */
+  private tagsPending = false;
   private isReloading = false;
   /** Goes up with everything that changes what the first page is, so that an answer from before isn't shown. */
   private changes = 0;
@@ -755,6 +757,16 @@ export class WordEditorStore {
     });
   };
 
+  /** A starter pack added or removed pairs and tags: the list and the tags are read again, as after a long import. What's
+   * open and unsaved stays (a half-typed pair, a new tag without a name yet). */
+  reloadAfterPacks = () => {
+    if (this.state.status !== "ready") return;
+    this.reloadPending = true;
+    this.tagsPending = true;
+    this.changes++;
+    void this.reloadIfPending();
+  };
+
   /** Waits while the cursor is in a card, there's a search, or something is being saved: each of those calls this again
    * when it ends. What changes while the page is on its way makes its answer out of date, and it's asked for again. */
   private async reloadIfPending() {
@@ -763,19 +775,28 @@ export class WordEditorStore {
     while (this.reloadPending && !isBlocked()) {
       this.isReloading = true;
       const { changes } = this;
-      const [count, page] = await Promise.all([
+      const withTags = this.tagsPending;
+      const [count, page, tags] = await Promise.all([
         this.library.countPairs(),
         this.library.fetchPairsPage(0, PAGE_SIZE - 1),
+        withTags ? this.library.fetchTagsNewestFirst() : null,
       ]);
       this.isReloading = false;
-      if (count.error || page.error) {
-        console.error("Error showing the imported pairs:", count.error ?? page.error);
+      if (count.error || page.error || tags?.error) {
+        console.error("Error showing the imported pairs:", count.error ?? page.error ?? tags?.error);
         this.reloadPending = false;
+        this.tagsPending = false;
         this.set({ status: "failed" });
         return;
       }
       if (changes !== this.changes || isBlocked()) continue;
       this.reloadPending = false;
+      if (tags?.data) {
+        this.tagsPending = false;
+        // A new tag that isn't saved yet stays on top, where it was being typed.
+        this.set({ tags: [...this.state.tags.filter((tag) => tag.id === null), ...tags.data.map(loadedTag)] });
+        if (this.state.tagUse) void this.loadTagUse();
+      }
       this.showFirstPage(page.data, count.count ?? 0);
     }
   }

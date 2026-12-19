@@ -2,9 +2,10 @@
 import styles from "./Settings.module.css";
 
 import About from "./About";
-import { Section, SectionCard, SectionRow } from "../Section";
+import { Section, SectionCard, SectionNote, SectionRow } from "../Section";
 import LanguageMenu from "../LanguageMenu";
 import SegmentSwitch from "../SegmentSwitch";
+import { useWordsTools } from "../Starter";
 import Toggle from "../Toggle";
 
 import type { Theme } from "@/constants";
@@ -58,6 +59,22 @@ function Settings() {
         </SectionCard>
       </Section>
 
+      {/* As in the app: the two buttons of the Words page can be put away by someone who doesn't use them. */}
+      <Section title={t("Word Editor")}>
+        <SectionCard>
+          {hydrated ? (
+            <WordsTools />
+          ) : (
+            <div className={styles.unknown} aria-hidden='true' inert>
+              <WordsToolsRows tools={UNKNOWN_TOOLS} />
+            </div>
+          )}
+        </SectionCard>
+        <div className={styles.under}>
+          <SectionNote>{t("Buttons on the Words page. Learn always shows them while you have fewer than five pairs.")}</SectionNote>
+        </div>
+      </Section>
+
       <Section title={t("About")}>
         <About />
       </Section>
@@ -83,6 +100,29 @@ const UNKNOWN_OPTIONS: ReturnType<typeof useGameOptions> = {
   fastAnimations: false,
   setFastAnimations: nothing,
 };
+
+const WordsTools = () => <WordsToolsRows tools={useWordsTools()} />;
+
+const UNKNOWN_TOOLS: ReturnType<typeof useWordsTools> = {
+  showsPacks: false,
+  setShowsPacks: nothing,
+  showsImport: false,
+  setShowsImport: nothing,
+};
+
+function WordsToolsRows({ tools }: { tools: ReturnType<typeof useWordsTools> }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <SectionRow dense>
+        <Toggle labelText={t("Starter packs")} checked={tools.showsPacks} onChange={() => tools.setShowsPacks((on) => !on)} />
+      </SectionRow>
+      <SectionRow dense>
+        <Toggle labelText={t("Import a list")} checked={tools.showsImport} onChange={() => tools.setShowsImport((on) => !on)} />
+      </SectionRow>
+    </>
+  );
+}
 
 function GameOptionsRows({ options }: { options: ReturnType<typeof useGameOptions> }) {
   const { t } = useI18n();

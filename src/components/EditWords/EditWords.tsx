@@ -52,7 +52,6 @@ function Editor({ store, library }: { store: WordEditorStore; library: Library |
   const { t } = useI18n();
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const [section, setSection] = useState<SectionName>("words");
-  const [isImporting, setIsImporting] = useState(false);
   const [focusTag, setFocusTag] = useState<string | null>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
   const wordsRef = useRef<HTMLDivElement>(null);
@@ -108,9 +107,8 @@ function Editor({ store, library }: { store: WordEditorStore; library: Library |
         <HelpAndImport
           library={library}
           isOff={state.status !== "ready" || store.isAdding || state.query !== "" || state.isSelecting}
-          isImporting={isImporting}
-          onImportingChange={setIsImporting}
           onImported={store.addImported}
+          onPacksChanged={store.reloadAfterPacks}
           scrollToList={scrollToList}
         />
 
@@ -130,7 +128,6 @@ function Editor({ store, library }: { store: WordEditorStore; library: Library |
             <WordsSection
               store={store}
               state={state}
-              isImporting={isImporting}
               controlsRef={controlsRef}
               currentKey={keys.current}
               onCreateTag={createTag}

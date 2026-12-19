@@ -130,6 +130,8 @@ export interface Shortage {
   tagsHelp: boolean;
   /** More words can fix it. Not when no tag is ticked: then no word counts. */
   wordsHelp: boolean;
+  /** The whole library has too few pairs: the three ways to get some are offered (adding, starter packs, a list). */
+  firstSteps: boolean;
 }
 
 /** What stands between the player and a round, or null when there are enough pairs. */
@@ -138,18 +140,17 @@ export function shortage(pairs: Pair[], playable: Pair[], tags: Tag[], untickedT
   if (pairs.length < MINIMUM_PAIRS) {
     const missing = MINIMUM_PAIRS - pairs.length;
     return {
-      title:
-        pairs.length === 0
-          ? tr("Add {count} word pairs to play", { count: MINIMUM_PAIRS })
-          : tr("Add {count} more word pairs to play", { count: missing }),
+      // With nothing yet it's an invitation: starter packs can be played without adding five pairs first.
+      title: pairs.length === 0 ? tr("What would you like to practice?") : tr("Add {count} more word pairs to play", { count: missing }),
       hint: tr("Add them one by one, or import a list."),
       tagsHelp: false,
       wordsHelp: true,
+      firstSteps: true,
     };
   }
   const ticked = tags.length - untickedTags.length;
   if (ticked <= 0) {
-    return { title: tr("No tags chosen"), hint: tr("Choose tags to play with their words."), tagsHelp: true, wordsHelp: false };
+    return { title: tr("No tags chosen"), hint: tr("Choose tags to play with their words."), tagsHelp: true, wordsHelp: false, firstSteps: false };
   }
   const one = ticked === 1;
   const count = playable.length;
@@ -165,6 +166,7 @@ export function shortage(pairs: Pair[], playable: Pair[], tags: Tag[], untickedT
     hint: tr("Choose more tags or add words to reach {count}.", { count: MINIMUM_PAIRS }),
     tagsHelp: true,
     wordsHelp: true,
+    firstSteps: false,
   };
 }
 

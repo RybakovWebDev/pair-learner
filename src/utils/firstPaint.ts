@@ -1,5 +1,5 @@
 import { BAR_COLORS, THEMES } from "@/constants";
-import { LOCAL_COOKIE, PAIR_COUNT_KEY } from "@/data/localMode";
+import { IMPORT_KEY, LOCAL_COOKIE, PACKS_KEY, PAIR_COUNT_KEY } from "@/data/localMode";
 import { DEFAULT_LANG, LANG_COOKIE, LANGUAGES, segmentOf } from "@/i18n/languages";
 
 // Every visitor gets the same files, so the pages don't know the theme, the language chosen or who is signed in. This script
@@ -40,6 +40,11 @@ export const FIRST_PAINT_SCRIPT = `(function () {
     // placeholders.
     try {
       if (kind && JSON.parse(localStorage.getItem("${PAIR_COUNT_KEY}") || "{}")[kind] === 0) html.setAttribute("data-no-pairs", "");
+    } catch (e) {}
+    // Buttons of the Words page that were put away in Settings (Starter/wordsTools.ts) aren't drawn for a moment either.
+    try {
+      if (localStorage.getItem("${PACKS_KEY}") === "false") html.setAttribute("data-no-packs", "");
+      if (localStorage.getItem("${IMPORT_KEY}") === "false") html.setAttribute("data-no-import", "");
     } catch (e) {}
     var isLight = theme === "light" || (theme === "auto" && matchMedia("(prefers-color-scheme: light)").matches);
     var bar = document.createElement("meta");

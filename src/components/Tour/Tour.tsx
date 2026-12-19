@@ -7,6 +7,8 @@ import { useLibrary } from "@/contexts/LibraryContext";
 import { useI18n } from "@/i18n/I18n";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { msg } from "@/i18n/translate";
+import { IMPORT_KEY, PACKS_KEY } from "../Starter/wordsTools";
+import { readPersisted } from "@/hooks/usePersistentState";
 import { grouped, MAX_PAIRS } from "@/utils/fileUtils";
 
 // The guided tour of the pages, as in the app (`Shell/Tour.swift`): shown once after "Start without an account" or
@@ -42,6 +44,48 @@ interface Step {
 /** Remembers that the tour was finished or skipped, so it doesn't start by itself again (the app's key). */
 const SEEN_KEY = "pl-tour-seen";
 
+/** Starter packs and importing, as Settings > Word Editor shows them on the Words page (the app's `Tour.wordsTools`). */
+function wordsTools(): Step {
+  const packs = readPersisted(PACKS_KEY, true);
+  const lists = readPersisted(IMPORT_KEY, true);
+  const step = { path: "/edit", targets: ["wordsImport"] } as const;
+  if (packs && lists) {
+    return {
+      ...step,
+      targets: [...step.targets],
+      title: msg("Starter packs and lists"),
+      text: msg(
+        "Try 200 everyday words in 12 languages and add the ones you like, or paste a list or import a CSV or Excel file. “How this page works” also explains Duolingo.",
+      ),
+    };
+  }
+  if (packs) {
+    return {
+      ...step,
+      targets: [...step.targets],
+      title: msg("Starter packs"),
+      text: msg("Try 200 everyday words in 12 languages without saving, and add the ones you like."),
+    };
+  }
+  if (lists) {
+    return {
+      ...step,
+      targets: [...step.targets],
+      title: msg("Bring a whole list"),
+      text: msg(
+        "Import up to {number} pairs from a CSV or Excel file. “How this page works” explains the format, and how to bring your words from Duolingo.",
+      ),
+      vars: { number: grouped(MAX_PAIRS) },
+    };
+  }
+  return {
+    ...step,
+    targets: [...step.targets],
+    title: msg("How this page works"),
+    text: msg("Help with adding, tags and importing. Starter packs and importing are hidden here: turn them on in Settings, under Word Editor."),
+  };
+}
+
 function steps(withDemo: boolean, signedIn: boolean): Step[] {
   const opening: Step[] = withDemo
     ? [
@@ -74,7 +118,7 @@ function steps(withDemo: boolean, signedIn: boolean): Step[] {
       path: "/learn",
       targets: ["learnStart", "learnBoard"],
       title: msg("Play a round"),
-      text: msg("Once you have five word pairs, press Start and tap a word and its match. Solved pairs make room for new ones."),
+      text: msg("Once you have five word pairs, press Start and tap a word and its match. No words yet? Start with a starter pack."),
     },
     {
       path: "/learn",
@@ -94,15 +138,7 @@ function steps(withDemo: boolean, signedIn: boolean): Step[] {
       title: msg("Add your own pairs"),
       text: msg("Pair anything you want to connect, in any language. There’s no save button: changes are kept as you go."),
     },
-    {
-      path: "/edit",
-      targets: ["wordsImport"],
-      title: msg("Bring a whole list"),
-      text: msg(
-        "Import up to {number} pairs from a CSV or Excel file. “How this page works” explains the format, and how to bring your words from Duolingo.",
-      ),
-      vars: { number: grouped(MAX_PAIRS) },
-    },
+    wordsTools(),
     {
       path: "/edit",
       targets: ["wordsSections"],
@@ -362,10 +398,12 @@ function TourOverlay({ run, setRun }: { run: Run; setRun: (run: Run | null) => v
         width: target.width + 2 * PADDING,
         height: target.height + 2 * PADDING,
       };
-      // Nothing shines out from under the card: the highlight ends at it.
-      if (card && next.top + next.height > card.top - MARGIN && next.top < card.bottom) {
-        const height = card.top - MARGIN - next.top;
-        next = height >= 40 ? { ...next, height } : null;
+      // A target taller than the room above the card keeps its whole outline, as in the app (`hasRoom`): the rest runs on
+      // behind the card, which is drawn over it, rather than the ring closing across the middle of a list. It shows only
+      // when 40px of it is in the open, above the card or below it.
+      if (card && next.top + next.height > card.top - MARGIN && next.top < card.bottom + MARGIN) {
+        const inTheOpen = Math.max(card.top - MARGIN - next.top, next.top + next.height - (card.bottom + MARGIN));
+        if (inTheOpen < 40) next = null;
       }
       // Its top in view, so the whole ring shows.
       if (next && next.top < 8) next = next.height + next.top - 8 >= 40 ? { ...next, height: next.height + next.top - 8, top: 8 } : null;

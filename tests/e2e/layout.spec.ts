@@ -110,7 +110,8 @@ test("the Word Editor has one, two or three columns, filled row by row, and star
     expect(firstRow.map(({ x }) => x)).toEqual(firstRow.map(({ x }) => x).sort((p, q) => p - q));
     expect(places[columns].x).toBeCloseTo(places[0].x, 0);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
-    if (width >= 1000) expect(places[0].y, `${width}px`).toBeLessThan(430);
+    // 444px since 2026-12-19: Starter packs and Import a list share a line, each with a line of text above it.
+    if (width >= 1000) expect(places[0].y, `${width}px`).toBeLessThan(450);
   }
 });
 

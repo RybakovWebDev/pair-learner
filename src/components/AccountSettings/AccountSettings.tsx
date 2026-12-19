@@ -52,12 +52,15 @@ function AccountSettings() {
       <div className={styles.wrapper} inert={!user || !library} data-if={onlyIf("signed-in", !user)} data-account>
         <h1>{t("Account")}</h1>
 
-        <div data-tour='accountMode'>
-          <SectionCard>
-            <AccountDetailsForm user={account} setUser={setUser} />
-            <SignOut />
-          </SectionCard>
-        </div>
+        {/* A header above the first card like every other, as in the app: "Local only" without an account. */}
+        <Section title={t("Signed in")}>
+          <div data-tour='accountMode'>
+            <SectionCard>
+              <AccountDetailsForm user={account} setUser={setUser} />
+              <SignOut />
+            </SectionCard>
+          </div>
+        </Section>
 
         <Section title={t("Backup")}>
           <SectionCard>

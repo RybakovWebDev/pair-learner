@@ -22,14 +22,13 @@ import { useI18n } from "@/i18n/I18n";
 interface WordsSectionProps {
   store: WordEditorStore;
   state: EditorState;
-  isImporting: boolean;
   controlsRef: RefObject<HTMLDivElement | null>;
   onCreateTag: () => void;
   /** The card highlighted with the keyboard. */
   currentKey: string | null;
 }
 
-function WordsSection({ store, state, isImporting, controlsRef, onCreateTag, currentKey }: WordsSectionProps) {
+function WordsSection({ store, state, controlsRef, onCreateTag, currentKey }: WordsSectionProps) {
   const { t } = useI18n();
   const { status, browse, results, totalCount, query, isSearching, isSelecting, selected, tags } = state;
   const [isAskingToDelete, setIsAskingToDelete] = useState(false);
@@ -43,7 +42,7 @@ function WordsSection({ store, state, isImporting, controlsRef, onCreateTag, cur
   useEffect(() => {
     if (isReady && mode) rememberPairCount(mode, totalCount);
   }, [isReady, mode, totalCount]);
-  const isOff = !isReady || isImporting || query !== "" || store.isAdding;
+  const isOff = !isReady || query !== "" || store.isAdding;
 
   // A new card starts with the cursor in its first word.
   useEffect(() => {
@@ -63,7 +62,7 @@ function WordsSection({ store, state, isImporting, controlsRef, onCreateTag, cur
           placeholder={t("Search pairs by word or tag")}
           value={query}
           onChange={store.search}
-          disabled={!isReady || isImporting || isSelecting}
+          disabled={!isReady || isSelecting}
         />
         {/* The two buttons stay in their places: Select becomes Delete, and Add becomes Cancel. */}
         <div className={styles.buttons}>

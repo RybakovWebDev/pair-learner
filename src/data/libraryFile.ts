@@ -196,6 +196,27 @@ export function planMerge(contents: LibraryContents, existing: { pairs: Pair[]; 
 /** Replacing: the library becomes what the file holds. */
 export const planReplace = (contents: LibraryContents) => planMerge(contents, { pairs: [], tags: [] });
 
+/** Whether the library holds nothing the file doesn't: no pair, no tag, no tag on a pair, and no pair twice (a file never
+ * holds one twice). With a file that also adds nothing, the two are the same, and replacing would only delete everything
+ * and write it back. */
+export function holdsNothingElse(existing: { pairs: Pair[]; tags: Tag[] }, contents: LibraryContents) {
+  const inFile = planReplace(contents);
+  const fileTags = new Set(inFile.newTags);
+  if (existing.tags.some((tag) => !fileTags.has(tag.name))) return false;
+  const nameOf = new Map(existing.tags.map((tag) => [tag.id, tag.name]));
+  const fileByKey = new Map(inFile.newPairs.map((pair) => [pairKey(pair), new Set(pair.tags)]));
+  const seen = new Set<string>();
+  for (const pair of existing.pairs) {
+    const key = pairKey(pair);
+    const tagsInFile = fileByKey.get(key);
+    if (!tagsInFile || seen.has(key)) return false;
+    seen.add(key);
+    // An id of a tag that's gone isn't a tag the pair has.
+    if ((pair.tag_ids ?? []).some((id) => nameOf.has(id) && !tagsInFile.has(nameOf.get(id)!))) return false;
+  }
+  return true;
+}
+
 /** Reads a whole library, checking that nothing was missed (an account's is read in batches). */
 export async function readWholeLibrary(library: Library) {
   for (let attempt = 0; attempt < 2; attempt++) {

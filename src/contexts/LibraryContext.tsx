@@ -6,6 +6,7 @@ import { useUserContext } from "./UserContext";
 import { cloudLibrary, type Library } from "@/data/library";
 import { askToKeepStorage, clearLocalLibrary, localCounts, localLibrary } from "@/data/localLibrary";
 import { LOCAL_COOKIE } from "@/data/localMode";
+import { withReceipts } from "@/data/starter";
 import { combineIntoAccount } from "@/data/transfer";
 import { supabase } from "@/utils/supabase/client";
 
@@ -97,8 +98,9 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
   const userId = user?.id ?? null;
   // The same objects while nothing changes, so the pages don't start over.
-  const cloud = useMemo(() => (userId ? cloudLibrary(userId) : null), [userId]);
-  const local = useMemo(() => localLibrary(), []);
+  // Each keeps this browser's note of which pairs a starter pack made in step with what's done to them (`withReceipts`).
+  const cloud = useMemo(() => (userId ? withReceipts(cloudLibrary(userId)) : null), [userId]);
+  const local = useMemo(() => withReceipts(localLibrary()), []);
 
   // Words get into this browser only in "Local only" (or kept at sign-out, which turns it on): without it there's
   // nothing to ask, and a signed-in page loads as it always has.

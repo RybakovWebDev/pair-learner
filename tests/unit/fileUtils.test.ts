@@ -8,7 +8,7 @@ const { db } = await vi.hoisted(async () => {
 vi.mock("@/utils/supabase/client", () => ({ supabase: db.client }));
 
 import { cloudLibrary } from "@/data/library";
-import { handleFileImport, MAX_FILE_SIZE, MAX_PAIRS } from "@/utils/fileUtils";
+import { handleFileImport, MAX_FILE_SIZE, MAX_PAIRS, notesOf, pastedFile, planImport, saveImport } from "@/utils/fileUtils";
 
 const user = "user-1";
 
@@ -287,4 +287,76 @@ describe("a full library", () => {
 it("cleans characters the database refuses: a zero byte, and an emoji cut in half at the 35th character", async () => {
   await handleFileImport(xlsxFile([["ca\u0000t", `${"a".repeat(34)}🔥`]]), cloudLibrary(user));
   expect(inserts()[0][0]).toMatchObject({ word1: "Ca t", word2: "A" + "a".repeat(33) });
+});
+
+// "Import a list" shows a list before it saves it (the app's preview, 19 December): reading saves nothing, and saving
+// looks at the library once more.
+describe("showing a list first", () => {
+  const lib = cloudLibrary(user);
+
+  it("reads without saving, and says what's left out", async () => {
+    db.reset([row("Cat", "Gato")]);
+    const plan = await planImport(csv("cat,gato\ndog,perro\nsun,\nmoon,luna"), lib);
+    if (!plan.ok) throw new Error(plan.error);
+    expect(plan.picked.pairs).toEqual([
+      { word1: "Dog", word2: "Perro" },
+      { word1: "Moon", word2: "Luna" },
+    ]);
+    expect(notesOf(plan.picked)).toEqual(["Duplicates skipped: 1.", "Incomplete rows skipped: 1."]);
+    expect(inserts()).toHaveLength(0);
+  });
+
+  it("takes a pasted list with tabs, commas or semicolons between the two words", async () => {
+    for (const between of ["\t", ",", ";"]) {
+      const plan = await planImport(pastedFile(`water${between}das Wasser\nbread${between}das Brot\n`), lib);
+      expect(plan.ok && plan.picked.pairs, JSON.stringify(between)).toEqual([
+        { word1: "Water", word2: "Das Wasser" },
+        { word1: "Bread", word2: "Das Brot" },
+      ]);
+    }
+  });
+
+  it("keeps accents and other alphabets of a pasted list", async () => {
+    const plan = await planImport(pastedFile("tree\tárbol\ncat\tкіт\nbook\t本"), lib);
+    expect(plan.ok && plan.picked.pairs.map((pair) => pair.word2)).toEqual(["Árbol", "Кіт", "本"]);
+  });
+
+  it("gives the same reasons as before when there's nothing to show", async () => {
+    expect(await planImport(pastedFile("just one column"), lib)).toEqual({
+      ok: false,
+      error: "No valid word pairs found in file. Make sure each row has exactly two words.",
+    });
+    expect(await planImport(pastedFile("a,b,c"), lib)).toMatchObject({ ok: false, error: expect.stringContaining("more than 2 columns") });
+  });
+
+  it("saves what was shown, in its order", async () => {
+    const plan = await planImport(csv("cat,gato\ndog,perro"), lib);
+    if (!plan.ok) throw new Error(plan.error);
+    const result = await saveImport(plan.picked, lib);
+    expect(result).toMatchObject({ success: true, successMessage: "Success! Imported 2 pairs." });
+    expect(listed()).toEqual(["Cat", "Dog"]);
+  });
+
+  it("skips a pair that got into the library since it was shown", async () => {
+    const plan = await planImport(csv("cat,gato\ndog,perro"), lib);
+    if (!plan.ok) throw new Error(plan.error);
+    db.reset([row("cat", "gato")]); // added in another tab meanwhile
+    const result = await saveImport(plan.picked, lib);
+    expect(result).toMatchObject({ success: true, successMessage: "Success! Imported 1 pair. Duplicates skipped: 1." });
+    expect(inserts()[0].map((r) => r.word1)).toEqual(["Dog"]);
+  });
+
+  it("never fills the library beyond its limit, even if it filled up since", async () => {
+    const plan = await planImport(csv("cat,gato\ndog,perro"), lib);
+    if (!plan.ok) throw new Error(plan.error);
+    db.reset(Array.from({ length: 19_999 }, (_, i) => row(`w${i}`, `v${i}`)));
+    const result = await saveImport(plan.picked, lib);
+    expect(result).toMatchObject({ success: true, insertedPairs: [expect.objectContaining({ word1: "Cat" })] });
+    expect(inserts()[0]).toHaveLength(1);
+    db.reset(Array.from({ length: 20_000 }, (_, i) => row(`w${i}`, `v${i}`)));
+    expect(await saveImport(plan.picked, lib)).toEqual({
+      success: false,
+      error: "Your library is full. Importing can fill it up to 20,000 pairs.",
+    });
+  });
 });

@@ -1,17 +1,18 @@
 "use client";
-import { ChangeEvent, Fragment, useRef, useState } from "react";
-import { ChevronDown, Download, HelpCircle } from "react-feather";
+import { Fragment, useState } from "react";
+import { BookOpen, ChevronDown, Download, HelpCircle } from "react-feather";
 
 import styles from "./EditWords.module.css";
 
 import ActionButton from "../ActionButton";
 import Key from "../Key";
-import { SectionCard, SectionRow } from "../Section";
+import { SectionCard, SectionNote, SectionRow } from "../Section";
+import { StarterDialogs, useWordsTools, type StarterDestination } from "../Starter";
 
 import type { Pair } from "@/constants";
 import type { Library } from "@/data/library";
-import { readLibraryFile } from "@/data/libraryFile";
-import { handleFileImport, MAX_PAIRS } from "@/utils/fileUtils";
+import { useHydrated } from "@/hooks/useHydrated";
+import { MAX_PAIRS } from "@/utils/fileUtils";
 import { msg } from "@/i18n/translate";
 import { AnimateChangeInHeight } from "@/utils/helpers";
 import { useI18n } from "@/i18n/I18n";
@@ -21,48 +22,25 @@ import { rich } from "@/i18n/rich";
 interface HelpAndImportProps {
   library: Library | null;
   isOff: boolean;
-  isImporting: boolean;
-  onImportingChange: (isImporting: boolean) => void;
   onImported: (pairs: Pair[]) => void;
+  /** A starter pack added or removed pairs and tags. */
+  onPacksChanged: () => void;
   scrollToList: () => void;
 }
 
-/** The card above the Words / Tags switch: how the page works, and importing a file. */
-function HelpAndImport({ library, isOff, isImporting, onImportingChange, onImported, scrollToList }: HelpAndImportProps) {
+/** The card above the Words / Tags switch: how the page works, then starter packs and importing a list, each a button
+ * with a line on what it's for (as in the app). Settings > Word Editor can hide either button. */
+function HelpAndImport({ library, isOff, onImported, onPacksChanged, scrollToList }: HelpAndImportProps) {
   const { t } = useI18n();
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
-  const [progress, setProgress] = useState<{ saved: number; total: number } | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const importFile = async (event: ChangeEvent<HTMLInputElement>) => {
-    const input = event.target;
-    const file = input.files?.[0];
-    if (!file || !library) return;
-    setMessage(null);
-    onImportingChange(true);
-
-    // A whole library (from Export library) is restored on the Account page, which keeps its tags and words exactly.
-    if (/\.xlsx$/i.test(file.name) && (await readLibraryFile(file)).kind === "library") {
-      setMessage({ text: t("This is a library file. Use Import library on the Account page to restore it with its tags."), isError: true });
-      onImportingChange(false);
-      input.value = "";
-      return;
-    }
-
-    const result = await handleFileImport(file, library, (saved, total) => setProgress({ saved, total }));
-    setProgress(null);
-    if (result.insertedPairs?.length) onImported(result.insertedPairs);
-    if (!result.success) {
-      setMessage({ text: result.error ?? "", isError: true });
-    } else {
-      setMessage({ text: result.successMessage, isError: false });
-      // Down to the new pairs, unless the message above them has more to say.
-      if (!result.hasNotes && result.insertedPairs.length) scrollToList();
-    }
-    onImportingChange(false);
-    input.value = "";
-  };
+  const [destination, setDestination] = useState<StarterDestination | null>(null);
+  const tools = useWordsTools();
+  // What's hidden is only known in the browser. Until then both are on the page, and the CSS hides one that the
+  // first-paint script found put away (`data-if`), so it doesn't show for a moment on a reload.
+  const hydrated = useHydrated();
+  const showsPacks = !hydrated || tools.showsPacks;
+  const showsImport = !hydrated || tools.showsImport;
 
   return (
     <SectionCard>
@@ -76,54 +54,72 @@ function HelpAndImport({ library, isOff, isImporting, onImportingChange, onImpor
           </p>
         </SectionRow>
       )}
-      <SectionRow>
-        <button
-          type='button'
-          className={styles.helpButton}
-          aria-expanded={isHelpOpen}
-          aria-controls='editor-help'
-          onClick={() => setIsHelpOpen(!isHelpOpen)}
-        >
-          <HelpCircle size={22} />
-          {t("How this page works")}
-          <ChevronDown size={20} data-open={isHelpOpen || undefined} />
-        </button>
-        <AnimateChangeInHeight className={styles.helpFold}>
-          <div id='editor-help'>{isHelpOpen && <HelpTopics />}</div>
-        </AnimateChangeInHeight>
-      </SectionRow>
+      <div data-tour='wordsImport' className={styles.tools}>
+        <SectionRow>
+          <button
+            type='button'
+            className={styles.helpButton}
+            aria-expanded={isHelpOpen}
+            aria-controls='editor-help'
+            onClick={() => setIsHelpOpen(!isHelpOpen)}
+          >
+            <HelpCircle size={22} />
+            {t("How this page works")}
+            <ChevronDown size={20} data-open={isHelpOpen || undefined} />
+          </button>
+          <AnimateChangeInHeight className={styles.helpFold}>
+            <div id='editor-help'>{isHelpOpen && <HelpTopics />}</div>
+          </AnimateChangeInHeight>
+        </SectionRow>
 
-      <SectionRow>
-        <input
-          ref={fileInputRef}
-          type='file'
-          accept='.csv,.xlsx,.xls'
-          onChange={importFile}
-          hidden
-          aria-label={t("Import word pairs from CSV or Excel file")}
-        />
-        <ActionButton
-          icon={<Download size={20} />}
-          data-tour='wordsImport'
-          busy={isImporting}
-          disabled={isOff}
-          onClick={() => {
-            setMessage(null);
-            fileInputRef.current?.click();
-          }}
-        >
-          <span className={styles.importLabel}>
-            {progress?.saved
-              ? t("Importing {saved} of {total}", { saved: progress.saved, total: progress.total })
-              : isImporting
-                ? t("Importing...")
-                : t("Import word pairs")}
-          </span>
-        </ActionButton>
-        <div aria-live='polite' className={styles.message}>
-          {message?.text && <p className={message.isError ? styles.error : undefined}>{message.text}</p>}
-        </div>
-      </SectionRow>
+        {showsPacks && (
+          <SectionRow onlyIf={hydrated ? undefined : "packs"}>
+            <SectionNote>{t("Play without saving or add words you like.")}</SectionNote>
+            <ActionButton
+              icon={<BookOpen size={20} />}
+              disabled={isOff}
+              onClick={() => {
+                setMessage(null);
+                setDestination("packs");
+              }}
+            >
+              {t("Starter packs")}
+            </ActionButton>
+          </SectionRow>
+        )}
+
+        {showsImport && (
+          <SectionRow onlyIf={hydrated ? undefined : "import"}>
+            <SectionNote>{t("Paste two columns or choose a CSV or Excel file.")}</SectionNote>
+            <ActionButton
+              icon={<Download size={20} />}
+              disabled={isOff}
+              onClick={() => {
+                setMessage(null);
+                setDestination("import");
+              }}
+            >
+              {t("Import a list")}
+            </ActionButton>
+            <div aria-live='polite' className={styles.message}>
+              {message?.text && <p className={message.isError ? styles.error : undefined}>{message.text}</p>}
+            </div>
+          </SectionRow>
+        )}
+      </div>
+
+      <StarterDialogs
+        destination={destination}
+        library={library}
+        onClose={() => setDestination(null)}
+        onImported={(outcome) => {
+          if (outcome.insertedPairs.length) onImported(outcome.insertedPairs);
+          setMessage({ text: outcome.text, isError: outcome.isError });
+          // Down to the new pairs, unless the message above them has more to say.
+          if (!outcome.isError && !outcome.hasNotes && outcome.insertedPairs.length) scrollToList();
+        }}
+        onPacksChanged={onPacksChanged}
+      />
     </SectionCard>
   );
 }

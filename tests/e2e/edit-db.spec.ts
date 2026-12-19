@@ -4,7 +4,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
 import * as XLSX from "xlsx";
 
-import { cleanupE2EData, E2E_PREFIX, testAccountClient } from "./helpers";
+import { cleanupE2EData, E2E_PREFIX, importList, testAccountClient } from "./helpers";
 
 // Word Editor database tests: each one drives /edit like a user, then checks the rows Supabase actually holds.
 // They pin the current behaviour so the Word Editor can be refactored safely. Intended changes that haven't landed yet
@@ -524,7 +524,7 @@ test.describe("paging", () => {
     await seedOlderPairs(40);
     await openEditor(page);
     const csv = [1, 2, 3].map((i) => `${E2E_PREFIX}${run}imp${i},uno`).join("\n");
-    await page.locator('input[type="file"]').setInputFiles({ name: "e2e.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    await importList(page, { name: "e2e.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
     await expect(page.getByText("Success! Imported 3 pairs.")).toBeVisible();
     await loadEveryPage(page);
     await expectEveryPairOnce(page);
@@ -727,7 +727,10 @@ test.describe("search", () => {
 
 test.describe("import", () => {
   async function importFile(page: Page, name: string, buffer: Buffer, mimeType = "text/csv") {
-    await page.locator('input[type="file"]').setInputFiles({ name, mimeType, buffer });
+    // A sheet left open by an import that had nothing to add is closed first.
+    const open = page.getByRole("dialog").getByRole("button", { name: "Close" }).first();
+    if (await open.isVisible()) await open.click();
+    await importList(page, { name, mimeType, buffer });
   }
 
   test("a CSV import writes one row per line: first value per cell, capitalized, cut to 35 characters", async ({

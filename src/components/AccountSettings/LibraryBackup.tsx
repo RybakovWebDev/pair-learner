@@ -12,6 +12,7 @@ import type { Library } from "@/data/library";
 import {
   applyPlan,
   emptyLibrary,
+  holdsNothingElse,
   planMerge,
   planReplace,
   readLibraryFile,
@@ -115,7 +116,7 @@ function LibraryBackup({ library, onChanged }: { library: Library; onChanged?: (
             ? t("This file is from a newer version of Pair Learner. Reload the page and try again.")
             : read.kind === "unreadable"
               ? t("This file couldn't be read.")
-              : t("This isn't a Pair Learner library file. To add a list of words, use Import word pairs on the Words page."),
+              : t("This isn't a Pair Learner library file. To add a list of words, use Import a list on the Words page."),
       });
       return;
     }
@@ -128,8 +129,10 @@ function LibraryBackup({ library, onChanged }: { library: Library; onChanged?: (
     const merge = planMerge(read.contents, { pairs: whole.pairs, tags: whole.tags });
     const addsNothing = !merge.tooMany && merge.newPairs.length + merge.newTags.length + merge.tagChanges.length === 0;
     // Nothing to add, but replacing can still be wanted (an older backup, to be rid of what was added since), so the
-    // choice comes up with Replace only. Just the message if the file is too big to replace with.
-    if (addsNothing && planReplace(read.contents).tooMany) {
+    // choice comes up with Replace only. Just the message if the file is too big to replace with, or if the library is
+    // the file already: replacing would then only delete everything and write it back.
+    const isTheSame = addsNothing && holdsNothingElse({ pairs: whole.pairs, tags: whole.tags }, read.contents);
+    if (addsNothing && (isTheSame || planReplace(read.contents).tooMany)) {
       setImported({ text: t("Nothing new to import: you already have all the pairs in this file.") });
       return;
     }
