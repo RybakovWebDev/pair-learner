@@ -126,7 +126,10 @@ function LibraryBackup({ library, onChanged }: { library: Library; onChanged?: (
       return;
     }
     const merge = planMerge(read.contents, { pairs: whole.pairs, tags: whole.tags });
-    if (!merge.tooMany && merge.newPairs.length + merge.newTags.length + merge.tagChanges.length === 0) {
+    const addsNothing = !merge.tooMany && merge.newPairs.length + merge.newTags.length + merge.tagChanges.length === 0;
+    // Nothing to add, but replacing can still be wanted (an older backup, to be rid of what was added since), so the
+    // choice comes up with Replace only. Just the message if the file is too big to replace with.
+    if (addsNothing && planReplace(read.contents).tooMany) {
       setImported({ text: t("Nothing new to import: you already have all the pairs in this file.") });
       return;
     }
@@ -170,6 +173,7 @@ function LibraryBackup({ library, onChanged }: { library: Library; onChanged?: (
   };
 
   const merge = offer?.merge;
+  const addsNothing = !!merge && !merge.tooMany && merge.newPairs.length + merge.newTags.length + merge.tagChanges.length === 0;
   const replaceFits = offer ? !planReplace(offer.contents).tooMany : false;
   const pairsAndTags = (pairs: number, tags: number) =>
     `${t("{count} word pairs", { count: pairs })}, ${t("{count} tags", { count: tags })}`;
@@ -221,9 +225,15 @@ function LibraryBackup({ library, onChanged }: { library: Library; onChanged?: (
         isOpen={!!offer}
         title={t("Import library?")}
         counts={counts}
-        message={merge?.tooMany ? t("Adding them would take your library over 25,000 pairs or 200 tags.") : undefined}
+        message={
+          merge?.tooMany
+            ? t("Adding them would take your library over 25,000 pairs or 200 tags.")
+            : addsNothing
+              ? t("Nothing new to import: you already have all the pairs in this file.")
+              : undefined
+        }
         choices={[
-          ...(merge && !merge.tooMany
+          ...(merge && !merge.tooMany && !addsNothing
             ? [
                 {
                   key: "merge",

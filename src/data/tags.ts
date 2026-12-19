@@ -1,6 +1,7 @@
 // Every query on the `tags` table. Each function returns the Supabase query itself, so callers await it and get
 // `{ data, error }` as before.
 import type { Tag } from "@/constants";
+import { containsPattern } from "@/data/pairs";
 import { supabase } from "@/utils/supabase/client";
 
 const tags = () => supabase.from("tags");
@@ -14,7 +15,7 @@ export const fetchTagsNewestFirst = (userId: string) =>
 
 /** Ids of the user's tags whose name contains `query`, ignoring case. */
 export const findTagIdsByName = (userId: string, query: string) =>
-  tags().select("id").ilike("name", `%${query}%`).eq("user_id", userId);
+  tags().select("id").ilike("name", containsPattern(query)).eq("user_id", userId);
 
 /** Adds a tag under an id made here (`newId`) and returns the inserted row (as a one-item array). */
 export const insertTag = (id: string, userId: string, name: string) => tags().insert({ id, name, user_id: userId }).select();

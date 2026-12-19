@@ -12,6 +12,10 @@ const pairs = () => supabase.from("word-pairs");
 // backslash. Unquoted, a comma in the search text split the filter and the request failed.
 const quoteFilterValue = (value: string) => `"${value.replace(/["\\]/g, "\\$&")}"`;
 
+/** "Contains `text`", for `ilike`, with the text as it is: % and _ would mean "anything" and "any character", and \ escapes
+ * them. Supabase itself turns * into "anything" and that can't be escaped, so * stands for any one character. */
+export const containsPattern = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&").replace(/\*/g, "_")}%`;
+
 /** How many pairs the user has. */
 export const countPairs = (userId: string) => pairs().select("*", { count: "exact", head: true }).eq("user_id", userId);
 
@@ -77,7 +81,7 @@ export const searchPairs = (userId: string, query: string, tagIds: string[], isW
       .select("*")
       .eq("user_id", userId)
       .or(
-        `word1.ilike.${quoteFilterValue(`%${query}%`)},word2.ilike.${quoteFilterValue(`%${query}%`)}${
+        `word1.ilike.${quoteFilterValue(containsPattern(query))},word2.ilike.${quoteFilterValue(containsPattern(query))}${
           tagIds.length > 0 ? `,tag_ids.ov.{${tagIds.join(",")}}` : ""
         }`,
       )

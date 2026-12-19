@@ -145,7 +145,9 @@ test.describe("without an account", () => {
 
     // The same file again: nothing to do.
     await importLibrary(page, libraryFile(exported.pairs, exported.tags));
-    await expect(page.getByText("Nothing new to import: you already have all the pairs in this file.")).toBeVisible();
+    await expect(page.getByRole("alertdialog")).toContainText("Nothing new to import: you already have all the pairs in this file.");
+    await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
 
     // A library file in the ordinary import is sent to the right place.
     await page.goto("/edit");
@@ -155,6 +157,27 @@ test.describe("without an account", () => {
       buffer: libraryFile(exported.pairs, exported.tags),
     });
     await expect(page.getByText(/This is a library file/)).toBeVisible();
+  });
+
+  // Restoring an older backup to be rid of the words added since: the file adds nothing, but Replace is what's wanted. It
+  // wasn't offered at all before (2026-12-19).
+  test("a file that adds nothing can still replace the library", async ({ page }) => {
+    await startLocal(page);
+    await importLibrary(page, libraryFile(LIBRARY.pairs, LIBRARY.tags));
+    await page.getByRole("alertdialog").getByRole("button", { name: "Add to my library" }).click();
+    await expect(page.getByText("Imported: 3 word pairs.")).toBeVisible();
+    await importList(page, words(2));
+
+    await importLibrary(page, libraryFile(LIBRARY.pairs, LIBRARY.tags));
+    const dialog = page.getByRole("alertdialog", { name: "Import library?" });
+    await expect(dialog).toContainText("Nothing new to import: you already have all the pairs in this file.");
+    await expect(dialog).toContainText("New word pairs0");
+    await expect(dialog.getByRole("button", { name: "Add to my library" })).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Replace my library" }).click();
+    await expect(page.getByRole("alertdialog", { name: "Replace your library?" })).toContainText("5 word pairs and 3 tags");
+    await page.getByRole("alertdialog").getByRole("button", { name: "Replace", exact: true }).click();
+    await expect(page.getByText("Imported: 3 word pairs.")).toBeVisible();
+    expect(await exportLibrary(page)).toEqual({ pairs: LIBRARY.pairs, tags: LIBRARY.tags });
   });
 
   test("replacing the library asks once more, then holds just the file", async ({ page }) => {
@@ -254,7 +277,9 @@ test("an account's library goes out and back the same way, and twice adds nothin
     expect(exported.pairs.length).toBeGreaterThanOrEqual(8 + 3); // the fixtures too: the whole library
 
     await importLibrary(page, libraryFile(exported.pairs, exported.tags));
-    await expect(page.getByText("Nothing new to import: you already have all the pairs in this file.")).toBeVisible();
+    await expect(page.getByRole("alertdialog")).toContainText("Nothing new to import: you already have all the pairs in this file.");
+    await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
   } finally {
     await cleanupE2EData(supabase);
   }

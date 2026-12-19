@@ -621,6 +621,37 @@ test.describe("search", () => {
     }
   });
 
+  // In a search of the account, % and _ stood for "anything" and "any character", and \ for nothing (2026-12-19): "_"
+  // found every pair. They're plain text now, as in "Local only". Supabase itself turns * into "anything", which can't be
+  // escaped, so * stands for any one character.
+  test("finds %, _, \\ and * as they are, in words and in tag names", async ({ page }) => {
+    const [tagLine, tagX] = [await seedTag(`${E2E_PREFIX}${run}t_g`), await seedTag(`${E2E_PREFIX}${run}txg`)];
+    const [line, x, percent, fifty, slash, star, stars, tagged] = await seedPairs([
+      { word1: uid("l"), word2: `${run}a_b` },
+      { word1: uid("x"), word2: `${run}axb` },
+      { word1: uid("p"), word2: `${run}50%` },
+      { word1: uid("f"), word2: `${run}50x` },
+      { word1: uid("s"), word2: `${run}b\\s` },
+      { word1: uid("r"), word2: `${run}s*r` },
+      { word1: uid("q"), word2: `${run}sqqr` },
+      { word1: uid("t"), tag_ids: [tagLine.id] },
+      { word1: uid("u"), tag_ids: [tagX.id] },
+    ]);
+    void x; void fifty; void stars;
+    await openEditor(page);
+    for (const [query, pair] of [
+      [`${run}a_b`, line],
+      [`${run}50%`, percent],
+      [`${run}b\\`, slash],
+      [`${run}s*r`, star],
+      [`${run}t_g`, tagged],
+    ] as const) {
+      await search(page, query);
+      await expect(word1Inputs(page), query).toHaveCount(1);
+      expect(await shownPairIds(page), query).toEqual([pair.id]);
+    }
+  });
+
   test("a search with special characters and no matches shows the message and keeps the controls", async ({ page }) => {
     await openEditor(page);
     await search(page, `${run},(nomatch)`);
