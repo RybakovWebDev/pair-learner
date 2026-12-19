@@ -18,6 +18,7 @@ import { SITE_URL, THEME_CSS } from "@/constants";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { UserProvider } from "@/contexts/UserContext";
 import { LibraryProvider } from "@/contexts/LibraryContext";
+import EarlyTaps from "@/components/EarlyTaps";
 import LibraryChoice from "@/components/LibraryChoice";
 import { TourProvider } from "@/components/Tour";
 import { FIRST_PAINT_SCRIPT } from "@/utils/firstPaint";
@@ -134,6 +135,7 @@ export default function SiteLayout({ lang, children }: { lang: Lang; children: R
             </LibraryProvider>
           </UserProvider>
         </I18nProvider>
+        <EarlyTaps />
         <script dangerouslySetInnerHTML={{ __html: SCROLL_BACK_SCRIPT }} />
       </body>
     </html>

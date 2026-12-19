@@ -118,3 +118,35 @@ test("a link from an email that no longer works leads to the home page", async (
   await page.goto("/auth/confirm");
   await expect(page).toHaveURL(/\/\?error=auth_error$/);
 });
+
+test.describe("a tap before the scripts run", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  // On a slow connection the page is there seconds before its scripts (4.5 s and 12 s on slow 3G, 2026-12-19), and a
+  // button tapped meanwhile did nothing, also once they had come.
+  test("is done once the scripts have come, and only once", async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/_next\/static\/.*\.js/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto("/", { waitUntil: "commit" });
+    await page.getByRole("button", { name: "Start now" }).click();
+    await page.waitForTimeout(300);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+
+    release();
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await page.waitForTimeout(800);
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+
+    // Once the scripts are there, a tap is just a tap.
+    await page.getByRole("alertdialog").getByRole("button").first().click();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await page.getByRole("button", { name: "Start now" }).click();
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+  });
+});

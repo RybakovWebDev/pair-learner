@@ -74,6 +74,18 @@ function LanguageMenu({ look }: { look: "icon" | "row" }) {
     motion.current.onfinish = () => (motion.current = null);
   }, [isOpen]);
 
+  // In the header the menu lines up with the globe's right side. On a phone the globe is far from the window's right edge,
+  // and the menu went out of the window at the left (half of every name cut off at 320 px): it moves right just enough
+  // to stay 1rem inside. Measured from the globe, not the menu, whose opening animation scales it.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const wrapper = wrapperRef.current;
+    if (isRow || !isOpen || !list || !wrapper) return;
+    const margin = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const left = wrapper.getBoundingClientRect().right - list.offsetWidth;
+    list.style.setProperty("--shift", `${Math.max(0, margin - left)}px`);
+  }, [isOpen, isRow]);
+
   useEffect(() => {
     if (!isOpen) return;
     if (!isRow) listRef.current?.scrollIntoView?.({ block: "nearest" });

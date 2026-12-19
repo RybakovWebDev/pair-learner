@@ -119,3 +119,45 @@ test("the sitemap lists every public page in every language", async ({ request }
   expect(xml).toContain("<loc>https://pairlearner.app/ja/match-madness-alternative</loc>");
   expect(xml).toContain('hreflang="pt-BR" href="https://pairlearner.app/pt-br/privacy"');
 });
+
+test.describe("signed out", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  // On a phone the globe is far from the right edge, and the menu, lined up with the globe's right side, went out of the
+  // window at the left: half of every name was cut off on a 320 px phone (found 2026-12-19).
+  for (const width of [320, 360, 375, 390, 1280]) {
+    test(`the header's menu of languages stays inside a window ${width} px wide`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 700 });
+      for (const address of ["/de/privacy", "/privacy", "/uk"]) {
+        await page.goto(address);
+        await page.getByRole("banner").getByRole("button", { name: /^(Sprache|Language|Мова)$/ }).click();
+        const list = page.getByRole("banner").getByRole("list");
+        await expect(list.getByRole("link")).toHaveCount(12);
+        const box = (await list.boundingBox())!;
+        expect(box.x, address).toBeGreaterThanOrEqual(8);
+        expect(box.x + box.width, address).toBeLessThanOrEqual(width - 8);
+        // Every name can be read in full.
+        for (const name of await list.locator("a span").evaluateAll((spans) => spans.map((s) => s.getBoundingClientRect().left))) {
+          expect(name).toBeGreaterThanOrEqual(8);
+        }
+      }
+    });
+  }
+
+  // Google draws a stand-in button until its own one has loaded, in the language of wherever the visitor is unless the
+  // script is asked for one (it was Georgian for half a second on a German page, 2026-12-19).
+  test("Google's sign-in script is asked for in the page's language", async ({ page }) => {
+    for (const [address, hl, signIn] of [["/de", "de", "Anmelden"], ["/pt-br", "pt-BR", "Entrar"], ["/", "en", "Sign in"]]) {
+      const asked: string[] = [];
+      await page.route(/accounts\.google\.com\/gsi\/client/, (route) => {
+        asked.push(route.request().url());
+        return route.fulfill({ contentType: "text/javascript", body: "" });
+      });
+      await page.goto(address);
+      await page.getByRole("banner").getByRole("button", { name: signIn, exact: true }).click();
+      await expect.poll(() => asked.length).toBeGreaterThan(0);
+      expect(new URL(asked[0]).searchParams.get("hl")).toBe(hl);
+      await page.unrouteAll();
+    }
+  });
+});

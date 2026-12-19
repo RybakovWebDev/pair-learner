@@ -73,7 +73,9 @@ function GoogleSignInButton({ onStart, onError, onSuccess }: GoogleSignInProps) 
 
   return (
     <>
-      <Script src='https://accounts.google.com/gsi/client' strategy='afterInteractive' onLoad={initializeButton} />
+      {/* With the language, so the button Google shows while its own one loads isn't in the language of wherever the
+          visitor is (it was Georgian for half a second on a German page). */}
+      <Script src={`https://accounts.google.com/gsi/client?hl=${lang}`} strategy='afterInteractive' onLoad={initializeButton} />
       <div id='g_id_signin' className={styles.wrapper} />
     </>
   );

@@ -75,7 +75,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 720 
   test(`at ${viewport.width}px the sign-in panel keeps still while Google swaps its button for the one with your profile`, async ({ page }) => {
   await page.setViewportSize(viewport);
   // Google first draws a plain button, then puts the one with the profile under it, and only then takes the first away.
-  await page.route("https://accounts.google.com/gsi/client", (route) =>
+  // Asked for with the page's language (?hl=en).
+  await page.route(/^https:\/\/accounts\.google\.com\/gsi\/client(\?|$)/, (route) =>
     route.fulfill({
       contentType: "text/javascript",
       body: `window.google = { accounts: { id: { initialize() {}, renderButton(el) {

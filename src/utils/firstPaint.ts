@@ -41,4 +41,20 @@ export const FIRST_PAINT_SCRIPT = `(function () {
     bar.content = isLight ? "${BAR_COLORS.light}" : "${BAR_COLORS.dark}";
     document.head.appendChild(bar);
   } catch (e) {}
+  try {
+    // On a slow connection the page is there seconds before its scripts, and its buttons do nothing until then. The last
+    // button tapped meanwhile is kept, and EarlyTaps presses it once React is there. React says when it listens itself (a
+    // mark on the document); from then on this leaves every tap to it, so none is done twice. Links work without scripts.
+    var early = function (e) {
+      var keys = Object.keys(document);
+      for (var i = 0; i < keys.length; i++) {
+        if (keys[i].indexOf("_reactListening") === 0) return document.removeEventListener("click", early, true);
+      }
+      var button = e.target && e.target.closest && e.target.closest("button");
+      if (!button || button.disabled) return;
+      e.preventDefault();
+      window.__earlyTap = { button: button, at: Date.now() };
+    };
+    document.addEventListener("click", early, true);
+  } catch (e) {}
 })()`;
