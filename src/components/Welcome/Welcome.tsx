@@ -102,12 +102,23 @@ function Welcome() {
 
       {/* The two ways to keep words, compared (the app's home page has the same). Not for someone with an account. */}
       {!user && (
-        <section className={styles.start} aria-labelledby='start-title' data-if={onlyIf("signed-out", loading && mode !== "local")}>
+        // Until it's known who this is, it's there for anyone without an account, with the button for each: in "Local
+        // only" it came a moment later, and everything below it moved down (2026-12-19).
+        <section className={styles.start} aria-labelledby='start-title' data-if={loading ? "no-account" : undefined}>
           <h2 id='start-title'>{t("Practice with your own words")}</h2>
           <ModeComparison
             localAction={
               mode === "local" ? (
                 <StartLocal look='wide' text={t("Start learning")} icon={<Play size={20} />} />
+              ) : loading ? (
+                <>
+                  <div style={{ display: "contents" }} data-if='local'>
+                    <StartLocal look='wide' text={t("Start learning")} icon={<Play size={20} />} />
+                  </div>
+                  <div style={{ display: "contents" }} data-if='signed-out'>
+                    <StartLocal look='wide' />
+                  </div>
+                </>
               ) : (
                 <StartLocal look='wide' />
               )

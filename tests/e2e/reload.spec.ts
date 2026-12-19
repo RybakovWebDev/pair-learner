@@ -190,3 +190,42 @@ test("Learn doesn't fade in on a reload with an account's words, and what arrive
   await page.keyboard.press("Escape");
   await context.close();
 });
+
+for (const local of [true, false])
+  test(`the home page is drawn as it stays from the first frame${local ? " in Local only" : ""}`, async ({ page }) => {
+    if (local) await startLocal(page);
+    for (const width of [393, 375]) {
+      await page.setViewportSize({ width, height: 852 });
+      await recordFrames(page, {
+        practice: "main [aria-labelledby='start-title']",
+        footer: "footer",
+        demo: "main [data-tour='homeDemo']",
+      });
+      // Whether the topic switch scrolls, and where it fades, on every frame.
+      await page.addInitScript(() => {
+        const seen: string[] = [];
+        (window as unknown as { __switch: string[] }).__switch = seen;
+        const look = () => {
+          const track = document.querySelector("main [role=radiogroup]");
+          if (track) {
+            // As it's drawn: in Safari the fade was still on its way in, stopped, for as long as the page loaded.
+            const lane = track.firstElementChild!;
+            const fades = `${getComputedStyle(lane).getPropertyValue("--fade-left")}/${getComputedStyle(lane).getPropertyValue("--fade-right")}`;
+            const now = (["data-scrolls", "data-more-left", "data-more-right"].filter((a) => track.hasAttribute(a)).join(" ") || "fits") + " " + fades;
+            if (seen.at(-1) !== now) seen.push(now);
+          }
+          if (performance.now() < 4000) requestAnimationFrame(look);
+        };
+        document.addEventListener("DOMContentLoaded", look);
+      });
+      await slowScripts(page);
+      await page.goto("/de");
+      await page.waitForTimeout(1500);
+      const seen = await frames(page);
+      expect(seen.practice, `${width}px`).toHaveLength(1);
+      expect(seen.footer, `${width}px`).toHaveLength(1);
+      expect(seen.demo, `${width}px`).toHaveLength(1);
+      expect(await page.evaluate(() => (window as unknown as { __switch: string[] }).__switch), `${width}px`).toHaveLength(1);
+      await page.unrouteAll();
+    }
+  });

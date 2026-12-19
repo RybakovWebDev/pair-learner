@@ -61,7 +61,10 @@ function layOut(track: HTMLElement, largest: number, smallest: number) {
   };
   let size = largest;
   track.style.setProperty("--label-size", size + "px");
-  while (size > smallest && rowWidth() > width + 0.5) {
+  // Smaller while the row would be wider than the switch, by the sum or by what the browser really lays out (a pixel or two
+  // more: in Safari a row that fit by the sum still scrolled by 2px, and a word that could all be seen was faded, 2026-12-19).
+  const tooWide = () => rowWidth() > width + 0.5 || lane.scrollWidth > lane.clientWidth;
+  while (size > smallest && tooWide()) {
     size = Math.max(smallest, size - 0.25);
     track.style.setProperty("--label-size", size + "px");
   }
@@ -73,7 +76,7 @@ function layOut(track: HTMLElement, largest: number, smallest: number) {
     track.style.setProperty("--fill-width", option.offsetWidth + "px");
   }
   const hidden = lane.scrollWidth - lane.clientWidth;
-  const scrolls = hidden > 1;
+  const scrolls = hidden > 0;
   track.toggleAttribute("data-scrolls", scrolls);
   if (scrolls && option) lane.scrollLeft = Math.max(0, Math.min(option.offsetLeft - (lane.clientWidth - option.offsetWidth) / 2, hidden));
   track.toggleAttribute("data-more-left", scrolls && lane.scrollLeft > 1);
@@ -120,8 +123,8 @@ function SegmentSwitch<Value extends string | number>({
     };
     const edges = () => {
       const hidden = lane.scrollWidth - lane.clientWidth;
-      track.toggleAttribute("data-more-left", hidden > 1 && lane.scrollLeft > 1);
-      track.toggleAttribute("data-more-right", hidden > 1 && lane.scrollLeft < hidden - 1);
+      track.toggleAttribute("data-more-left", hidden > 0 && lane.scrollLeft > 1);
+      track.toggleAttribute("data-more-right", hidden > 0 && lane.scrollLeft < hidden - 1);
     };
     again();
     const observer = new ResizeObserver(again);
@@ -153,7 +156,7 @@ function SegmentSwitch<Value extends string | number>({
     track.style.setProperty("--fill-x", `${option.offsetLeft}px`);
     track.style.setProperty("--fill-width", `${option.offsetWidth}px`);
     const hidden = lane.scrollWidth - lane.clientWidth;
-    if (hidden <= 1) return;
+    if (hidden <= 0) return;
     const left = Math.max(0, Math.min(option.offsetLeft - (lane.clientWidth - option.offsetWidth) / 2, hidden));
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     lane.scrollTo({ left, behavior: still ? "instant" : "smooth" });
