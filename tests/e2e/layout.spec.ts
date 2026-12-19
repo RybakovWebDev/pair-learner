@@ -852,7 +852,8 @@ test("a selected card's highlight is inside the card, where nothing can cut it o
 
 test("the theme's selector slides like the others, though everything else changes at once", async ({ page }) => {
   await page.goto("/settings");
-  const fill = page.getByRole("radiogroup", { name: "Theme" }).locator("> span").first();
+  // The fill is the switch's only hidden span (inside the row that can scroll, since 2026-12-19).
+  const fill = page.getByRole("radiogroup", { name: "Theme" }).locator("span[aria-hidden='true']").first();
   const left = () => fill.evaluate((el) => el.getBoundingClientRect().left);
   const start = await left();
   // Every position it's drawn at, from the click on.

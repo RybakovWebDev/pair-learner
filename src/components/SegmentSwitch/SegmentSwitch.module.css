@@ -1,9 +1,10 @@
 /* Like Apple's segmented control, in the site's colours. */
 .track {
+  /* The least room beside a word, from the edge of its segment: 9px from the pill's fill, which is 3px inside. */
+  --room: 12px;
   position: relative;
   height: 47px;
   width: 100%;
-  display: flex;
   flex-shrink: 0;
   background-color: var(--color-card);
   border-radius: 100px;
@@ -20,6 +21,62 @@
   height: 52px;
   border-radius: 0;
   border-bottom: 1px solid var(--color-background-secondary);
+}
+
+/* Equal segments, each at least as wide as the longest word with its room on both sides, and together at least as wide as
+   the switch. Where the words fit, that's the switch's width split equally, as it always was; where they don't (a long
+   language on a phone), the row gets wider and scrolls sideways, faded at a side with more (owner's choice, 2026-12-19).
+   CSS alone, so it's right before the scripts run; they only say where it fades. */
+.lane {
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.lane::-webkit-scrollbar {
+  display: none;
+}
+
+.track[data-scrolls] .lane {
+  overflow-x: auto;
+  /* The row itself fades, so nothing is drawn over the words (a layer over them left specks at the round edge). */
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent);
+  transition:
+    --fade-left 160ms ease-out,
+    --fade-right 160ms ease-out;
+}
+
+@property --fade-left {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-right {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+.track[data-more-left] .lane {
+  --fade-left: 36px;
+}
+
+.track[data-more-right] .lane {
+  --fade-right: 36px;
+}
+
+.row {
+  position: relative;
+  height: 100%;
+  width: max-content;
+  min-width: 100%;
+  display: grid;
+  grid-template-columns: repeat(var(--count), 1fr);
+  /* The fill at the last segment would otherwise reach a fraction of a pixel past the row and make it scroll by 1px. */
+  overflow: clip;
 }
 
 .fill {
@@ -49,13 +106,12 @@
 
 .option {
   position: relative;
-  padding: 0 0.25rem;
-  flex: 1;
-  min-width: 0;
+  padding: 0 var(--room);
   display: flex;
   justify-content: center;
   align-items: center;
-  font-size: 15px;
+  /* 15px, or smaller where the words don't fit, down to 13px (SegmentSwitch.tsx). */
+  font-size: var(--label-size, 15px);
   font-weight: 600;
   white-space: nowrap;
   color: var(--color-text);
@@ -159,6 +215,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .track[data-scrolls] .lane,
   .fill,
   .option,
   .option::after {

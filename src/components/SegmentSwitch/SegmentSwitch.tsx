@@ -1,5 +1,5 @@
 "use client";
-import { CSSProperties, useId } from "react";
+import { CSSProperties, useEffect, useId, useRef } from "react";
 
 import styles from "./SegmentSwitch.module.css";
 
@@ -19,6 +19,10 @@ interface SegmentSwitchProps<Value extends string | number> {
   onCard?: boolean;
 }
 
+/** The size of the words, and the least it may get to fit (owner's choice, 2026-12-19). */
+const LARGEST = 15;
+const SMALLEST = 13;
+
 /** Options side by side, with the chosen one filled. The fill slides to a new choice. */
 function SegmentSwitch<Value extends string | number>({
   label,
@@ -31,11 +35,94 @@ function SegmentSwitch<Value extends string | number>({
   onCard = false,
 }: SegmentSwitchProps<Value>) {
   const name = useId();
-  const position = { "--count": options.length, "--index": options.findIndex((o) => o.value === value) };
+  const index = options.findIndex((o) => o.value === value);
+  const position = { "--count": options.length, "--index": index };
   const isTabs = kind === "tabs";
+  const trackRef = useRef<HTMLDivElement>(null);
+  const laneRef = useRef<HTMLDivElement>(null);
+  const shownIndex = useRef<number | null>(null);
+
+  // Words are 15px. Where they don't fit with their room beside them, they get smaller, all of one switch alike, down to
+  // 13px; where that's still too wide, the row scrolls (CSS). This sets the size, says whether it scrolls and which sides
+  // have more, for the fades. Set on the elements directly, so neither scrolling nor a new size draws anything anew.
+  const titles = options.map((option) => option.title).join("\n");
+  useEffect(() => {
+    const track = trackRef.current;
+    const lane = laneRef.current;
+    const row = lane?.firstElementChild;
+    if (!track || !lane || !row) return;
+    const words = [...row.querySelectorAll<HTMLElement>("[data-option]")].map((option) => {
+      const range = document.createRange();
+      const text = [...option.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
+      if (text) range.selectNodeContents(text);
+      return range;
+    });
+    // (jsdom, in the unit tests, can't measure text: there the words stay 15px.)
+    const widest = () => Math.max(...words.map((word) => word.getBoundingClientRect?.().width ?? 0));
+    let fittedFor = -1;
+    const fit = () => {
+      const width = track.clientWidth;
+      if (width === fittedFor || words.length === 0) return;
+      fittedFor = width;
+      const room = parseFloat(getComputedStyle(track).getPropertyValue("--room")) || 12;
+      const each = width / words.length - 2 * room;
+      // Small sizes of the system font are relatively wider, so it's measured, not worked out.
+      let size = LARGEST;
+      track.style.setProperty("--label-size", `${size}px`);
+      while (size > SMALLEST && widest() > each) {
+        size = Math.max(SMALLEST, size - 0.25);
+        track.style.setProperty("--label-size", `${size}px`);
+      }
+    };
+    const update = () => {
+      const hidden = lane.scrollWidth - lane.clientWidth;
+      const scrolls = hidden > 1;
+      track.toggleAttribute("data-scrolls", scrolls);
+      track.toggleAttribute("data-more-left", scrolls && lane.scrollLeft > 1);
+      track.toggleAttribute("data-more-right", scrolls && lane.scrollLeft < hidden - 1);
+    };
+    const refresh = () => {
+      fit();
+      update();
+    };
+    refresh();
+    // The switch's width: its size anew. The row's width (a new size): only whether it scrolls.
+    const outer = new ResizeObserver(refresh);
+    outer.observe(lane);
+    const inner = new ResizeObserver(update);
+    inner.observe(row);
+    lane.addEventListener("scroll", update, { passive: true });
+    let isCurrent = true;
+    document.fonts?.ready.then(() => {
+      if (!isCurrent) return;
+      fittedFor = -1; // the font may have changed the words' widths
+      refresh();
+    });
+    return () => {
+      isCurrent = false;
+      outer.disconnect();
+      inner.disconnect();
+      lane.removeEventListener("scroll", update);
+    };
+  }, [titles]);
+
+  // The chosen one is in view: at once when the page opens, gliding when another is chosen.
+  useEffect(() => {
+    const lane = laneRef.current;
+    const option = lane?.querySelectorAll<HTMLElement>("[data-option]")[index];
+    const isFirst = shownIndex.current === null;
+    shownIndex.current = index;
+    if (!lane || !option || lane.scrollWidth - lane.clientWidth <= 1) return;
+    const inView = option.offsetLeft >= lane.scrollLeft && option.offsetLeft + option.offsetWidth <= lane.scrollLeft + lane.clientWidth;
+    if (inView && !isFirst) return;
+    const left = Math.max(0, Math.min(option.offsetLeft - (lane.clientWidth - option.offsetWidth) / 2, lane.scrollWidth - lane.clientWidth));
+    const still = isFirst || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    lane.scrollTo({ left, behavior: still ? "instant" : "smooth" });
+  }, [index]);
 
   return (
     <div
+      ref={trackRef}
       className={styles.track}
       role={isTabs ? "tablist" : "radiogroup"}
       aria-label={label}
@@ -43,33 +130,38 @@ function SegmentSwitch<Value extends string | number>({
       data-on-card={onCard || undefined}
       style={position as CSSProperties}
     >
-      <span className={styles.fill} aria-hidden='true' />
-      {options.map((option) =>
-        isTabs ? (
-          <button
-            key={option.value}
-            type='button'
-            role='tab'
-            className={styles.option}
-            aria-selected={option.value === value}
-            disabled={disabled}
-            onClick={() => onChange(option.value)}
-          >
-            {option.title}
-          </button>
-        ) : (
-          <label key={option.value} className={styles.option} data-selected={option.value === value || undefined}>
-            <input
-              type='radio'
-              name={name}
-              checked={option.value === value}
-              disabled={disabled}
-              onChange={() => onChange(option.value)}
-            />
-            {option.title}
-          </label>
-        ),
-      )}
+      <div ref={laneRef} className={styles.lane}>
+        <div className={styles.row}>
+          <span className={styles.fill} aria-hidden='true' />
+          {options.map((option) =>
+            isTabs ? (
+              <button
+                key={option.value}
+                type='button'
+                role='tab'
+                className={styles.option}
+                data-option
+                aria-selected={option.value === value}
+                disabled={disabled}
+                onClick={() => onChange(option.value)}
+              >
+                {option.title}
+              </button>
+            ) : (
+              <label key={option.value} className={styles.option} data-option data-selected={option.value === value || undefined}>
+                <input
+                  type='radio'
+                  name={name}
+                  checked={option.value === value}
+                  disabled={disabled}
+                  onChange={() => onChange(option.value)}
+                />
+                {option.title}
+              </label>
+            ),
+          )}
+        </div>
+      </div>
     </div>
   );
 }
