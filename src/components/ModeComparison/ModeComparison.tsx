@@ -61,7 +61,7 @@ function ModeComparison({ localAction, cloudAction }: { localAction: ReactNode; 
       <div className={styles.modes}>
         <div className={styles.mode}>
           <h3>{t("Local only")}</h3>
-          <p>{t("No account needed. Your words stay in this browser on this device, and are lost if its data is cleared.")}</p>
+          <p>{t("No account needed. Your words stay in this browser on this device, and are lost if its data is cleared. Safari can also delete them after 7 days without a visit.")}</p>
           {localAction}
         </div>
         <div className={styles.mode}>

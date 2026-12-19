@@ -69,7 +69,7 @@ function StartLocal({ look = "wide", text, icon }: { look?: "wide" | "plain"; te
         <p>{t("You can use all learning and editing features without an account.")}</p>
         <p>
           {t(
-            "Your words and tags won't sync or appear in another browser, browser profile or device. Clearing site data, losing browser storage or closing a private session can erase them.",
+            "Your words and tags won't sync or appear in another browser, browser profile or device. Clearing site data, losing browser storage or closing a private session can erase them. Safari can also delete them after 7 days without a visit, unless you add this site to your Home Screen or Dock.",
           )}
         </p>
         <p>{t("Export a backup to keep a copy or move it manually. Sign in if you want automatic sync.")}</p>
