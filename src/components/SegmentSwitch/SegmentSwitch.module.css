@@ -23,13 +23,15 @@
   border-bottom: 1px solid var(--color-background-secondary);
 }
 
-/* Equal segments where they can be, none narrower than its word with its room on both sides, and together at least as wide
-   as the switch. Where the words fit, that's the switch's width split equally, as it always was; where a long word needs
-   more, it takes what it needs and the others share the rest; where even that doesn't fit (a long language on a phone),
-   every word has just its room and the row scrolls sideways, faded at a side with more (owner's choice, 2026-12-19; equal
-   segments there put a lot of room between two short words). CSS alone, so it's right before the scripts run; they place
-   the fill, set the size of the words and say where it fades. */
+/* Every segment at least an equal share of the switch, and none narrower than its word with its room on both sides. Where
+   the words fit, that's the switch's width split equally, as it always was; a long word takes what it needs; where they
+   don't fit (a long language on a phone), the row scrolls sideways, faded at a side with more, and a tapped word comes to
+   the middle (owner's choices, 2026-12-19: segments as wide as the longest word put a lot of room between two short words,
+   and ones that just hugged a short word looked tiny). CSS alone, so it's right before the scripts run; they place the
+   fill, set the size of the words and say where it fades. */
 .lane {
+  /* For the equal share: 100cqi is the switch's width. */
+  container-type: inline-size;
   height: 100%;
   overflow-x: hidden;
   overflow-y: hidden;
@@ -76,8 +78,8 @@
   width: max-content;
   min-width: 100%;
   display: flex;
-  /* The fill at the last segment would otherwise reach a fraction of a pixel past the row and make it scroll by 1px. */
-  overflow: clip;
+  /* Nothing is clipped here: WebKit makes the row only as wide as the switch, with the segments reaching out of it, and
+     the row scrolls by what reaches out. */
 }
 
 .fill {
@@ -115,7 +117,8 @@
 
 .option {
   position: relative;
-  flex: 1 0 0;
+  flex: 1 0 auto;
+  width: calc(100cqi / var(--count));
   min-width: max-content;
   padding: 0 var(--room);
   display: flex;

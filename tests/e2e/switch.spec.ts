@@ -35,12 +35,14 @@ async function expectRoomBesideEveryWord(group: Locator, where: string) {
   }
 }
 
-/** Room beside every word in a row that scrolls: all the same, so neighbouring words are as far apart everywhere (2026-12-19:
- * equal segments put a lot of room between two short words when the row was scrolled to its end). */
-async function expectEvenRoom(group: Locator, where: string) {
+/** Segments in a row that scrolls: a short word's as wide as an equal share of the switch, so it has the same pill as when
+ * everything fits (owner, 2026-12-19: one that just hugged its word looked tiny); a long word's just its word with its room
+ * (equal segments as wide as the longest word put a lot of room between two short words). */
+async function expectSegmentsByWord(group: Locator, where: string) {
+  const share = (await group.boundingBox())!.width / 4;
   for (const o of await measure(group)) {
-    expect(o.wordLeft - o.left, `${where} ${o.name} left`).toBeCloseTo(3 + ROOM, 0);
-    expect(o.right - o.wordRight, `${where} ${o.name} right`).toBeCloseTo(3 + ROOM, 0);
+    const needs = o.wordRight - o.wordLeft + 2 * (3 + ROOM);
+    expect(o.right - o.left, `${where} ${o.name}`).toBeCloseTo(Math.max(share, needs), 0);
   }
 }
 
@@ -79,22 +81,22 @@ for (const width of [320, 375, 390]) {
   });
 }
 
-test("in a row that scrolls, every word has the same room beside it, also scrolled to an end", async ({ page }) => {
-  // Wider, a long word takes what it needs and the others share the rest, so Dutch fits without scrolling.
-  await page.setViewportSize({ width: 440, height: 800 });
+test("in a row that scrolls, a short word has an equal share and a long one its room, also scrolled to an end", async ({ page }) => {
+  // Wide enough, a long word takes what it needs and the short ones keep their share, so Dutch fits without scrolling.
+  await page.setViewportSize({ width: 520, height: 800 });
   await page.goto("/nl");
   await expect.poll(async () => (await scrollState(demoSwitch(page))).scrolls).toBe(false);
-  await expectRoomBesideEveryWord(demoSwitch(page), "nl 440");
+  await expectRoomBesideEveryWord(demoSwitch(page), "nl 520");
 
   for (const width of [320, 375]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/nl");
     const group = demoSwitch(page);
     await expect.poll(async () => (await scrollState(group)).scrolls).toBe(true);
-    await expectEvenRoom(group, `nl ${width}`);
+    await expectSegmentsByWord(group, `nl ${width}`);
     await group.getByText("Wetenschap").click();
     await page.waitForTimeout(600);
-    await expectEvenRoom(group, `nl ${width} at the end`);
+    await expectSegmentsByWord(group, `nl ${width} at the end`);
     // The fill is under the chosen word, as wide as its segment.
     const [fill, chosen] = await group.evaluate((el) => [el.querySelector("span[aria-hidden='true']")!, el.querySelector("[data-selected]")!].map((e) => {
       const r = e.getBoundingClientRect();
@@ -102,6 +104,35 @@ test("in a row that scrolls, every word has the same room beside it, also scroll
     }));
     expect(fill.left, `nl ${width}`).toBeCloseTo(chosen.left, 0);
     expect(fill.width, `nl ${width}`).toBeCloseTo(chosen.width, 0);
+  }
+});
+
+// Owner, 2026-12-19: a word tapped near an edge stayed there, and nothing showed that there was more beyond it.
+test("a tapped word in a row that scrolls comes to the middle, as far as the row goes", async ({ page }) => {
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/nl");
+    const group = demoSwitch(page);
+    await expect.poll(async () => (await scrollState(group)).scrolls).toBe(true);
+    // Where the row is, and where it would be with the tapped word in the middle (or at an end of the row).
+    const place = (word: string) =>
+      group.evaluate((el, word) => {
+        const option = [...el.querySelectorAll<HTMLElement>("label")].find((l) => l.textContent?.trim() === word)!;
+        const lane = [...el.querySelectorAll<HTMLElement>("*")].find((e) => getComputedStyle(e).overflowX === "auto")!;
+        const most = lane.scrollWidth - lane.clientWidth;
+        const middle = option.offsetLeft - (lane.clientWidth - option.offsetWidth) / 2;
+        return { at: lane.scrollLeft, wanted: Math.max(0, Math.min(middle, most)) };
+      }, word);
+    for (const word of ["Duits", "Hoofdsteden", "Emoji", "Hoofdsteden", "Wetenschap", "Duits"]) {
+      await group.getByText(word, { exact: true }).click();
+      await page.waitForTimeout(700);
+      const { at, wanted } = await place(word);
+      expect(at, `${width}px ${word}`).toBeCloseTo(wanted, -0.5);
+    }
+    // The third of four in the middle: the fourth shows beside it, and the row fades there.
+    await group.getByText("Hoofdsteden").click();
+    await page.waitForTimeout(700);
+    expect((await scrollState(group)).right, `${width}px`).toBe(true);
   }
 });
 

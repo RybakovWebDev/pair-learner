@@ -76,18 +76,20 @@ function SegmentSwitch<Value extends string | number>({
       return range;
     });
     // (jsdom, in the unit tests, can't measure text: there the words stay 15px.)
-    const allWords = () => words.reduce((sum, word) => sum + (word.getBoundingClientRect?.().width ?? 0), 0);
+    const wordWidth = (word: Range) => word.getBoundingClientRect?.().width ?? 0;
     let fittedFor = -1;
     const fit = () => {
       const width = track.clientWidth;
       if (width === fittedFor || words.length === 0) return;
       fittedFor = width;
       const room = parseFloat(getComputedStyle(track).getPropertyValue("--room")) || 12;
-      const space = width - 2 * room * words.length;
+      const share = width / words.length;
+      // The row's width: each segment an equal share, or its word with its room where that's wider (the CSS).
+      const rowWidth = () => words.reduce((sum, word) => sum + Math.max(share, wordWidth(word) + 2 * room), 0);
       // Small sizes of the system font are relatively wider, so it's measured, not worked out.
       let size = LARGEST;
       track.style.setProperty("--label-size", `${size}px`);
-      while (size > SMALLEST && allWords() > space) {
+      while (size > SMALLEST && rowWidth() > width + 0.5) {
         size = Math.max(SMALLEST, size - 0.25);
         track.style.setProperty("--label-size", `${size}px`);
       }
@@ -128,7 +130,8 @@ function SegmentSwitch<Value extends string | number>({
     };
   }, [titles]);
 
-  // The fill slides to the chosen one, which comes into view: at once when the page opens, gliding when another is chosen.
+  // The fill slides to the chosen one, which comes to the middle where the row scrolls, as far as the row goes, so a word
+  // tapped near an edge shows what's beyond it: at once when the page opens, gliding when another is chosen.
   useEffect(() => {
     const lane = laneRef.current;
     const option = lane?.querySelectorAll<HTMLElement>("[data-option]")[index];
@@ -137,8 +140,6 @@ function SegmentSwitch<Value extends string | number>({
     indexRef.current = index;
     placeFill(index, isFirst);
     if (!lane || !option || lane.scrollWidth - lane.clientWidth <= 1) return;
-    const inView = option.offsetLeft >= lane.scrollLeft && option.offsetLeft + option.offsetWidth <= lane.scrollLeft + lane.clientWidth;
-    if (inView && !isFirst) return;
     const left = Math.max(0, Math.min(option.offsetLeft - (lane.clientWidth - option.offsetWidth) / 2, lane.scrollWidth - lane.clientWidth));
     const still = isFirst || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     lane.scrollTo({ left, behavior: still ? "instant" : "smooth" });
