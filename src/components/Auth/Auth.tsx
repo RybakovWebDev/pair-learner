@@ -224,7 +224,7 @@ function Auth({ openButtonText, look = "small" }: AuthProps) {
 
   return (
     <LazyMotion features={loadFeatures}>
-      <button type='button' className={look === "plain" ? undefined : styles.openButton} data-look={look} onClick={open}>
+      <button type='button' className={look === "plain" ? undefined : styles.openButton} data-look={look} data-opens-sign-in onClick={open}>
         {look !== "small" && <UserPlus size={look === "plain" ? 24 : 20} />}
         {openButtonText}
       </button>

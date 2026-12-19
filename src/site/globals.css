@@ -74,10 +74,16 @@ main {
 }
 
 /* Until it's known who this is, both versions are on the page. The cookie says which to show: see firstPaint.ts.
-   "signed-in" is for pages with a library: an account's, or this browser's ("Local only", data-local). */
+   "signed-in" is for pages with a library: an account's, or this browser's ("Local only", data-local); "local" only for the
+   latter. "pairs" / "no-pairs": whether the library had pairs at the last visit (data-no-pairs). "no-account": not signed in, with or
+   without "Local only". */
 html:not([data-signed-in], [data-local]) [data-if="signed-in"],
 html:is([data-signed-in], [data-local]) [data-if="signed-out"],
-html[data-local]:not([data-signed-in]) [data-if][data-account] {
+html[data-local]:not([data-signed-in]) [data-if][data-account],
+html:not([data-local]) [data-if="local"],
+html[data-signed-in] [data-if="no-account"],
+html[data-no-pairs] [data-if="pairs"],
+html:not([data-no-pairs]) [data-if="no-pairs"] {
   display: none !important;
 }
 

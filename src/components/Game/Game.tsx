@@ -13,7 +13,8 @@ import { SectionCard, SectionNote, SectionRow } from "../Section";
 import RoundSettings from "./RoundSettings";
 
 import { useLibrary } from "@/contexts/LibraryContext";
-import { INFINITE_ROUND, initialLearnState, learnReducer, playablePairs, rows, shortage } from "@/game/learnScreen";
+import { libraryKindNow, pairsLastTime, rememberPairCount } from "@/data/pairCount";
+import { INFINITE_ROUND, initialLearnState, learnReducer, MINIMUM_PAIRS, playablePairs, rows, shortage } from "@/game/learnScreen";
 import { useGlide } from "@/hooks/useGlide";
 import { useGameOptions } from "@/hooks/useGameOptions";
 import { useHydrated } from "@/hooks/useHydrated";
@@ -21,12 +22,13 @@ import { readPersisted, writePersisted } from "@/hooks/usePersistentState";
 import { hasModifier, isTyping, keyName } from "@/utils/keyboard";
 import { formatTime } from "@/utils/helpers";
 import { useI18n } from "@/i18n/I18n";
+import type { Pair } from "@/constants";
 
 /** The Learn page. Between rounds it has the round's settings, Start and the board last, so changing the number of rows
  * moves nothing else. A round has the screen to itself: the counters, the board, and Stop in reach of the thumbs. */
 function Game() {
   const { t } = useI18n();
-  const { library, loading: userLoading } = useLibrary();
+  const { library, mode, loading: userLoading } = useLibrary();
   const router = useRouter();
   const [state, dispatch] = useReducer(learnReducer, null, () => initialLearnState(readPersisted("pl-row-count", 5)));
   const { showSparkles, endlessMode, fasterRefills, mixColumns, showMistakes, fastAnimations } = useGameOptions();
@@ -37,8 +39,16 @@ function Game() {
   const playable = useMemo(() => playablePairs(pairs, tags, untickedTags), [pairs, tags, untickedTags]);
   const { options: rowOptions, count: rowCount } = rows(state.rowCount, playable.length, endlessMode);
   const isWaiting = userLoading || state.isLoading;
-  const short = isWaiting ? null : shortage(pairs, playable, tags, untickedTags);
   const hydrated = useHydrated();
+  // While the words are loading, the number of pairs at the last visit says which page to draw: with too few, the way to
+  // add them, which then stays (it was a board and Start that went again, and the settings moved, 2026-12-19). In "Local
+  // only" or not, as the first-paint script found (`data-local`) until it's known.
+  const pairsBefore = hydrated ? pairsLastTime(libraryKindNow(mode)) : undefined;
+  const short = isWaiting
+    ? pairsBefore !== undefined && pairsBefore < MINIMUM_PAIRS
+      ? shortage(new Array<Pair>(pairsBefore), [], [], [])
+      : null
+    : shortage(pairs, playable, tags, untickedTags);
 
   const load = useCallback(async () => {
     if (!library) return;
@@ -52,7 +62,8 @@ function Game() {
     const loaded = pairsResponse.data.map((pair) => ({ ...pair, tag_ids: pair.tag_ids ?? [] }));
     dispatch({ type: "loaded", pairs: loaded, tags: tagsResponse.data });
     writePersisted("pl-has-tags", tagsResponse.data.length > 0); // so the next visit keeps room for their row meanwhile
-  }, [library]);
+    if (mode) rememberPairCount(mode, loaded.length);
+  }, [library, mode]);
 
   // Loaded once for each library: signing in on this page (from "Local only") brings the account's words.
   const loadedLibrary = useRef<typeof library>(null);
@@ -67,6 +78,20 @@ function Game() {
   }, [library, userLoading, router, load]);
 
   const { ref: pageRef, measure, glide } = useGlide();
+
+  // Parts fade in when they arrive (a round's result, the card that asks for tags), not when the page opens: on a reload
+  // every part is new, and the whole page faded in (2026-12-19). So the fade of what's there when the page first shows,
+  // and again when its words have come, is over at once, before it's drawn.
+  const openingDone = useRef(false);
+  useLayoutEffect(() => {
+    if (openingDone.current || !hydrated) return;
+    // (jsdom, in the unit tests, has no animations.)
+    for (const animation of pageRef.current?.getAnimations?.({ subtree: true }) ?? []) {
+      const name = (animation as Partial<CSSAnimation>).animationName;
+      if (name?.includes("appear")) animation.finish();
+    }
+    if (!isWaiting) openingDone.current = true;
+  });
   const isTimed = roundLength !== INFINITE_ROUND;
   useEffect(() => {
     if (!isGameRunning || !isTimed) return;

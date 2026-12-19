@@ -7,7 +7,6 @@ import styles from "./Header.module.css";
 import Auth from "../Auth";
 import DarkmodeToggle from "../DarkmodeToggle";
 import LanguageMenu from "../LanguageMenu";
-import Spinner from "../Spinner";
 import TabBar from "../TabBar";
 
 import { MENU_ITEMS } from "@/constants";
@@ -38,14 +37,13 @@ function Header() {
       <div className={styles.end}>
         <LanguageMenu look='icon' />
         <DarkmodeToggle />
-        {!user &&
-          (loading ? (
-            <div data-if={onlyIf("signed-out", true)}>
-              <Spinner margin='0' height='30px' width='30px' borderWidth='2px' />
-            </div>
-          ) : (
+        {/* Until it's known who this is, the button is there unless there's a sign-in cookie: in "Local only" the space
+            stayed empty, and it came a moment later, moving the buttons beside it (2026-12-19). */}
+        {!user && (
+          <div className={styles.signIn} data-if={loading ? "no-account" : undefined}>
             <Auth openButtonText={t("Sign in")} />
-          ))}
+          </div>
+        )}
       </div>
     </header>
   );

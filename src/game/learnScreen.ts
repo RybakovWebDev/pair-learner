@@ -5,7 +5,7 @@ import { type Pair, rowCountOptions, type Tag } from "@/constants";
 
 /** The round-length slider's last stop: no time limit. */
 export const INFINITE_ROUND = 210;
-const MINIMUM_PAIRS = 5;
+export const MINIMUM_PAIRS = 5;
 
 export interface LearnState {
   isLoading: boolean;

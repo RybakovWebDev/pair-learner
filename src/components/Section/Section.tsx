@@ -15,9 +15,10 @@ export function Section({ title, children }: { title?: string; children: ReactNo
 /** A filled card; lines separate its rows (`SectionRow`). */
 export const SectionCard = ({ children }: { children: ReactNode }) => <div className={styles.card}>{children}</div>;
 
-/** `dense` is for a row that holds one line, such as a switch. */
-export const SectionRow = ({ children, dense }: { children: ReactNode; dense?: boolean }) => (
-  <div className={styles.row} data-dense={dense || undefined}>
+/** `dense` is for a row that holds one line, such as a switch. `onlyIf`: shown only where the first-paint script found it
+ * fits, until the page knows (`utils/onlyIf.ts`). */
+export const SectionRow = ({ children, dense, onlyIf }: { children: ReactNode; dense?: boolean; onlyIf?: "local" }) => (
+  <div className={styles.row} data-dense={dense || undefined} data-if={onlyIf}>
     {children}
   </div>
 );

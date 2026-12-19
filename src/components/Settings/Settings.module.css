@@ -15,8 +15,9 @@
 }
 
 /* The height of the game options, until the browser knows what was chosen. */
-.placeholder {
-  height: 20.25rem;
+/* The game options before the saved ones are known: there, holding their room, but not seen. */
+.unknown {
+  visibility: hidden;
 }
 
 /* ---- About ---- */

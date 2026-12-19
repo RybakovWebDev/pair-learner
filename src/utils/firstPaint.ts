@@ -1,5 +1,5 @@
 import { BAR_COLORS, THEMES } from "@/constants";
-import { LOCAL_COOKIE } from "@/data/localMode";
+import { LOCAL_COOKIE, PAIR_COUNT_KEY } from "@/data/localMode";
 import { DEFAULT_LANG, LANG_COOKIE, LANGUAGES, segmentOf } from "@/i18n/languages";
 
 // Every visitor gets the same files, so the pages don't know the theme, the language chosen or who is signed in. This script
@@ -33,8 +33,14 @@ export const FIRST_PAINT_SCRIPT = `(function () {
     var html = document.documentElement;
     var theme = (document.cookie.match(new RegExp(${JSON.stringify(themeCookie)})) || [])[1] || "dark";
     html.setAttribute("data-color-theme", theme);
-    if (new RegExp(${JSON.stringify(sessionCookie)}).test(document.cookie)) html.setAttribute("data-signed-in", "");
-    else if (new RegExp(${JSON.stringify(localCookie)}).test(document.cookie)) html.setAttribute("data-local", "");
+    var kind = null;
+    if (new RegExp(${JSON.stringify(sessionCookie)}).test(document.cookie)) html.setAttribute("data-signed-in", ""), (kind = "cloud");
+    else if (new RegExp(${JSON.stringify(localCookie)}).test(document.cookie)) html.setAttribute("data-local", ""), (kind = "local");
+    // A library that had no pairs at the last visit (data/pairCount.ts): the Word Editor says so at once, not after rows of
+    // placeholders.
+    try {
+      if (kind && JSON.parse(localStorage.getItem("${PAIR_COUNT_KEY}") || "{}")[kind] === 0) html.setAttribute("data-no-pairs", "");
+    } catch (e) {}
     var isLight = theme === "light" || (theme === "auto" && matchMedia("(prefers-color-scheme: light)").matches);
     var bar = document.createElement("meta");
     bar.name = "theme-color";

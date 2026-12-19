@@ -66,8 +66,9 @@ function HelpAndImport({ library, isOff, isImporting, onImportingChange, onImpor
 
   return (
     <SectionCard>
-      {library?.kind === "local" && (
-        <SectionRow>
+      {/* Only in "Local only". Until the library is known, it's on the page for the CSS to show (it came a moment late). */}
+      {(library === null || library?.kind === "local") && (
+        <SectionRow onlyIf={library === null ? "local" : undefined}>
           <p className={styles.localNote}>
             {rich(t("Saved in this browser only. <link>Back up your words</link> to keep a copy."), {
               link: (text) => <Link href='/account'>{text}</Link>,

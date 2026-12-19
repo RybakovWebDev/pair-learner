@@ -31,6 +31,11 @@
   border-top: 1px solid var(--color-divider);
 }
 
+/* After a row that's only for "Local only" and hidden (it's someone else), no line: it would be at the card's top. */
+:global(html:not([data-local])) .row[data-if="local"] + .row {
+  border-top: none;
+}
+
 .note {
   font-size: 14px;
   line-height: 1.4;

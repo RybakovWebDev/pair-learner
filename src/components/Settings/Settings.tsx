@@ -45,7 +45,17 @@ function Settings() {
       </Section>
 
       <Section title={t("Game")}>
-        <SectionCard>{hydrated ? <GameOptions /> : <div className={styles.placeholder} />}</SectionCard>
+        <SectionCard>
+          {hydrated ? (
+            <GameOptions />
+          ) : (
+            // The saved choices are only known in the browser. Until then the same rows, unseen, keep exactly their room
+            // (a placeholder of one height was shorter in most languages, and the About section moved, 2026-12-19).
+            <div className={styles.unknown} aria-hidden='true' inert>
+              <GameOptionsRows options={UNKNOWN_OPTIONS} />
+            </div>
+          )}
+        </SectionCard>
       </Section>
 
       <Section title={t("About")}>
@@ -55,9 +65,27 @@ function Settings() {
   );
 }
 
-function GameOptions() {
+const GameOptions = () => <GameOptionsRows options={useGameOptions()} />;
+
+const nothing = () => {};
+/** The rows before the saved choices are known: all off, and nothing can be changed (they aren't seen either). */
+const UNKNOWN_OPTIONS: ReturnType<typeof useGameOptions> = {
+  endlessMode: false,
+  setEndlessMode: nothing,
+  fasterRefills: false,
+  setFasterRefills: nothing,
+  mixColumns: false,
+  setMixColumns: nothing,
+  showMistakes: false,
+  setShowMistakes: nothing,
+  showSparkles: false,
+  setShowSparkles: nothing,
+  fastAnimations: false,
+  setFastAnimations: nothing,
+};
+
+function GameOptionsRows({ options }: { options: ReturnType<typeof useGameOptions> }) {
   const { t } = useI18n();
-  const options = useGameOptions();
 
   return (
     <>

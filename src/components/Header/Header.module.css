@@ -70,3 +70,8 @@
 :global(body):has([data-round]) .header {
   display: none;
 }
+
+/* Only says when the sign-in button is shown (data-if); in the row it's as if it weren't there. */
+.signIn {
+  display: contents;
+}

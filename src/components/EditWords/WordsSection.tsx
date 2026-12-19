@@ -14,6 +14,8 @@ import SearchField from "./SearchField";
 import Skeleton from "./Skeleton";
 
 import { useListGlide } from "@/hooks/useListGlide";
+import { useLibrary } from "@/contexts/LibraryContext";
+import { rememberPairCount } from "@/data/pairCount";
 import type { EditorState, EditorTag, WordEditorStore } from "@/editor/wordEditorStore";
 import { useI18n } from "@/i18n/I18n";
 
@@ -34,6 +36,13 @@ function WordsSection({ store, state, isImporting, controlsRef, onCreateTag, cur
   const [newKey, setNewKey] = useState<string | null>(null);
   const isReady = status === "ready";
   const shown = results ?? browse;
+  // An empty library says so at once while it loads, rather than after placeholder rows (2026-12-19): both are on the page
+  // and the CSS shows one, by the number of pairs at the last visit (the first-paint script's `data-no-pairs`). It's
+  // remembered whenever it changes, for Learn and this page.
+  const { mode } = useLibrary();
+  useEffect(() => {
+    if (isReady && mode) rememberPairCount(mode, totalCount);
+  }, [isReady, mode, totalCount]);
   const isOff = !isReady || isImporting || query !== "" || store.isAdding;
 
   // A new card starts with the cursor in its first word.
@@ -81,7 +90,14 @@ function WordsSection({ store, state, isImporting, controlsRef, onCreateTag, cur
       {status === "failed" ? (
         <LoadFailed onRetry={store.load} />
       ) : !isReady ? (
-        <Skeleton kind='pairs' />
+        <>
+          <div data-if='pairs'>
+            <Skeleton kind='pairs' />
+          </div>
+          <p className={styles.nothing} data-if='no-pairs'>
+            {t("No word pairs yet.")}
+          </p>
+        </>
       ) : shown.length > 0 ? (
         <Cards
           store={store}
