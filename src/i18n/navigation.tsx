@@ -11,9 +11,13 @@ import { splitPath } from "./languages";
 
 const inLang = (href: (path: string) => string, to: string) => (to.startsWith("/") ? href(to) : to);
 
-export function Link({ href: to, ...rest }: ComponentProps<typeof NextLink> & { href: string }) {
+/** No page is loaded ahead. Next.js does that for every link in view, and a page that was opened while its data was
+ * still on the way stayed empty for good: the tab bar with nothing under it, until a reload (seen by the owner on an
+ * iPhone, and in WebKit about 7 times in 8 with page data 1.5 s late and a tab tapped 2.5 s after opening, 2026-12-19).
+ * A page's data is a few kB and is fetched when its link is tapped. */
+export function Link({ href: to, prefetch = false, ...rest }: ComponentProps<typeof NextLink> & { href: string }) {
   const { href } = useI18n();
-  return <NextLink href={inLang(href, to)} {...rest} />;
+  return <NextLink href={inLang(href, to)} prefetch={prefetch} {...rest} />;
 }
 
 export function useRouter() {

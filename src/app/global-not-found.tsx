@@ -14,7 +14,7 @@ export default function GlobalNotFound() {
       <main className={styles.main}>
         <h1>Page not found</h1>
         <p>This page doesn’t exist.</p>
-        <Link href='/'>Go to the home page</Link>
+        <Link prefetch={false} href='/'>Go to the home page</Link>
       </main>
     </SiteLayout>
   );

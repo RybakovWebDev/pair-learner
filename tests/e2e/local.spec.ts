@@ -466,7 +466,7 @@ test.describe("the tour on a slow connection", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   // The tab bar appears as the tour starts and used to load its pages ahead at that moment. Going to one of them just
-  // then, with the page data slow to arrive, left that page empty (found 2026-12-18; the bar doesn't load ahead in a tour).
+  // then, with the page data slow to arrive, left that page empty (found 2026-12-18; no link loads ahead since 2026-12-19).
   test("every page is there, however quickly Next is pressed", async ({ page }) => {
     await page.route(/\.txt/, async (route) => {
       await new Promise((done) => setTimeout(done, 1500));
@@ -479,6 +479,62 @@ test.describe("the tour on a slow connection", () => {
       await card.getByRole("button", { name: "Next" }).click();
       await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     }
+  });
+});
+
+// A page opened while it was being loaded ahead, with its data slow to arrive, stayed empty for good: only the tab bar,
+// until a reload. The owner saw it on an iPhone now and then; in WebKit it came about 7 times in 8 with the data 1.5 s
+// late and a tab tapped 2.5 s after opening (2026-12-19). No link loads its page ahead any more.
+test.describe("pages on a slow connection", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  const pageData = (url: string) => /\.txt(\?|$)/.test(url);
+
+  test("no page is loaded ahead: a page's data is asked for when its link is tapped", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (request) => pageData(request.url()) && asked.push(new URL(request.url()).pathname));
+    await startLocal(page);
+    asked.length = 0;
+    for (const path of ["/learn", "/edit", "/account", "/settings", "/"]) {
+      await page.goto(path);
+      await page.mouse.move(200, 300);
+      await page.waitForTimeout(1500);
+    }
+    expect(asked).toEqual([]);
+    await page.goto("/learn");
+    await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Words" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Word Editor" })).toBeVisible();
+    expect(asked.some((path) => path.includes("edit"))).toBe(true);
+  });
+
+  for (const wait of [0, 2500]) {
+    test(`every tab's page is there when tapped ${wait} ms after opening, with page data 1.5 s late`, async ({ page }) => {
+      await startLocal(page);
+      await page.route(/\.txt/, async (route) => {
+        await new Promise((done) => setTimeout(done, 1500));
+        await route.continue();
+      });
+      await page.goto("/learn");
+      await page.waitForTimeout(wait);
+      for (const [tab, title] of [["Words", "Word Editor"], ["Account", "Account"], ["Settings", "Settings"], ["Learn", "Learn"], ["Words", "Word Editor"]]) {
+        await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: tab }).click({ noWaitAfter: true });
+        // At once: the tapped tab is lit. Then its page.
+        await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: tab })).toHaveAttribute("data-here", "true");
+        await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+      }
+    });
+  }
+
+  test("a link in a page leads to its page too", async ({ page }) => {
+    await startLocal(page);
+    await page.route(/\.txt/, async (route) => {
+      await new Promise((done) => setTimeout(done, 1500));
+      await route.continue();
+    });
+    await page.goto("/learn");
+    await page.waitForTimeout(2500);
+    await page.getByRole("link", { name: /Add your own words/ }).click({ noWaitAfter: true });
+    await expect(page.getByRole("heading", { level: 1, name: "Word Editor" })).toBeVisible();
   });
 });
 
