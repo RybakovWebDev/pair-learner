@@ -625,5 +625,7 @@
   "starter.tag.time": "Zeit und Zahlen",
   "starter.tag.town": "In der Stadt",
   "starter.tag.travel": "Reisen",
-  "starter.tag.verbs": "Häufige Verben"
+  "starter.tag.verbs": "Häufige Verben",
+  "Twice in the file": "Doppelt in der Datei",
+  "Your account couldn't be reached, so nothing was changed. Replacing needs a connection: connect to the internet and try again.": "Dein Konto war nicht erreichbar, deshalb wurde nichts geändert. Zum Ersetzen brauchst du eine Verbindung: Verbinde dich mit dem Internet und versuche es noch einmal."
 }

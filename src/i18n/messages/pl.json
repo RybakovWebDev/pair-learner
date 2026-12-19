@@ -665,5 +665,7 @@
   "starter.tag.time": "Czas i liczby",
   "starter.tag.town": "W mieście",
   "starter.tag.travel": "Podróże",
-  "starter.tag.verbs": "Czasowniki"
+  "starter.tag.verbs": "Czasowniki",
+  "Twice in the file": "Powtórzone w pliku",
+  "Your account couldn't be reached, so nothing was changed. Replacing needs a connection: connect to the internet and try again.": "Nie udało się połączyć z kontem, więc nic nie zostało zmienione. Zastąpienie wymaga połączenia: połącz się z internetem i spróbuj ponownie."
 }

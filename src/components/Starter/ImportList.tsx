@@ -43,6 +43,10 @@ function ImportList({ isOpen, library, onClose, onImported }: ImportListProps) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Whether the message is about a chosen file: it then shows under that button, in its card, not under the pasted
+   * text (2026-12-20: under the last button it was below the edge of a phone's screen). */
+  const [isAboutFile, setIsAboutFile] = useState(false);
+  const errorRef = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<Picked | null>(null);
   const [progress, setProgress] = useState<{ saved: number; total: number } | null>(null);
   const [example, setExample] = useState<string[] | null>(null);
@@ -62,8 +66,16 @@ function ImportList({ isOpen, library, onClose, onImported }: ImportListProps) {
     };
   }, [lang]);
 
-  const read = async (file: File) => {
+  // Into view, once the card has grown for it.
+  useEffect(() => {
+    if (!error || preview) return;
+    const timer = setTimeout(() => errorRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 320);
+    return () => clearTimeout(timer);
+  }, [error, preview]);
+
+  const read = async (file: File, fromFile = false) => {
     setError(null);
+    setIsAboutFile(fromFile);
     setBusy(true);
     // A whole library (from Export library) is restored on the Account page, which keeps its tags and words exactly.
     if (/\.xlsx$/i.test(file.name) && (await readLibraryFile(file)).kind === "library") {
@@ -84,7 +96,7 @@ function ImportList({ isOpen, library, onClose, onImported }: ImportListProps) {
     const input = event.target;
     const file = input.files?.[0];
     input.value = "";
-    if (file) void read(file);
+    if (file) void read(file, true);
   };
 
   const save = async () => {
@@ -104,6 +116,16 @@ function ImportList({ isOpen, library, onClose, onImported }: ImportListProps) {
         : { text: result.error ?? "", isError: true, hasNotes: true, insertedPairs },
     );
     onClose();
+  };
+
+  /** The message in its card, which grows for it while the text fades in. Always there, so that it can be announced. */
+  const message = (aboutFile: boolean) => {
+    const shown = !!error && isAboutFile === aboutFile;
+    return (
+      <div className={styles.grow} data-open={shown} aria-live='polite' ref={shown ? errorRef : undefined}>
+        <div>{shown && <p className={styles.error}>{error}</p>}</div>
+      </div>
+    );
   };
 
   const count = preview?.pairs.length ?? 0;
@@ -175,6 +197,7 @@ function ImportList({ isOpen, library, onClose, onImported }: ImportListProps) {
                 <ActionButton icon={<FileIcon size={20} />} busy={busy} onClick={() => fileRef.current?.click()}>
                   {t("Choose CSV or Excel")}
                 </ActionButton>
+                {message(true)}
               </SectionRow>
             </SectionCard>
           </Section>
@@ -203,12 +226,10 @@ function ImportList({ isOpen, library, onClose, onImported }: ImportListProps) {
                 <ActionButton icon={<Eye size={20} />} disabled={text.trim() === ""} busy={busy} onClick={() => void read(pastedFile(text))}>
                   {t("Preview")}
                 </ActionButton>
+                {message(false)}
               </SectionRow>
             </SectionCard>
           </Section>
-          <div aria-live='polite' className={styles.status}>
-            {error && <p className={styles.error}>{error}</p>}
-          </div>
         </>
       )}
     </Sheet>

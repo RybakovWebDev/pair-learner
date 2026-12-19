@@ -625,5 +625,7 @@
   "starter.tag.time": "Tijd & getallen",
   "starter.tag.town": "In de stad",
   "starter.tag.travel": "Reizen",
-  "starter.tag.verbs": "Werkwoorden"
+  "starter.tag.verbs": "Werkwoorden",
+  "Twice in the file": "Dubbel in het bestand",
+  "Your account couldn't be reached, so nothing was changed. Replacing needs a connection: connect to the internet and try again.": "Je account was niet bereikbaar, dus er is niets gewijzigd. Vervangen kan alleen met een verbinding: maak verbinding met internet en probeer het opnieuw."
 }

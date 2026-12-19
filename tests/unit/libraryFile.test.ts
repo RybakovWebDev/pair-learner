@@ -85,7 +85,8 @@ describe("restoring", () => {
       tags: [],
     };
     const plan = planMerge(file, { pairs: pairs!, tags: tags! });
-    expect(plan).toMatchObject({ duplicates: 2, invalid: 2, newTags: ["T", "U", "V"] });
+    // One row is in the library already, another is twice in the file: counted apart.
+    expect(plan).toMatchObject({ duplicates: 1, repeated: 1, invalid: 2, newTags: ["T", "U", "V"] });
     expect(plan.newPairs).toEqual([{ word1: "c", word2: "d", tags: ["U", "V"] }]);
     expect(plan.tagChanges).toHaveLength(1);
     await applyPlan(lib, plan);
@@ -94,6 +95,19 @@ describe("restoring", () => {
       { word1: "c", word2: "d", tags: ["U", "V"] },
       { word1: "a", word2: "b", tags: ["T"] },
     ]);
+  });
+
+  it("doesn't call a pair that is twice in the file already in the library", () => {
+    // An account's export with five pairs twice, into a library of two other pairs (the owner's case, 2026-12-20).
+    const rows = Array.from({ length: 360 }, (_, i) => ({ word1: `w${i}`, word2: "x", tags: [] }));
+    const file = { pairs: [...rows, ...rows.slice(0, 5)], tags: [] };
+    const library = [
+      { id: "a", word1: "mine", word2: "meins", tag_ids: [], user_id: "u" },
+      { id: "b", word1: "w0", word2: "x", tag_ids: [], user_id: "u" },
+    ] as Pair[];
+    expect(planMerge(file, { pairs: library, tags: [] })).toMatchObject({ duplicates: 2, repeated: 4 });
+    expect(planMerge(file, { pairs: library, tags: [] }).newPairs).toHaveLength(359);
+    expect(planMerge(file, { pairs: [], tags: [] })).toMatchObject({ duplicates: 0, repeated: 5 });
   });
 
   it("says when the library would be too full, before anything changes", () => {

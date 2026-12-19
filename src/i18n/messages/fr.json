@@ -633,5 +633,7 @@
   "starter.tag.time": "Temps & nombres",
   "starter.tag.town": "En ville",
   "starter.tag.travel": "Voyages",
-  "starter.tag.verbs": "Verbes courants"
+  "starter.tag.verbs": "Verbes courants",
+  "Twice in the file": "En double dans le fichier",
+  "Your account couldn't be reached, so nothing was changed. Replacing needs a connection: connect to the internet and try again.": "Impossible de joindre ton compte : rien n’a été modifié. Le remplacement nécessite une connexion : connecte-toi à internet et réessaie."
 }

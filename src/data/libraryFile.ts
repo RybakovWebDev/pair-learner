@@ -122,8 +122,11 @@ export interface RestorePlan {
   newPairs: { word1: string; word2: string; tags: string[] }[];
   /** Pairs there already (both words exactly the same) that get tags they didn't have: pair id → tag names to add. */
   tagChanges: { id: string; tags: string[] }[];
-  /** Pairs of the file that are there already, or twice in the file. */
+  /** Rows of the file that are a pair the library has already. */
   duplicates: number;
+  /** Rows that are the same as an earlier row of the file: an account can hold a pair twice, and its export then does
+   * too. Counted apart, as "Already in your library: 5" for a library of two pairs made no sense (2026-12-20). */
+  repeated: number;
   /** Rows that can't be pairs: a word missing or longer than 35 characters. */
   invalid: number;
   /** What the library would hold afterwards, and whether that's more than it can. */
@@ -150,6 +153,7 @@ export function planMerge(contents: LibraryContents, existing: { pairs: Pair[]; 
   const fileByKey = new Map<string, { word1: string; word2: string; tags: string[] }>();
   const tagChanges = new Map<string, Set<string>>();
   let duplicates = 0;
+  let repeated = 0;
   let invalid = 0;
   for (const row of contents.pairs) {
     if (!isValidWord(row.word1) || !isValidWord(row.word2)) {
@@ -172,7 +176,7 @@ export function planMerge(contents: LibraryContents, existing: { pairs: Pair[]; 
     }
     const earlier = fileByKey.get(key);
     if (earlier) {
-      duplicates++;
+      repeated++;
       earlier.tags = [...new Set([...earlier.tags, ...row.tags])];
       continue;
     }
@@ -186,6 +190,7 @@ export function planMerge(contents: LibraryContents, existing: { pairs: Pair[]; 
     newPairs,
     tagChanges: [...tagChanges].map(([id, names]) => ({ id, tags: [...names] })),
     duplicates,
+    repeated,
     invalid,
     pairsAfter,
     tagsAfter,

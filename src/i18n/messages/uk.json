@@ -665,5 +665,7 @@
   "starter.tag.time": "Час і числа",
   "starter.tag.town": "У місті",
   "starter.tag.travel": "Подорожі",
-  "starter.tag.verbs": "Дієслова"
+  "starter.tag.verbs": "Дієслова",
+  "Twice in the file": "Повтори у файлі",
+  "Your account couldn't be reached, so nothing was changed. Replacing needs a connection: connect to the internet and try again.": "Не вдалося зв’язатися з акаунтом, тому нічого не змінено. Для заміни потрібне з’єднання: підключіться до інтернету й спробуйте ще раз."
 }

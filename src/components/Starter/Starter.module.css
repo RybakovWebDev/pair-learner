@@ -14,12 +14,34 @@
   color: var(--color-text-danger);
 }
 
-.status:empty {
-  display: none;
+/* A message that comes under a button on a card: the card grows for it (0.3 s, the app's plMove) and the text fades in.
+   The row's gap above it is taken back while it is closed, so that nothing shows of it. */
+.grow {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: -0.75rem;
+  opacity: 0;
+  transition:
+    grid-template-rows 300ms cubic-bezier(0.32, 0.72, 0, 1),
+    margin-top 300ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 200ms ease-out;
 }
 
-.status > p {
-  padding: 0 1.25rem;
+.grow[data-open="true"] {
+  grid-template-rows: 1fr;
+  margin-top: 0;
+  opacity: 1;
+}
+
+.grow > div {
+  overflow: hidden;
+  min-height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grow {
+    transition: opacity 200ms ease-out;
+  }
 }
 
 /* ---- The two languages ---- */

@@ -613,5 +613,7 @@
   "starter.tag.time": "Tempo e números",
   "starter.tag.town": "Na cidade",
   "starter.tag.travel": "Viagens",
-  "starter.tag.verbs": "Verbos comuns"
+  "starter.tag.verbs": "Verbos comuns",
+  "Twice in the file": "Repetidos no arquivo",
+  "Your account couldn't be reached, so nothing was changed. Replacing needs a connection: connect to the internet and try again.": "Não foi possível acessar sua conta, então nada foi alterado. Para substituir é preciso conexão: conecte-se à internet e tente de novo."
 }

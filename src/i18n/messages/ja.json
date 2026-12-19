@@ -589,5 +589,7 @@
   "starter.tag.time": "時間と数字",
   "starter.tag.town": "街の中",
   "starter.tag.travel": "旅行",
-  "starter.tag.verbs": "よく使う動詞"
+  "starter.tag.verbs": "よく使う動詞",
+  "Twice in the file": "ファイル内で重複",
+  "Your account couldn't be reached, so nothing was changed. Replacing needs a connection: connect to the internet and try again.": "アカウントに接続できなかったため、何も変更されていません。置き換えには接続が必要です。インターネットに接続して、もう一度お試しください。"
 }

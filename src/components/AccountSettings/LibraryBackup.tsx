@@ -8,6 +8,7 @@ import ActionButton from "../ActionButton";
 import ChoiceDialog from "../ChoiceDialog";
 import { SectionNote, SectionRow } from "../Section";
 
+import { mayHaveArrived } from "@/data/ids";
 import type { Library } from "@/data/library";
 import {
   applyPlan,
@@ -160,11 +161,29 @@ function LibraryBackup({ library, deletions = 0, onChanged }: { library: Library
     let plan = offer.merge;
     if (key === "replace") {
       plan = planReplace(offer.contents);
-      const emptied = await emptyLibrary(library);
-      if (emptied.error) {
+      // An account is emptied in the database, which needs a connection. Without one, say that this was the reason
+      // and that everything is still there, without waiting for a request to give up.
+      const unreachable = t(
+        "Your account couldn't be reached, so nothing was changed. Replacing needs a connection: connect to the internet and try again.",
+      );
+      const isAccount = library.kind === "cloud";
+      if (isAccount && typeof navigator !== "undefined" && navigator.onLine === false) {
         setIsApplying(false);
         setOffer(null);
-        setImported({ text: t("Your library couldn't be changed. Please try again."), isError: true });
+        setImported({ text: unreachable, isError: true });
+        return;
+      }
+      // If deleting fails without an answer from the database and the pairs are all still there, nothing was changed.
+      const emptied = await emptyLibrary(library);
+      if (emptied.error) {
+        const left = isAccount && mayHaveArrived(emptied.error) ? await library.countPairs() : null;
+        setIsApplying(false);
+        setOffer(null);
+        const nothingChanged = left !== null && left.error === null && left.count === offer.pairs;
+        setImported({
+          text: nothingChanged ? unreachable : t("Your library couldn't be changed. Please try again."),
+          isError: true,
+        });
         return;
       }
     }
@@ -202,6 +221,7 @@ function LibraryBackup({ library, deletions = 0, onChanged }: { library: Library
         { label: t("In your library"), value: pairsAndTags(offer.pairs, offer.tags) },
         { label: t("New word pairs"), value: String(merge.newPairs.length) },
         { label: t("Already in your library"), value: String(merge.duplicates) },
+        ...(merge.repeated ? [{ label: t("Twice in the file"), value: String(merge.repeated) }] : []),
         ...(merge.tagChanges.length ? [{ label: t("Pairs getting more tags"), value: String(merge.tagChanges.length) }] : []),
         ...(merge.newTags.length ? [{ label: t("New tags"), value: String(merge.newTags.length) }] : []),
         ...(merge.invalid ? [{ label: t("Rows that can't be imported"), value: String(merge.invalid) }] : []),

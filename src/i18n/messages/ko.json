@@ -589,5 +589,7 @@
   "starter.tag.time": "시간과 숫자",
   "starter.tag.town": "시내",
   "starter.tag.travel": "여행",
-  "starter.tag.verbs": "자주 쓰는 동사"
+  "starter.tag.verbs": "자주 쓰는 동사",
+  "Twice in the file": "파일 안에서 중복",
+  "Your account couldn't be reached, so nothing was changed. Replacing needs a connection: connect to the internet and try again.": "계정에 연결할 수 없어서 아무것도 변경되지 않았어요. 바꾸려면 연결이 필요해요. 인터넷에 연결한 후 다시 시도해 주세요."
 }

@@ -601,5 +601,7 @@
   "starter.tag.time": "Zaman ve sayı",
   "starter.tag.town": "Şehirde",
   "starter.tag.travel": "Seyahat",
-  "starter.tag.verbs": "Fiiller"
+  "starter.tag.verbs": "Fiiller",
+  "Twice in the file": "Dosyada yinelenenler",
+  "Your account couldn't be reached, so nothing was changed. Replacing needs a connection: connect to the internet and try again.": "Hesabına ulaşılamadı, bu yüzden hiçbir şey değişmedi. Değiştirmek için bağlantı gerekir: internete bağlanıp tekrar dene."
 }
