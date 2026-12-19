@@ -225,3 +225,34 @@ test("a switch whose words don't fit at 15px gets smaller words, down to 13px, b
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect.poll(async () => (await labelSizes(group))[0]).toBe(15);
 });
+
+// Owner, 2026-12-19: on a reload the words of the home demo's switch changed size a moment after the page showed, when the
+// scripts had come and measured them. A script in the page lays the switch out before it's first drawn.
+test("a switch is laid out before the site's scripts run, as it is after", async ({ page }) => {
+  const layout = (group: Locator) =>
+    group.evaluate((el) => {
+      const options = [...el.querySelectorAll<HTMLElement>("[data-option]")];
+      const fill = el.querySelector<HTMLElement>("span[aria-hidden='true']")!.getBoundingClientRect();
+      const lane = [...el.querySelectorAll<HTMLElement>("*")].find((e) => e.scrollWidth > e.clientWidth + 1 || e === el.firstElementChild)!;
+      return {
+        sizes: options.map((o) => getComputedStyle(o).fontSize),
+        scrolls: el.hasAttribute("data-scrolls"),
+        right: el.hasAttribute("data-more-right"),
+        left: el.hasAttribute("data-more-left"),
+        scrollLeft: Math.round(lane.scrollLeft),
+        fill: [Math.round(fill.left), Math.round(fill.width)],
+      };
+    });
+  for (const [path, width] of [["/", 375], ["/nl", 375], ["/de", 393], ["/pl/settings", 320], ["/settings", 390]] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    // The theme Dark (the last one) is chosen in Settings, so a scrolling one opens scrolled.
+    await page.route(/_next\/static\/.*\.js/, (route) => route.abort());
+    await page.goto(path);
+    const before = await layout(page.getByRole("radiogroup").first());
+    await page.unrouteAll();
+    await page.goto(path);
+    await page.waitForTimeout(800);
+    const after = await layout(page.getByRole("radiogroup").first());
+    expect(before, `${path} ${width}px`).toEqual(after);
+  }
+});
