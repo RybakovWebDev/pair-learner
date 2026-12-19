@@ -63,6 +63,7 @@ function StartLocal({ look = "wide", text, icon }: { look?: "wide" | "plain"; te
         title={t("Saved in this browser only")}
         confirmText={t("Start")}
         isDanger={false}
+        isWide
         onConfirm={start}
         onCancel={() => setIsAsking(false)}
       >

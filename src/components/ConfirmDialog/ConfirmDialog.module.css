@@ -24,6 +24,13 @@
   z-index: var(--z-modal);
 }
 
+/* A longer text (where the words are kept, StartLocal) reads better a bit wider on a laptop (owner, 2026-12-19). */
+@media (min-width: 680px) {
+  .dialog[data-wide] {
+    max-width: 28rem;
+  }
+}
+
 .dialog h3 {
   padding: 0 8px;
   font-size: 17px;

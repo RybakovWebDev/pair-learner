@@ -17,6 +17,8 @@ interface ConfirmDialogProps {
   busy?: boolean;
   /** The confirm button is red, for something that deletes. Off for one that only starts something. */
   isDanger?: boolean;
+  /** For a longer text: wider on a laptop (from 680px), the same on a phone. */
+  isWide?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -27,7 +29,7 @@ function ConfirmDialog(props: ConfirmDialogProps) {
   return <AnimatePresence>{props.isOpen && <OpenDialog {...props} />}</AnimatePresence>;
 }
 
-function OpenDialog({ title, children, confirmText, busy = false, isDanger = true, onConfirm, onCancel }: ConfirmDialogProps) {
+function OpenDialog({ title, children, confirmText, busy = false, isDanger = true, isWide = false, onConfirm, onCancel }: ConfirmDialogProps) {
   const { t } = useI18n();
   const id = useId();
   const isStill = useReducedMotion();
@@ -64,6 +66,7 @@ function OpenDialog({ title, children, confirmText, busy = false, isDanger = tru
       <m.div
         ref={dialogRef}
         className={styles.dialog}
+        data-wide={isWide || undefined}
         role='alertdialog'
         aria-modal='true'
         aria-labelledby={`${id}-title`}

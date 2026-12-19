@@ -374,6 +374,22 @@ test.describe("the tour from the home page", () => {
 test.describe("Start learning without an account", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
+  // Its text is long: on a laptop it was a narrow column (owner, 2026-12-19). On a phone it stays as it was.
+  test("the question where the words are kept is wider on a laptop than on a phone", async ({ page }) => {
+    for (const [width, least, most] of [[1280, 440, 460], [1440, 440, 460], [375, 300, 320], [320, 270, 275]]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/");
+      await page.locator("button[data-start-local]").first().click();
+      const dialog = page.getByRole("alertdialog", { name: "Saved in this browser only" });
+      await expect(dialog).toBeVisible();
+      await page.waitForTimeout(500); // it has grown to its size
+      const box = (await dialog.boundingBox())!;
+      expect(box.width, `${width}px`).toBeGreaterThanOrEqual(least);
+      expect(box.width, `${width}px`).toBeLessThanOrEqual(most);
+      await page.keyboard.press("Escape");
+    }
+  });
+
   test("says every time where the words are kept, from both places on the home page", async ({ page }) => {
     await startLocal(page);
     for (const place of [0, 1]) {
