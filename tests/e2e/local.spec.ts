@@ -120,6 +120,20 @@ test.describe("without an account", () => {
     await expect(page.getByRole("navigation", { name: "Pages" })).toBeVisible();
   });
 
+  // Nothing to export from an empty library: the button is off, and on again once there's a pair or a tag (2026-12-19).
+  test("Export library is off while the library is empty", async ({ page }) => {
+    await startLocal(page);
+    await openAccount(page);
+    await expect(page.getByRole("button", { name: "Export library" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Import library" })).toBeEnabled();
+    await importLibrary(page, libraryFile([], [`${E2E_PREFIX}Only a tag`]));
+    await page.getByRole("alertdialog").getByRole("button", { name: "Add to my library" }).click();
+    await expect(page.getByRole("button", { name: "Export library" })).toBeEnabled();
+    await page.getByRole("button", { name: "Delete all tags" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete all" }).click();
+    await expect(page.getByRole("button", { name: "Export library" })).toBeDisabled();
+  });
+
   test("a library file brings back everything exactly, and importing it twice adds nothing", async ({ page }) => {
     await startLocal(page);
     await importLibrary(page, libraryFile(LIBRARY.pairs, LIBRARY.tags));

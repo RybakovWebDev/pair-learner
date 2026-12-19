@@ -65,6 +65,38 @@ describe("the first card", () => {
   });
 });
 
+// An empty library has nothing to export: the button is off, like the delete buttons with nothing to delete (owner,
+// 2026-12-19). Until the counts are known it works, as they do.
+describe("Export library", () => {
+  it("is off for a library with no pairs and no tags", async () => {
+    db.reset([], []);
+    context.user = USER;
+    render(<AccountSettings />);
+    await waitFor(() => expect(button("Export library").disabled).toBe(true));
+    expect(button("Import library").disabled).toBe(false);
+  });
+
+  it("is on with pairs, and with tags alone", async () => {
+    await open();
+    expect(button("Export library").disabled).toBe(false);
+    cleanup();
+    db.reset([], [{ id: "t", user_id: "u" }]);
+    render(<AccountSettings />);
+    await waitFor(() => expect(button("Delete all word pairs").disabled).toBe(true));
+    expect(button("Export library").disabled).toBe(false);
+  });
+
+  it("goes off once everything is deleted", async () => {
+    await open();
+    for (const name of ["Delete all word pairs", "Delete all tags"]) {
+      click(name);
+      fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete all" }));
+      await waitFor(() => expect(button(name).disabled).toBe(true));
+    }
+    await waitFor(() => expect(button("Export library").disabled).toBe(true));
+  });
+});
+
 describe("email", () => {
   it("is changed on its own, and says where the link was sent", async () => {
     await open();

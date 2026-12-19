@@ -43,7 +43,7 @@ async function deleteAll(kind: Kind, library: Library) {
 }
 
 /** The "Delete all word pairs" and "Delete all tags" rows, with their confirmation and result. */
-function DeleteAllData({ library }: { library: Library }) {
+function DeleteAllData({ library, onDeleted }: { library: Library; onDeleted?: () => void }) {
   const { t } = useI18n();
   const [asking, setAsking] = useState<Kind | null>(null);
   const [deleting, setDeleting] = useState<Kind | null>(null);
@@ -78,6 +78,7 @@ function DeleteAllData({ library }: { library: Library }) {
     }
     setResult({ kind, text: t(KINDS[kind].done) });
     setEmpty((prev) => ({ ...prev, [kind]: true }));
+    onDeleted?.();
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setResult(null), 10000);
   };

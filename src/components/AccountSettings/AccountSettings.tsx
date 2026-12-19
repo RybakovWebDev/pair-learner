@@ -34,6 +34,8 @@ function AccountSettings() {
   const router = useRouter();
   // After an import or "Delete all", the counts that decide which buttons work are read again.
   const [version, setVersion] = useState(0);
+  // After a "Delete all", Export library looks again whether there's anything left to export.
+  const [deletions, setDeletions] = useState(0);
 
   useEffect(() => {
     if (!loading && !mode) {
@@ -64,13 +66,13 @@ function AccountSettings() {
 
         <Section title={t("Backup")}>
           <SectionCard>
-            <LibraryBackup library={library ?? NO_LIBRARY} onChanged={() => setVersion((v) => v + 1)} />
+            <LibraryBackup library={library ?? NO_LIBRARY} deletions={deletions} onChanged={() => setVersion((v) => v + 1)} />
           </SectionCard>
         </Section>
 
         <Section title={t("Delete data")}>
           <SectionCard>
-            <DeleteAllData key={version} library={library ?? NO_LIBRARY} />
+            <DeleteAllData key={version} library={library ?? NO_LIBRARY} onDeleted={() => setDeletions((n) => n + 1)} />
             <DeleteAccount user={account} />
           </SectionCard>
         </Section>
@@ -84,6 +86,8 @@ function AccountSettings() {
 function LocalAccount({ library }: { library: Library }) {
   const { t } = useI18n();
   const [version, setVersion] = useState(0);
+  // After a "Delete all", Export library looks again whether there's anything left to export.
+  const [deletions, setDeletions] = useState(0);
   return (
     <LazyMotion features={loadFeatures}>
       <div className={styles.wrapper}>
@@ -105,13 +109,13 @@ function LocalAccount({ library }: { library: Library }) {
 
         <Section title={t("Backup")}>
           <SectionCard>
-            <LibraryBackup library={library} onChanged={() => setVersion((v) => v + 1)} />
+            <LibraryBackup library={library} deletions={deletions} onChanged={() => setVersion((v) => v + 1)} />
           </SectionCard>
         </Section>
 
         <Section title={t("Delete data")}>
           <SectionCard>
-            <DeleteAllData key={version} library={library} />
+            <DeleteAllData key={version} library={library} onDeleted={() => setDeletions((n) => n + 1)} />
           </SectionCard>
         </Section>
       </div>

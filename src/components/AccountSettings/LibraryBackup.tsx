@@ -29,7 +29,7 @@ type Message = { text: string; isError?: boolean };
 /** The whole library in one file and back (the roadmap's "Export library" and "Import library"), the same for an account
  * and for this browser. Importing shows what it would do first, and adds by default: nothing there is lost, and the same
  * file twice adds nothing. Replacing asks once more. */
-function LibraryBackup({ library, onChanged }: { library: Library; onChanged?: () => void }) {
+function LibraryBackup({ library, deletions = 0, onChanged }: { library: Library; deletions?: number; onChanged?: () => void }) {
   const { t } = useI18n();
   const fileRef = useRef<HTMLInputElement>(null);
   const [isExporting, setIsExporting] = useState(false);
@@ -41,6 +41,21 @@ function LibraryBackup({ library, onChanged }: { library: Library; onChanged?: (
     null,
   );
   const [isApplying, setIsApplying] = useState(false);
+  // With no pairs and no tags there's nothing to export, and the button is off (as the delete buttons are with nothing to
+  // delete). Until that's known, and when finding out fails, it works. Looked up again after an import here and after a
+  // "Delete all" beside it (`deletions`).
+  const [isEmpty, setIsEmpty] = useState(false);
+  const [imports, setImports] = useState(0);
+  useEffect(() => {
+    if (!library.userId) return;
+    let cancelled = false;
+    Promise.all([library.countPairs(), library.fetchTags()]).then(([pairs, tags]) => {
+      if (!cancelled) setIsEmpty(pairs.count === 0 && tags.data?.length === 0);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [library, deletions, imports]);
 
   // The spreadsheet library is loaded on the way, so the file is ready at once (Safari opens the share sheet only right
   // after a tap).
@@ -158,6 +173,7 @@ function LibraryBackup({ library, onChanged }: { library: Library; onChanged?: (
     const { error, saved } = await applyPlan(library, plan, (s, of) => setProgress({ saved: s, total: of }));
     setProgress(null);
     setIsApplying(false);
+    setImports((n) => n + 1);
     onChanged?.();
     if (error) {
       console.error("Import:", error);
@@ -200,7 +216,7 @@ function LibraryBackup({ library, onChanged }: { library: Library; onChanged?: (
             {t("Save or share the file")}
           </ActionButton>
         ) : (
-          <ActionButton icon={<Upload size={20} />} onClick={exportLibrary} busy={isExporting}>
+          <ActionButton icon={<Upload size={20} />} onClick={exportLibrary} busy={isExporting} disabled={isEmpty}>
             {t("Export library")}
           </ActionButton>
         )}
