@@ -52,6 +52,12 @@ const COLUMNS = [
       ),
     },
     {
+      question: msg("Do I have to type every word pair myself?"),
+      answer: msg(
+        "No. You can choose one of the built-in starter packs, import a spreadsheet, or ask any AI assistant of your choice to create a list for you, on any topic and at any level.\n\nTo get a list from an AI assistant, open “Import a list” and tap “Copy prompt”: this copies a ready-made request. Paste it into a chat with your assistant and answer its questions. Then copy the list it writes, paste it into “Import a list” and check the words before you add them.",
+      ),
+    },
+    {
       question: msg("Is it like the matching games in other language apps?"),
       answer: msg(
         "The idea is similar. If you’ve played the Match Madness mode in Duolingo, for example, you’ll know the two columns and the timer. The main difference is that you play with custom word pairs you add yourself. Pair Learner is an independent project and isn’t affiliated with Duolingo. <link>See how it compares with Match Madness</link>",

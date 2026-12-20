@@ -146,6 +146,21 @@ test.describe("without an account", () => {
     await expect(page.locator("main input[value='Travel']")).toHaveCount(1);
   });
 
+  test("a prompt for an AI assistant can be copied from Import a list", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: async (text: string) => void ((window as unknown as { copied: string }).copied = text) },
+        configurable: true,
+      });
+    });
+    await startLocal(page);
+    await page.getByRole("button", { name: /Import a list/ }).click();
+    await sheet(page).getByRole("button", { name: "Copy prompt" }).click();
+    await expect(sheet(page).getByRole("button", { name: "Copied" })).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toContain("at most 35 characters");
+    await expect(sheet(page).getByRole("button", { name: "Copy prompt" })).toBeVisible({ timeout: 4000 });
+  });
+
   test("choosing the other side's language swaps the two, and the direction is remembered", async ({ page }) => {
     await startLocal(page);
     await page.getByRole("button", { name: /Explore starter packs/ }).click();

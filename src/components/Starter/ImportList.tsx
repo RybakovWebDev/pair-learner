@@ -1,6 +1,6 @@
 "use client";
 import { ChangeEvent, useEffect, useId, useRef, useState } from "react";
-import { ArrowLeft, Eye, File as FileIcon } from "react-feather";
+import { ArrowLeft, Check, Copy, Eye, File as FileIcon } from "react-feather";
 
 import styles from "./Starter.module.css";
 
@@ -50,6 +50,10 @@ function ImportList({ isOpen, library, onClose, onImported }: ImportListProps) {
   const [preview, setPreview] = useState<Picked | null>(null);
   const [progress, setProgress] = useState<{ saved: number; total: number } | null>(null);
   const [example, setExample] = useState<string[] | null>(null);
+  const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => () => clearTimeout(copiedTimer.current), []);
 
   // Four pairs from the starter table, in the page's language and German (English on a German page), as in the app.
   useEffect(() => {
@@ -97,6 +101,31 @@ function ImportList({ isOpen, library, onClose, onImported }: ImportListProps) {
     const file = input.files?.[0];
     input.value = "";
     if (file) void read(file, true);
+  };
+
+  /** Puts a ready prompt for any AI assistant on the clipboard: fixed, in the page's language, so the assistant answers
+   * in it. It asks for a comma and a code block because chat apps turn tabs into spaces when text is copied. */
+  const copyPrompt = async () => {
+    const prompt = t(
+      "I want to practice vocabulary in an app that imports word lists. First ask me which language I’m learning, which language I already know, the topic, my level and how many word pairs I want. Then reply with the list alone in one single code block, so I can copy all of it with one tap: one pair per line, first the word in the language I’m learning, then a comma, then its meaning in the language I know. No header, no numbering and no notes. No commas inside a word or phrase, and at most 35 characters on each side of the comma.",
+    );
+    try {
+      await navigator.clipboard.writeText(prompt);
+    } catch {
+      // Older browsers and pages without permission: the old way, through a field that is selected and copied.
+      const field = document.createElement("textarea");
+      field.value = prompt;
+      field.style.position = "fixed";
+      field.style.opacity = "0";
+      document.body.appendChild(field);
+      field.select();
+      document.execCommand("copy");
+      field.remove();
+    }
+    setCopied(true);
+    // A second tap starts the two seconds again.
+    clearTimeout(copiedTimer.current);
+    copiedTimer.current = setTimeout(() => setCopied(false), 2000);
   };
 
   const save = async () => {
@@ -227,6 +256,20 @@ function ImportList({ isOpen, library, onClose, onImported }: ImportListProps) {
                   {t("Preview")}
                 </ActionButton>
                 {message(false)}
+              </SectionRow>
+            </SectionCard>
+          </Section>
+          <Section title={t("No list yet?")}>
+            <SectionCard>
+              <SectionRow>
+                <SectionNote>
+                  {t(
+                    "An AI assistant can write one for you. Copy this prompt and send it to your assistant. It asks for your languages, topic and level, then answers with a list you can paste above.",
+                  )}
+                </SectionNote>
+                <ActionButton icon={copied ? <Check size={20} /> : <Copy size={20} />} onClick={() => void copyPrompt()}>
+                  {copied ? t("Copied") : t("Copy prompt")}
+                </ActionButton>
               </SectionRow>
             </SectionCard>
           </Section>
