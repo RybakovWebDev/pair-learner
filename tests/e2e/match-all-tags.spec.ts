@@ -10,6 +10,9 @@ import { boardWords, matchWords, waitForBoardToSettle, wordCells } from "./helpe
 
 test.use({ storageState: { cookies: [], origins: [] }, actionTimeout: 10_000 });
 
+/** How many pairs the topics used here have. */
+const TOPICS: Record<string, number> = { "Food and drinks": 25, Travel: 20 };
+
 const sheet = (page: Page) => page.getByRole("dialog");
 const tagsRow = (page: Page) => page.getByRole("button", { name: /^Tags/ });
 const list = (page: Page) => page.getByRole("group", { name: "Tags to play with" });
@@ -37,16 +40,19 @@ async function library(page: Page, learning: string[], topics: string[] | "all")
   for (const [i, language] of learning.entries()) {
     if (i > 0) await sheet(page).getByRole("tab", { name: "Browse" }).click();
     await sheet(page).getByLabel("I’m learning").selectOption(language);
+    // The topics show before the table of words has come, which then ticks them all: on a real network that takes a moment.
+    const add = sheet(page).getByRole("button", { name: /^Add to my words/ });
+    await expect(add).toHaveText(/\([1-9]\d*\)/);
     if (topics !== "all") {
-      // Every topic is ticked at first; the ticks may stay for the next language.
       const deselect = sheet(page).getByRole("button", { name: "Deselect all" });
-      if (await deselect.isVisible()) await deselect.click();
+      if (await deselect.isVisible()) await deselect.click(); // the ticks may stay for the next language
       for (const topic of topics) {
         const box = sheet(page).getByRole("checkbox", { name: new RegExp(`^${topic}:`) });
         if ((await box.getAttribute("aria-checked")) !== "true") await box.click();
       }
+      await expect(add).toHaveText(`Add to my words (${topics.reduce((sum, topic) => sum + TOPICS[topic], 0)})`);
     }
-    await sheet(page).getByRole("button", { name: /^Add to my words/ }).click();
+    await add.click();
     await expect(sheet(page).getByText(/^Success!/)).toBeVisible();
   }
   await sheet(page).getByRole("button", { name: "Close" }).first().click();
