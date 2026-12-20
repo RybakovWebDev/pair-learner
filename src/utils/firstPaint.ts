@@ -52,6 +52,15 @@ export const FIRST_PAINT_SCRIPT = `(function () {
     bar.content = isLight ? "${BAR_COLORS.light}" : "${BAR_COLORS.dark}";
     document.head.appendChild(bar);
   } catch (e) {}
+  // Shows only the symbols of the tab bar when its names, each with its room, are wider than the bar (TabBar.module.css; at
+  // the top, from 1000px, there is always room). TabBar calls it as soon as the bar is there, and whenever its width changes.
+  window.__fitTabs = function (bar) {
+    bar.removeAttribute("data-symbols-only");
+    if (!bar.offsetWidth || !matchMedia("(max-width: 999.98px)").matches) return;
+    var last = bar.lastElementChild;
+    // 4px padding and 1px border, with half a pixel for rounding.
+    if (last && last.getBoundingClientRect().right > bar.getBoundingClientRect().right - 4.5) bar.setAttribute("data-symbols-only", "");
+  };
   try {
     // On a slow connection the page is there seconds before its scripts, and its buttons do nothing until then. The last
     // button tapped meanwhile is kept, and EarlyTaps presses it once React is there. React says when it listens itself (a

@@ -11,12 +11,17 @@
   z-index: var(--z-header);
 }
 
-/* Above the tab bar of a phone. */
+/* Above the tab bar of a phone or tablet. */
+@media (max-width: 999.98px) {
+  .corner {
+    bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  }
+}
+
 @media (max-width: 679.98px) {
   .corner {
     left: 1rem;
     right: 1rem;
-    bottom: calc(5.25rem + env(safe-area-inset-bottom));
     width: auto;
   }
 }

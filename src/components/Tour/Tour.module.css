@@ -98,7 +98,7 @@
   }
 }
 
-/* Above the tab bar on a phone, so the tab a step introduces shows; at the bottom of a wider screen. */
+/* Above the tab bar on a phone or tablet, so the tab a step introduces shows; at the bottom of a wider screen. */
 .card {
   position: fixed;
   left: 0;
@@ -120,7 +120,7 @@
   transition: bottom 300ms cubic-bezier(0.25, 1, 0.5, 1);
 }
 
-@media (min-width: 680px) {
+@media (min-width: 1000px) {
   .card {
     bottom: calc(1.5rem + env(safe-area-inset-bottom));
   }

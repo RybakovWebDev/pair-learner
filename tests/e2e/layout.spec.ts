@@ -12,8 +12,8 @@ import {
   wordCells,
 } from "./helpers";
 
-// The layout follows the app's: on a phone a tab bar at the bottom and one column; from 680px on (iPad, Mac, desktop) the
-// tabs at the top, two columns of cards in the Word Editor, and larger words during a round.
+// The layout follows the app's: on a phone a tab bar at the bottom and one column; from 680px on (iPad, Mac, desktop)
+// two columns of cards in the Word Editor and larger words during a round; from 1000px on the tabs at the top.
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1440, height: 900 };
 

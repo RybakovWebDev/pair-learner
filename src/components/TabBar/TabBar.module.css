@@ -1,4 +1,6 @@
-/* On a phone it floats over the page, clear of the home indicator. The page keeps room for it: see `main` in globals.css. */
+/* On phones and tablets (up to 999px) it floats over the page, clear of the home indicator. The page keeps room for it: see
+   `main` in globals.css. (Until 2026-12-20 it moved to the header from 680px, where the name, the tabs and the buttons had
+   no room beside each other in almost any language.) */
 .bar {
   position: fixed;
   bottom: max(0.75rem, env(safe-area-inset-bottom));
@@ -8,10 +10,11 @@
   padding: 4px;
   height: 3.875rem;
   width: calc(100% - 2rem);
-  max-width: 24rem;
+  max-width: 30rem;
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  /* Equally wide while every name has its room; on a narrow phone a long name takes a little from the others. */
+  grid-auto-columns: minmax(max-content, 1fr);
   background-color: color-mix(in srgb, var(--color-card) 85%, transparent);
   backdrop-filter: blur(20px) saturate(1.6);
   border: 1px solid var(--color-divider);
@@ -21,7 +24,8 @@
 }
 
 .bar a {
-  min-width: 0;
+  /* Where the name stands, the tab's round end comes 7px in: with 14px the name stays clear of it. */
+  padding: 0 14px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -37,6 +41,25 @@
   touch-action: manipulation;
 }
 
+.title {
+  white-space: nowrap;
+}
+
+/* The names don't all fit (`__fitTabs` in firstPaint.ts): symbols only. Screen readers still read the names. */
+@media (max-width: 999.98px) {
+  .bar[data-symbols-only] a {
+    padding: 0;
+  }
+
+  .bar[data-symbols-only] .title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 .bar a[data-here] {
   background-color: color-mix(in srgb, var(--color-text) 12%, transparent);
 }
@@ -46,7 +69,7 @@
 }
 
 /* After a round it comes back once Start has passed (useGlide): on top of it, it hid where the button was going. */
-@media (max-width: 679.98px) and (prefers-reduced-motion: no-preference) {
+@media (max-width: 999.98px) and (prefers-reduced-motion: no-preference) {
   :global(body:has([data-played])) .bar {
     animation: come-back 150ms ease-out 400ms backwards;
   }
@@ -120,13 +143,14 @@
 }
 
 /* In the middle of the header, with words only. */
-@media (min-width: 680px) {
+@media (min-width: 1000px) {
   .bar {
     position: static;
     margin: 0;
     height: 2.5rem;
     width: auto;
     max-width: none;
+    grid-auto-columns: 1fr;
     box-shadow: none;
     backdrop-filter: none;
     background-color: var(--color-card);

@@ -89,8 +89,8 @@ html:not([data-no-pairs]) [data-if="no-pairs"] {
   display: none !important;
 }
 
-/* Room for the tab bar at the bottom of a phone, so what's last on a page can be scrolled clear of it. */
-@media (max-width: 679.98px) {
+/* Room for the tab bar at the bottom of a phone or tablet, so what's last on a page can be scrolled clear of it. */
+@media (max-width: 999.98px) {
   body:has([data-tab-bar]:not([data-if])) main:not(:has([data-round])),
   html:is([data-signed-in], [data-local]) body:has([data-tab-bar]) main:not(:has([data-round])) {
     padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
