@@ -17,6 +17,8 @@ interface TickMenuProps {
   onToggle: (id: string) => void;
   /** A first row that ticks or unticks everything. */
   all?: { name: string; onToggle: (isOn: boolean) => void };
+  /** Under the list, and always in view: the list scrolls behind it. Not shown with an empty list. */
+  footer?: ReactNode;
   /** Shown in place of an empty list. */
   empty?: ReactNode;
   disabled?: boolean;
@@ -24,7 +26,7 @@ interface TickMenuProps {
 
 /** A row that opens a small list to tick several things in, anchored to the row's right end. A tick counts at once and the
  * list stays open; Escape or a click elsewhere closes it. */
-function TickMenu({ trigger, content, label, items, isOpen, onOpenChange, onToggle, all, empty, disabled }: TickMenuProps) {
+function TickMenu({ trigger, content, label, items, isOpen, onOpenChange, onToggle, all, footer, empty, disabled }: TickMenuProps) {
   const id = useId();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -72,11 +74,12 @@ function TickMenu({ trigger, content, label, items, isOpen, onOpenChange, onTogg
   const handleArrows = (e: React.KeyboardEvent) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
-    const boxes = [...(listRef.current?.querySelectorAll("input") ?? [])];
+    const boxes = [...(listRef.current?.querySelectorAll<HTMLInputElement>("input:not(:disabled)") ?? [])];
     const index = boxes.indexOf(e.target as HTMLInputElement) + (e.key === "ArrowDown" ? 1 : -1);
     boxes[Math.min(Math.max(index, 0), boxes.length - 1)]?.focus();
   };
   const isAllOn = items.every((item) => item.isOn);
+  const hasFooter = !!footer && items.length > 0;
 
   return (
     <div ref={wrapperRef} className={styles.wrapper}>
@@ -112,9 +115,12 @@ function TickMenu({ trigger, content, label, items, isOpen, onOpenChange, onTogg
           inert={isLeaving}
           onKeyDown={handleArrows}
         >
-          {items.length === 0 && empty}
-          {all && items.length > 0 && row("all", all.name, isAllOn, () => all.onToggle(!isAllOn))}
-          {items.map((item) => row(item.id, item.name, item.isOn, () => onToggle(item.id)))}
+          <div className={styles.items} data-above-footer={hasFooter || undefined}>
+            {items.length === 0 && empty}
+            {all && items.length > 0 && row("all", all.name, isAllOn, () => all.onToggle(!isAllOn))}
+            {items.map((item) => row(item.id, item.name, item.isOn, () => onToggle(item.id)))}
+          </div>
+          {hasFooter && <div className={styles.footer}>{footer}</div>}
         </div>
       )}
     </div>

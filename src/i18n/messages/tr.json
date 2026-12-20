@@ -213,6 +213,15 @@
     "one": "Bu etiketlerde yalnızca {count} çift var",
     "other": "Bu etiketlerde yalnızca {count} çift var"
   },
+  "Only pairs with all selected tags": "Yalnızca tüm seçili etiketlere sahip çiftler",
+  "{ticked} of {total} combined": "{ticked}/{total} birlikte",
+  "No pairs with all these tags": "Bu etiketlerin tümüne sahip çift yok",
+  "Only {count} pairs with all these tags": {
+    "one": "Bu etiketlerin tümüne sahip yalnızca {count} çift var",
+    "other": "Bu etiketlerin tümüne sahip yalnızca {count} çift var"
+  },
+  "Turn off “Only pairs with all selected tags”, choose fewer tags or add words to reach {count}.": "{count} çifte ulaşmak için “Yalnızca tüm seçili etiketlere sahip çiftler” seçeneğini kapat, daha az etiket seç veya kelime ekle.",
+  "Turn off": "Seçeneği kapat",
   "Choose more tags or add words to reach {count}.": "{count} çifte ulaşmak için daha fazla etiket seç veya kelime ekle.",
   "Word pairs and tags": "Kelime çiftleri ve etiketler",
   "Email address": "E-posta adresi",
@@ -298,7 +307,7 @@
   "Can I import my own vocabulary list?": "Kendi kelime listemi içe aktarabilir miyim?",
   "Yes. Choose a CSV or Excel file with two columns, the word and its translation. You can import up to {count} pairs at once, or add them one by one.": "Evet. Kelime ve çevirisinden oluşan iki sütunlu bir CSV veya Excel dosyası seç. Tek seferde en fazla {count} çift içe aktarabilir ya da çiftleri tek tek ekleyebilirsin.",
   "What are tags for?": "Etiketler ne işe yarar?",
-  "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick.": "Kelime çiftlerini istediğin gibi düzenlerler. “Yiyecek”, “Fiiller” veya “İspanyolca” gibi kendi etiketlerini oluştur, çiftlerine ekle ve sonra yalnızca seçtiğin etiketleri çalış.",
+  "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick. You can also combine tags to practice only the pairs that have all of them, such as Spanish verbs.": "Kelime çiftlerini istediğin gibi düzenlerler. “Yiyecek”, “Fiiller” veya “İspanyolca” gibi kendi etiketlerini oluştur, çiftlerine ekle ve sonra yalnızca seçtiğin etiketleri çalış. Etiketleri birleştirip yalnızca hepsine sahip çiftleri de çalışabilirsin, örneğin İspanyolca fiilleri.",
   "How is it different from flashcards?": "Bilgi kartlarından farkı ne?",
   "Flashcards show one word at a time, and you decide whether you knew it. Here you find the right match among several words, and see at once whether it’s correct.": "Bilgi kartları her seferinde tek bir kelime gösterir ve bilip bilmediğine sen karar verirsin. Burada ise birkaç kelime arasından doğru eşi bulursun ve doğru olup olmadığını hemen görürsün.",
   "Is it like the matching games in other language apps?": "Diğer dil uygulamalarındaki eşleştirme oyunlarına benziyor mu?",

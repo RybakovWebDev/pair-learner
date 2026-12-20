@@ -229,6 +229,17 @@
     "one": "Tylko {count} para z tymi tagami",
     "other": "Tylko {count} pary z tymi tagami"
   },
+  "Only pairs with all selected tags": "Tylko pary ze wszystkimi wybranymi tagami",
+  "{ticked} of {total} combined": "{ticked} z {total} razem",
+  "No pairs with all these tags": "Brak par ze wszystkimi tymi tagami",
+  "Only {count} pairs with all these tags": {
+    "few": "Tylko {count} pary ze wszystkimi tymi tagami",
+    "many": "Tylko {count} par ze wszystkimi tymi tagami",
+    "one": "Tylko {count} para ze wszystkimi tymi tagami",
+    "other": "Tylko {count} pary ze wszystkimi tymi tagami"
+  },
+  "Turn off “Only pairs with all selected tags”, choose fewer tags or add words to reach {count}.": "Wyłącz „Tylko pary ze wszystkimi wybranymi tagami”, wybierz mniej tagów lub dodaj słowa, aby uzbierać {count} par.",
+  "Turn off": "Wyłącz",
   "Choose more tags or add words to reach {count}.": "Wybierz więcej tagów lub dodaj słowa, aby uzbierać {count} par.",
   "Word pairs and tags": "Pary słów i tagi",
   "Email address": "Adres e-mail",
@@ -336,7 +347,7 @@
     "other": "Tak. Wybierz plik CSV lub Excel z dwiema kolumnami: słowem i jego tłumaczeniem. Możesz zaimportować maksymalnie {count} pary naraz albo dodawać je pojedynczo."
   },
   "What are tags for?": "Do czego służą tagi?",
-  "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick.": "Porządkują twoje pary słów tak, jak chcesz. Utwórz własne tagi, np. „Jedzenie”, „Czasowniki” albo „Hiszpański”, dodaj je do par, a potem ćwicz tylko wybrane tagi.",
+  "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick. You can also combine tags to practice only the pairs that have all of them, such as Spanish verbs.": "Porządkują twoje pary słów tak, jak chcesz. Utwórz własne tagi, np. „Jedzenie”, „Czasowniki” albo „Hiszpański”, dodaj je do par, a potem ćwicz tylko wybrane tagi. Możesz też łączyć tagi i ćwiczyć tylko pary, które mają je wszystkie, np. hiszpańskie czasowniki.",
   "How is it different from flashcards?": "Czym to się różni od fiszek?",
   "Flashcards show one word at a time, and you decide whether you knew it. Here you find the right match among several words, and see at once whether it’s correct.": "Fiszki pokazują po jednym słowie, a ty oceniasz, czy je znasz. Tutaj szukasz właściwej pary wśród kilku słów i od razu widzisz, czy to dobra odpowiedź.",
   "Is it like the matching games in other language apps?": "Czy to przypomina gry w dopasowywanie z innych aplikacji do nauki języków?",

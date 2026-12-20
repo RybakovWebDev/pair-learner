@@ -12,6 +12,10 @@
     "one": "Only {count} pair with these tags",
     "other": "Only {count} pairs with these tags"
   },
+  "Only {count} pairs with all these tags": {
+    "one": "Only {count} pair with all these tags",
+    "other": "Only {count} pairs with all these tags"
+  },
   "{count} matches": {
     "one": "{count} match",
     "other": "{count} matches"

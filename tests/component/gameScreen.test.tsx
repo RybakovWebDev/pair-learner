@@ -352,6 +352,61 @@ describe("tag filter", () => {
     expect(button("Start")).toBeTruthy();
   });
 
+  describe("with only pairs with all selected tags", () => {
+    const KEY = "pl-match-all-tags";
+    const THREE = [...TAGS, { id: "t-red", name: "Reddish", user_id: "u" } as Tag];
+    const matchAll = () => screen.getByRole("checkbox", { name: "Only pairs with all selected tags" }) as HTMLInputElement;
+    const BOTH = ["One", "Two", "Three", "Four", "Five"].map(
+      (word, i) => ({ id: `b${i}`, user_id: "u", word1: word, word2: `${word}-b`, tag_ids: ["t-food", "t-few"] }) as Pair,
+    );
+
+    it("is off at first, has no effect while every tag is ticked, and is remembered", async () => {
+      await renderGame({ pairs: [...PAIRS, ...FOOD, ...BOTH], tags: THREE });
+      fireEvent.click(tagsRow());
+      expect(matchAll().checked).toBe(false);
+      expect(matchAll().disabled).toBe(true);
+      tick("Reddish");
+      expect(matchAll().disabled).toBe(false);
+      expect(tagsRow().textContent).toBe("Tags2 of 3");
+      fireEvent.click(matchAll());
+      expect(matchAll().checked).toBe(true);
+      expect(localStorage.getItem(KEY)).toBe("true");
+      expect(tagsRow().textContent).toBe("Tags2 of 3 combined");
+      // With every tag ticked it shows off, and the choice comes back with the next tag that's unticked.
+      tick("Reddish");
+      expect(matchAll().checked).toBe(false);
+      expect(tagsRow().textContent).toBe("TagsAll");
+      expect(localStorage.getItem(KEY)).toBe("true");
+      tick("Reddish");
+      expect(matchAll().checked).toBe(true);
+    });
+
+    it("plays only the pairs with both tags, and all of them again once it's off", async () => {
+      await renderGame({ pairs: [...PAIRS, ...FOOD, ...FEW, ...BOTH], tags: THREE, saved: { [KEY]: true, "pl-row-count": 8 } });
+      fireEvent.click(tagsRow());
+      tick("Reddish");
+      await advance(1000);
+      expect([...leftWords()].sort()).toEqual(BOTH.map((p) => p.word1).sort());
+      fireEvent.click(matchAll());
+      await advance(1000);
+      expect(leftWords()).toHaveLength(8);
+    });
+
+    it("can be turned off from the help when it leaves too few pairs", async () => {
+      await renderGame({ pairs: [...PAIRS, ...FOOD, ...FEW], tags: THREE, saved: { [KEY]: true } });
+      fireEvent.click(tagsRow());
+      tick("Reddish");
+      await advance(1000);
+      screen.getByText("No pairs with all these tags");
+      expect(screen.queryByText("Start")).toBeNull();
+      fireEvent.click(button("Turn off: Only pairs with all selected tags"));
+      await advance(1000);
+      expect(button("Start")).toBeTruthy();
+      expect(localStorage.getItem(KEY)).toBe("false");
+      expect(tagsRow().textContent).toBe("Tags2 of 3");
+    });
+  });
+
   // Regression test (fixed 2026-11-09): tag_ids can be null in the database, which crashed the tag filter.
   it("treats pairs without a tag list as untagged", async () => {
     const untagged = PAIRS.map((p) => ({ ...p, tag_ids: null }));

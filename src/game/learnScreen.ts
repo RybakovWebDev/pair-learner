@@ -13,6 +13,8 @@ export interface LearnState {
   tags: Tag[];
   /** Tags unticked in the filter. Every tag starts ticked, and one made later is ticked too. */
   untickedTags: string[];
+  /** "Only pairs with all selected tags": chosen in the tag list and remembered. See `combinesTags` for when it counts. */
+  matchAllTags: boolean;
   rowCount: number;
   roundLength: number;
   isGameRunning: boolean;
@@ -29,6 +31,7 @@ export type LearnAction =
   | { type: "rowCount"; rows: number }
   | { type: "toggleTag"; id: string }
   | { type: "allTags"; ticked: boolean }
+  | { type: "matchAllTags"; on: boolean }
   | { type: "roundLength"; seconds: number }
   | { type: "start" }
   | { type: "stop" }
@@ -38,11 +41,12 @@ export type LearnAction =
   | { type: "mistake" }
   | { type: "clearLastRound" };
 
-export const initialLearnState = (storedRowCount: number): LearnState => ({
+export const initialLearnState = (storedRowCount: number, matchAllTags = false): LearnState => ({
   isLoading: true,
   pairs: [],
   tags: [],
   untickedTags: [],
+  matchAllTags,
   rowCount: rowCountOptions.includes(storedRowCount) ? storedRowCount : 5,
   roundLength: INFINITE_ROUND,
   isGameRunning: false,
@@ -61,12 +65,19 @@ function stop(state: LearnState): LearnState {
 
 export function learnReducer(state: LearnState, action: LearnAction): LearnState {
   // While a round runs, only the round itself changes anything.
-  const isSetting = ["rowCount", "toggleTag", "allTags", "roundLength", "refresh"].includes(action.type);
+  const isSetting = ["rowCount", "toggleTag", "allTags", "matchAllTags", "roundLength", "refresh"].includes(action.type);
   if (state.isGameRunning && isSetting) return state;
 
   switch (action.type) {
     case "loaded":
-      return { ...state, isLoading: false, pairs: action.pairs, tags: action.tags };
+      return {
+        ...state,
+        isLoading: false,
+        pairs: action.pairs,
+        tags: action.tags,
+        // The words can be read again on this page. An unticked tag that's gone would go on filtering, unseen.
+        untickedTags: state.untickedTags.filter((id) => action.tags.some((tag) => tag.id === id)),
+      };
     case "rowCount":
       return { ...state, rowCount: action.rows };
     case "toggleTag":
@@ -78,6 +89,8 @@ export function learnReducer(state: LearnState, action: LearnAction): LearnState
       };
     case "allTags":
       return { ...state, untickedTags: action.ticked ? [] : state.tags.map((tag) => tag.id) };
+    case "matchAllTags":
+      return { ...state, matchAllTags: action.on };
     case "roundLength":
       return { ...state, roundLength: action.seconds, timeRemaining: action.seconds };
     case "start":
@@ -107,20 +120,33 @@ export function learnReducer(state: LearnState, action: LearnAction): LearnState
   }
 }
 
+const tickedIds = (tags: Tag[], untickedTags: string[]) => tags.map((tag) => tag.id).filter((id) => !untickedTags.includes(id));
+
+/** Whether "Only pairs with all selected tags" changes anything: not while every tag is ticked (that's the whole library,
+ * and hardly any pair has every tag), and not with fewer than two. */
+const combinesTags = (tags: Tag[], untickedTags: string[], matchAllTags: boolean) =>
+  matchAllTags && untickedTags.length > 0 && tickedIds(tags, untickedTags).length > 1;
+
 /** The pairs the board may use. With every tag ticked that's all of them, pairs without tags included; otherwise those with
- * any of the ticked tags. */
-export function playablePairs(pairs: Pair[], tags: Tag[], untickedTags: string[]): Pair[] {
+ * any of the ticked tags, or with `matchAllTags` those that have all of them (and maybe more). */
+export function playablePairs(pairs: Pair[], tags: Tag[], untickedTags: string[], matchAllTags = false): Pair[] {
   if (untickedTags.length === 0) return pairs;
-  const ticked = new Set(tags.map((tag) => tag.id).filter((id) => !untickedTags.includes(id)));
-  return pairs.filter((pair) => pair.tag_ids.some((id) => ticked.has(id)));
+  const ticked = tickedIds(tags, untickedTags);
+  if (combinesTags(tags, untickedTags, matchAllTags)) {
+    return pairs.filter((pair) => ticked.every((id) => pair.tag_ids.includes(id)));
+  }
+  const any = new Set(ticked);
+  return pairs.filter((pair) => pair.tag_ids.some((id) => any.has(id)));
 }
 
 /** What the "Tags" row says about the ticks in its list. */
-export function tagSummary(tags: Tag[], untickedTags: string[]): string {
+export function tagSummary(tags: Tag[], untickedTags: string[], matchAllTags = false): string {
   const ticked = tags.filter((tag) => !untickedTags.includes(tag.id));
   if (untickedTags.length === 0) return tr("All");
   if (ticked.length === 0) return tr("None");
-  return ticked.length === 1 ? ticked[0].name : tr("{ticked} of {total}", { ticked: ticked.length, total: tags.length });
+  if (ticked.length === 1) return ticked[0].name;
+  const counts = { ticked: ticked.length, total: tags.length };
+  return combinesTags(tags, untickedTags, matchAllTags) ? tr("{ticked} of {total} combined", counts) : tr("{ticked} of {total}", counts);
 }
 
 export interface Shortage {
@@ -130,12 +156,20 @@ export interface Shortage {
   tagsHelp: boolean;
   /** More words can fix it. Not when no tag is ticked: then no word counts. */
   wordsHelp: boolean;
+  /** Turning off "Only pairs with all selected tags" can fix it. */
+  matchAllHelps: boolean;
   /** The whole library has too few pairs: the three ways to get some are offered (adding, starter packs, a list). */
   firstSteps: boolean;
 }
 
 /** What stands between the player and a round, or null when there are enough pairs. */
-export function shortage(pairs: Pair[], playable: Pair[], tags: Tag[], untickedTags: string[]): Shortage | null {
+export function shortage(
+  pairs: Pair[],
+  playable: Pair[],
+  tags: Tag[],
+  untickedTags: string[],
+  matchAllTags = false,
+): Shortage | null {
   if (playable.length >= MINIMUM_PAIRS) return null;
   if (pairs.length < MINIMUM_PAIRS) {
     const missing = MINIMUM_PAIRS - pairs.length;
@@ -145,15 +179,34 @@ export function shortage(pairs: Pair[], playable: Pair[], tags: Tag[], untickedT
       hint: tr("Add them one by one, or import a list."),
       tagsHelp: false,
       wordsHelp: true,
+      matchAllHelps: false,
       firstSteps: true,
     };
   }
   const ticked = tags.length - untickedTags.length;
   if (ticked <= 0) {
-    return { title: tr("No tags chosen"), hint: tr("Choose tags to play with their words."), tagsHelp: true, wordsHelp: false, firstSteps: false };
+    return {
+      title: tr("No tags chosen"),
+      hint: tr("Choose tags to play with their words."),
+      tagsHelp: true,
+      wordsHelp: false,
+      matchAllHelps: false,
+      firstSteps: false,
+    };
   }
   const one = ticked === 1;
   const count = playable.length;
+  if (combinesTags(tags, untickedTags, matchAllTags)) {
+    return {
+      title: count === 0 ? tr("No pairs with all these tags") : tr("Only {count} pairs with all these tags", { count }),
+      // More tags would leave even fewer pairs.
+      hint: tr("Turn off “Only pairs with all selected tags”, choose fewer tags or add words to reach {count}.", { count: MINIMUM_PAIRS }),
+      tagsHelp: true,
+      wordsHelp: true,
+      matchAllHelps: true,
+      firstSteps: false,
+    };
+  }
   return {
     title:
       count === 0
@@ -166,6 +219,7 @@ export function shortage(pairs: Pair[], playable: Pair[], tags: Tag[], untickedT
     hint: tr("Choose more tags or add words to reach {count}.", { count: MINIMUM_PAIRS }),
     tagsHelp: true,
     wordsHelp: true,
+    matchAllHelps: false,
     firstSteps: false,
   };
 }

@@ -61,6 +61,7 @@ describe("a round", () => {
       { type: "rowCount", rows: 7 },
       { type: "toggleTag", id: "a" },
       { type: "allTags", ticked: false },
+      { type: "matchAllTags", on: true },
       { type: "roundLength", seconds: 30 },
       { type: "refresh" },
     ];
@@ -93,6 +94,107 @@ describe("the tag filter", () => {
     s = run(s, { type: "allTags", ticked: false });
     expect(s.untickedTags).toEqual(["a", "b", "c"]);
     expect(run(s, { type: "allTags", ticked: true }).untickedTags).toEqual([]);
+  });
+});
+
+// The same cases as in the apps: LearnScreenStateTests.swift and LearnScreenStateTest.kt.
+describe("only pairs with all selected tags", () => {
+  const [de, es, animals, food] = ["de", "es", "animals", "food"].map(tag);
+  const LIBRARY = [de, es, animals, food];
+  const named = (id: string, ...tag_ids: string[]): Pair => ({ id, user_id: "u", word1: id, word2: id, tag_ids });
+  const all = [
+    named("de-cat", "de", "animals"),
+    named("de-dog", "de", "animals", "food"), // one tag more than is asked for
+    named("de-bread", "de", "food"),
+    named("es-cat", "es", "animals"),
+    named("es-bread", "es", "food"),
+    named("untagged"),
+  ];
+  const ids = (unticked: string[], on = true) => playablePairs(all, LIBRARY, unticked, on).map((pair) => pair.id);
+
+  it("plays the pairs that have every ticked tag, also those with more", () => {
+    expect(ids(["es", "food"])).toEqual(["de-cat", "de-dog"]);
+    expect(ids(["es"])).toEqual(["de-dog"]);
+    expect(ids(["de", "food"])).toEqual(["es-cat"]);
+    expect(ids(["animals", "food"])).toEqual([]);
+  });
+
+  it("is today's filter while it's off, whichever tags are ticked", () => {
+    for (let mask = 0; mask < 16; mask++) {
+      const unticked = LIBRARY.map((t) => t.id).filter((_, i) => mask & (1 << i));
+      const any = mask === 0 ? all : all.filter((pair) => pair.tag_ids.some((id) => !unticked.includes(id)));
+      expect(ids(unticked, false), unticked.join()).toEqual(any.map((pair) => pair.id));
+      expect(playablePairs(all, LIBRARY, unticked), unticked.join()).toEqual(any);
+    }
+  });
+
+  it("changes nothing with one tag ticked, with every tag, or with none", () => {
+    for (const unticked of [["es", "animals", "food"], [], ["de", "es", "animals", "food"]])
+      expect(ids(unticked), unticked.join()).toEqual(ids(unticked, false));
+    expect(ids([])).toContain("untagged");
+    expect(ids(["de", "es", "animals", "food"])).toEqual([]);
+  });
+
+  it("leaves pairs without tags out as soon as a tag is unticked, as without it", () => {
+    for (const unticked of [["es"], ["es", "food"], ["es", "animals", "food"]]) {
+      expect(ids(unticked)).not.toContain("untagged");
+      expect(ids(unticked, false)).not.toContain("untagged");
+    }
+  });
+
+  it("shows in the Tags row where it changes something", () => {
+    expect(tagSummary(LIBRARY, ["es", "food"], true)).toBe("2 of 4 combined");
+    expect(tagSummary(LIBRARY, ["es", "food"], false)).toBe("2 of 4");
+    expect(tagSummary(LIBRARY, [], true)).toBe("All");
+    expect(tagSummary(LIBRARY, ["es", "animals", "food"], true)).toBe("DE");
+    expect(tagSummary(LIBRARY, ["de", "es", "animals", "food"], true)).toBe("None");
+  });
+
+  it("is named as a way out when it leaves too few pairs", () => {
+    const say = (unticked: string[], on = true) => shortage(all, playablePairs(all, LIBRARY, unticked, on), LIBRARY, unticked, on);
+    expect(say(["es", "food"])).toEqual({
+      title: "Only 2 pairs with all these tags",
+      hint: "Turn off “Only pairs with all selected tags”, choose fewer tags or add words to reach 5.",
+      tagsHelp: true,
+      wordsHelp: true,
+      matchAllHelps: true,
+      firstSteps: false,
+    });
+    expect(say(["es"])).toMatchObject({ title: "Only 1 pair with all these tags", matchAllHelps: true });
+    expect(say(["animals", "food"])).toMatchObject({ title: "No pairs with all these tags", matchAllHelps: true });
+    // Off again, there can be enough, or today's help says what's still missing.
+    expect(say(["es"], false)).toBeNull();
+    expect(say(["es", "food"], false)).toMatchObject({ title: "Only 4 pairs with these tags", matchAllHelps: false });
+    // Where it changes nothing, turning it off wouldn't help: the help is today's.
+    for (const unticked of [["es", "animals", "food"], ["de", "es", "animals", "food"]]) {
+      expect(say(unticked)).toEqual(say(unticked, false));
+      expect(say(unticked)).toMatchObject({ matchAllHelps: false });
+    }
+    expect(say([])).toBeNull();
+  });
+
+  it("is remembered, and takes effect between rounds only, as the ticks do", () => {
+    expect(initialLearnState(5).matchAllTags).toBe(false);
+    expect(initialLearnState(5, true).matchAllTags).toBe(true);
+    const on = run(start, { type: "matchAllTags", on: true });
+    expect(on.matchAllTags).toBe(true);
+    const playing = run(on, { type: "start" });
+    expect(run(playing, { type: "matchAllTags", on: false })).toBe(playing);
+    expect(run(playing, { type: "stop" }, { type: "matchAllTags", on: false }).matchAllTags).toBe(false);
+  });
+
+  it("forgets a tag that was deleted elsewhere, ticked or not", () => {
+    const loaded = { ...initialLearnState(5, true), tags: LIBRARY, pairs: all, untickedTags: ["es", "food"] };
+    const left = (tags: Tag[]) => {
+      const s = run(loaded, { type: "loaded", pairs: all, tags });
+      return { unticked: s.untickedTags, ids: playablePairs(s.pairs, s.tags, s.untickedTags, s.matchAllTags).map((pair) => pair.id) };
+    };
+    // A ticked one: the others decide.
+    expect(left([de, es, food])).toEqual({ unticked: ["es", "food"], ids: ["de-cat", "de-dog", "de-bread"] });
+    // An unticked one, then both: every tag that's left is ticked, so everything plays.
+    expect(left([de, animals, food])).toEqual({ unticked: ["food"], ids: ["de-cat", "de-dog"] });
+    expect(left([de, animals])).toEqual({ unticked: [], ids: all.map((pair) => pair.id) });
+    expect(left([])).toEqual({ unticked: [], ids: all.map((pair) => pair.id) });
   });
 });
 

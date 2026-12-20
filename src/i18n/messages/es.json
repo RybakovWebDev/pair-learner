@@ -213,6 +213,15 @@
     "one": "Solo {count} par con estas etiquetas",
     "other": "Solo {count} pares con estas etiquetas"
   },
+  "Only pairs with all selected tags": "Solo pares con todas las etiquetas elegidas",
+  "{ticked} of {total} combined": "{ticked} de {total} combinadas",
+  "No pairs with all these tags": "No hay pares con todas estas etiquetas",
+  "Only {count} pairs with all these tags": {
+    "one": "Solo {count} par con todas estas etiquetas",
+    "other": "Solo {count} pares con todas estas etiquetas"
+  },
+  "Turn off “Only pairs with all selected tags”, choose fewer tags or add words to reach {count}.": "Desactiva «Solo pares con todas las etiquetas elegidas», elige menos etiquetas o añade palabras hasta llegar a {count}.",
+  "Turn off": "Desactivar",
   "Choose more tags or add words to reach {count}.": "Elige más etiquetas o añade palabras hasta llegar a {count}.",
   "Word pairs and tags": "Pares de palabras y etiquetas",
   "Email address": "Dirección de correo",
@@ -298,7 +307,7 @@
   "Can I import my own vocabulary list?": "¿Puedo importar mi propia lista de vocabulario?",
   "Yes. Choose a CSV or Excel file with two columns, the word and its translation. You can import up to {count} pairs at once, or add them one by one.": "Sí. Elige un archivo CSV o Excel con dos columnas: la palabra y su traducción. Puedes importar hasta {count} pares de una vez o añadirlos uno a uno.",
   "What are tags for?": "¿Para qué sirven las etiquetas?",
-  "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick.": "Ordenan tus pares de palabras como tú quieras. Crea tus propias etiquetas, como «Comida», «Verbos» o «Español», añádelas a tus pares y practica solo las etiquetas que elijas.",
+  "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick. You can also combine tags to practice only the pairs that have all of them, such as Spanish verbs.": "Ordenan tus pares de palabras como tú quieras. Crea tus propias etiquetas, como «Comida», «Verbos» o «Español», añádelas a tus pares y practica solo las etiquetas que elijas. También puedes combinar etiquetas y practicar solo los pares que las tienen todas, por ejemplo, los verbos en español.",
   "How is it different from flashcards?": "¿En qué se diferencia de las tarjetas de memoria?",
   "Flashcards show one word at a time, and you decide whether you knew it. Here you find the right match among several words, and see at once whether it’s correct.": "Las tarjetas muestran una palabra cada vez y tú decides si la sabías. Aquí buscas la pareja correcta entre varias palabras y ves al instante si has acertado.",
   "Is it like the matching games in other language apps?": "¿Se parece a los juegos de emparejar de otras apps de idiomas?",

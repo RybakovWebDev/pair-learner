@@ -213,6 +213,15 @@
     "one": "Maar {count} paar met deze tags",
     "other": "Maar {count} paren met deze tags"
   },
+  "Only pairs with all selected tags": "Alleen paren met alle gekozen tags",
+  "{ticked} of {total} combined": "{ticked} van {total} gecombineerd",
+  "No pairs with all these tags": "Geen paren met al deze tags",
+  "Only {count} pairs with all these tags": {
+    "one": "Maar {count} paar met al deze tags",
+    "other": "Maar {count} paren met al deze tags"
+  },
+  "Turn off “Only pairs with all selected tags”, choose fewer tags or add words to reach {count}.": "Zet ‘Alleen paren met alle gekozen tags’ uit, kies minder tags of voeg woorden toe om {count} te halen.",
+  "Turn off": "Zet uit",
   "Choose more tags or add words to reach {count}.": "Kies meer tags of voeg woorden toe om {count} te halen.",
   "Word pairs and tags": "Woordparen en tags",
   "Email address": "E-mailadres",
@@ -310,7 +319,7 @@
     "other": "Ja. Kies een CSV- of Excel-bestand met twee kolommen: het woord en de vertaling. Je kunt tot {count} paren tegelijk importeren, of ze een voor een toevoegen."
   },
   "What are tags for?": "Waar zijn tags voor?",
-  "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick.": "Ze ordenen je woordparen zoals jij wilt. Maak je eigen tags, zoals ‘Eten’, ‘Werkwoorden’ of ‘Spaans’, voeg ze toe aan je paren en oefen daarna alleen de tags die je kiest.",
+  "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick. You can also combine tags to practice only the pairs that have all of them, such as Spanish verbs.": "Ze ordenen je woordparen zoals jij wilt. Maak je eigen tags, zoals ‘Eten’, ‘Werkwoorden’ of ‘Spaans’, voeg ze toe aan je paren en oefen daarna alleen de tags die je kiest. Je kunt tags ook combineren en alleen de paren oefenen die ze allemaal hebben, zoals Spaanse werkwoorden.",
   "How is it different from flashcards?": "Wat is het verschil met flashcards?",
   "Flashcards show one word at a time, and you decide whether you knew it. Here you find the right match among several words, and see at once whether it’s correct.": "Flashcards laten één woord tegelijk zien, en jij beslist of je het wist. Hier zoek je het juiste paar tussen meerdere woorden, en zie je meteen of het klopt.",
   "Is it like the matching games in other language apps?": "Lijkt het op de combinatiespellen in andere taalapps?",

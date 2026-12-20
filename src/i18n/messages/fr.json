@@ -213,6 +213,15 @@
     "one": "Seulement {count} paire avec ces étiquettes",
     "other": "Seulement {count} paires avec ces étiquettes"
   },
+  "Only pairs with all selected tags": "Seulement les paires avec toutes les étiquettes choisies",
+  "{ticked} of {total} combined": "{ticked} sur {total} combinées",
+  "No pairs with all these tags": "Aucune paire avec toutes ces étiquettes",
+  "Only {count} pairs with all these tags": {
+    "one": "Seulement {count} paire avec toutes ces étiquettes",
+    "other": "Seulement {count} paires avec toutes ces étiquettes"
+  },
+  "Turn off “Only pairs with all selected tags”, choose fewer tags or add words to reach {count}.": "Désactive « Seulement les paires avec toutes les étiquettes choisies », choisis moins d’étiquettes ou ajoute des mots pour arriver à {count}.",
+  "Turn off": "Désactiver",
   "Choose more tags or add words to reach {count}.": "Choisis plus d’étiquettes ou ajoute des mots pour arriver à {count}.",
   "Word pairs and tags": "Paires de mots et étiquettes",
   "Email address": "Adresse e-mail",
@@ -314,7 +323,7 @@
     "other": "Oui. Choisis un fichier CSV ou Excel à deux colonnes : le mot et sa traduction. Tu peux importer jusqu’à {count} paires d’un coup, ou les ajouter une par une."
   },
   "What are tags for?": "À quoi servent les étiquettes ?",
-  "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick.": "Elles classent tes paires de mots comme tu le souhaites. Crée tes propres étiquettes, comme « Nourriture », « Verbes » ou « Espagnol », ajoute-les à tes paires, puis révise seulement les étiquettes que tu choisis.",
+  "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick. You can also combine tags to practice only the pairs that have all of them, such as Spanish verbs.": "Elles classent tes paires de mots comme tu le souhaites. Crée tes propres étiquettes, comme « Nourriture », « Verbes » ou « Espagnol », ajoute-les à tes paires, puis révise seulement les étiquettes que tu choisis. Tu peux aussi combiner des étiquettes et réviser seulement les paires qui les ont toutes, par exemple les verbes espagnols.",
   "How is it different from flashcards?": "Quelle différence avec les flashcards ?",
   "Flashcards show one word at a time, and you decide whether you knew it. Here you find the right match among several words, and see at once whether it’s correct.": "Les flashcards montrent un mot à la fois, et c’est toi qui décides si tu le connaissais. Ici, tu trouves la bonne correspondance parmi plusieurs mots, et tu vois tout de suite si c’est juste.",
   "Is it like the matching games in other language apps?": "Est-ce comme les jeux d’association d’autres applis de langues ?",

@@ -229,6 +229,17 @@
     "one": "Лише {count} пара з цими тегами",
     "other": "Лише {count} пари з цими тегами"
   },
+  "Only pairs with all selected tags": "Лише пари з усіма вибраними тегами",
+  "{ticked} of {total} combined": "{ticked} з {total} разом",
+  "No pairs with all these tags": "Немає пар з усіма цими тегами",
+  "Only {count} pairs with all these tags": {
+    "few": "Лише {count} пари з усіма цими тегами",
+    "many": "Лише {count} пар з усіма цими тегами",
+    "one": "Лише {count} пара з усіма цими тегами",
+    "other": "Лише {count} пари з усіма цими тегами"
+  },
+  "Turn off “Only pairs with all selected tags”, choose fewer tags or add words to reach {count}.": "Вимкніть «Лише пари з усіма вибраними тегами», виберіть менше тегів або додайте слова, щоб пар стало щонайменше {count}.",
+  "Turn off": "Вимкнути",
   "Choose more tags or add words to reach {count}.": "Виберіть більше тегів або додайте слова, щоб пар стало щонайменше {count}.",
   "Word pairs and tags": "Пари слів і теги",
   "Email address": "Адреса е-пошти",
@@ -336,7 +347,7 @@
     "other": "Так. Виберіть файл CSV або Excel із двома стовпцями: слово та його переклад. Можна імпортувати до {count} пари за раз або додавати їх по одній."
   },
   "What are tags for?": "Для чого теги?",
-  "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick.": "Вони впорядковують ваші пари слів так, як вам зручно. Створіть власні теги, як-от «Їжа», «Дієслова» чи «Іспанська», додайте їх до пар, а потім тренуйте лише вибрані теги.",
+  "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick. You can also combine tags to practice only the pairs that have all of them, such as Spanish verbs.": "Вони впорядковують ваші пари слів так, як вам зручно. Створіть власні теги, як-от «Їжа», «Дієслова» чи «Іспанська», додайте їх до пар, а потім тренуйте лише вибрані теги. Теги також можна поєднувати й тренувати лише пари, які мають їх усі, наприклад іспанські дієслова.",
   "How is it different from flashcards?": "Чим це відрізняється від флешкарток?",
   "Flashcards show one word at a time, and you decide whether you knew it. Here you find the right match among several words, and see at once whether it’s correct.": "Флешкартки показують по одному слову, і ви самі вирішуєте, чи знали його. Тут ви шукаєте правильну пару серед кількох слів і одразу бачите, чи вгадали.",
   "Is it like the matching games in other language apps?": "Це схоже на ігри на пари в інших застосунках для вивчення мов?",

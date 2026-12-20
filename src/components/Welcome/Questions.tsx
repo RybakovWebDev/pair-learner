@@ -40,7 +40,7 @@ const COLUMNS = [
     {
       question: msg("What are tags for?"),
       answer: msg(
-        "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick.",
+        "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick. You can also combine tags to practice only the pairs that have all of them, such as Spanish verbs.",
       ),
     },
   ],

@@ -205,6 +205,14 @@
   "Only {count} pairs with these tags": {
     "other": "이 태그들에 해당하는 쌍이 {count}개뿐이에요"
   },
+  "Only pairs with all selected tags": "선택한 태그가 모두 있는 쌍만",
+  "{ticked} of {total} combined": "{total}개 중 {ticked}개 조합",
+  "No pairs with all these tags": "이 태그들이 모두 있는 쌍 없음",
+  "Only {count} pairs with all these tags": {
+    "other": "이 태그들이 모두 있는 쌍이 {count}개뿐이에요"
+  },
+  "Turn off “Only pairs with all selected tags”, choose fewer tags or add words to reach {count}.": "{count}개가 되도록 '선택한 태그가 모두 있는 쌍만' 옵션을 끄거나, 태그를 줄이거나, 단어를 추가하세요.",
+  "Turn off": "끄기",
   "Choose more tags or add words to reach {count}.": "{count}개가 되도록 태그를 더 선택하거나 단어를 추가하세요.",
   "Word pairs and tags": "단어 쌍 및 태그",
   "Email address": "이메일 주소",
@@ -289,7 +297,7 @@
   "Can I import my own vocabulary list?": "내 단어 목록을 가져올 수 있나요?",
   "Yes. Choose a CSV or Excel file with two columns, the word and its translation. You can import up to {count} pairs at once, or add them one by one.": "네. 단어와 번역, 두 열로 된 CSV 또는 Excel 파일을 선택하세요. 한 번에 최대 {count}개의 쌍을 가져오거나 하나씩 추가할 수 있어요.",
   "What are tags for?": "태그는 무엇에 쓰나요?",
-  "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick.": "단어 쌍을 원하는 대로 분류해 줘요. '음식', '동사', '스페인어' 같은 태그를 직접 만들어 쌍에 붙인 다음, 선택한 태그만 연습하세요.",
+  "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick. You can also combine tags to practice only the pairs that have all of them, such as Spanish verbs.": "단어 쌍을 원하는 대로 분류해 줘요. '음식', '동사', '스페인어' 같은 태그를 직접 만들어 쌍에 붙인 다음, 선택한 태그만 연습하세요. 태그를 조합해 모두 있는 쌍만 연습할 수도 있어요. 예를 들면 스페인어 동사예요.",
   "How is it different from flashcards?": "플래시카드와 무엇이 다른가요?",
   "Flashcards show one word at a time, and you decide whether you knew it. Here you find the right match among several words, and see at once whether it’s correct.": "플래시카드는 한 번에 한 단어를 보여 주고, 알았는지 여부를 스스로 판단해요. 여기서는 여러 단어 중에서 알맞은 짝을 찾고, 맞았는지 바로 확인할 수 있어요.",
   "Is it like the matching games in other language apps?": "다른 언어 앱의 짝 맞추기 게임과 비슷한가요?",

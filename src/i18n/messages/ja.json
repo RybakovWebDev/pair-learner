@@ -205,6 +205,14 @@
   "Only {count} pairs with these tags": {
     "other": "これらのタグのペアは{count}ペアだけです"
   },
+  "Only pairs with all selected tags": "選択したすべてのタグが付いたペアのみ",
+  "{ticked} of {total} combined": "{ticked}/{total}の組み合わせ",
+  "No pairs with all these tags": "これらすべてのタグが付いたペアはありません",
+  "Only {count} pairs with all these tags": {
+    "other": "これらすべてのタグが付いたペアは{count}ペアだけです"
+  },
+  "Turn off “Only pairs with all selected tags”, choose fewer tags or add words to reach {count}.": "{count}ペアになるように、「選択したすべてのタグが付いたペアのみ」をオフにするか、タグを減らすか、単語を追加してください。",
+  "Turn off": "オフにする",
   "Choose more tags or add words to reach {count}.": "{count}ペアになるように、タグをさらに選ぶか単語を追加してください。",
   "Word pairs and tags": "単語ペアとタグ",
   "Email address": "メールアドレス",
@@ -289,7 +297,7 @@
   "Can I import my own vocabulary list?": "自分の単語リストをインポートできますか？",
   "Yes. Choose a CSV or Excel file with two columns, the word and its translation. You can import up to {count} pairs at once, or add them one by one.": "はい。単語とその訳の2列からなるCSVまたはExcelファイルを選んでください。一度に最大{count}ペアをインポートすることも、1つずつ追加することもできます。",
   "What are tags for?": "タグは何のためにありますか？",
-  "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick.": "単語ペアを好きなように分類できます。「食べ物」「動詞」「スペイン語」などのタグを自由に作ってペアに付ければ、選んだタグだけを練習できます。",
+  "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick. You can also combine tags to practice only the pairs that have all of them, such as Spanish verbs.": "単語ペアを好きなように分類できます。「食べ物」「動詞」「スペイン語」などのタグを自由に作ってペアに付ければ、選んだタグだけを練習できます。タグを組み合わせて、すべてのタグが付いたペアだけを練習することもできます（例：スペイン語の動詞）。",
   "How is it different from flashcards?": "単語カードとの違いは？",
   "Flashcards show one word at a time, and you decide whether you knew it. Here you find the right match among several words, and see at once whether it’s correct.": "単語カードでは1つの単語が表示され、覚えていたかどうかを自分で判断します。このゲームでは複数の単語の中から正しいペアを見つけ、正解かどうかがすぐにわかります。",
   "Is it like the matching games in other language apps?": "ほかの語学アプリのマッチングゲームと似ていますか？",

@@ -6,6 +6,7 @@ import styles from "./Game.module.css";
 import { SectionCard, SectionRow } from "../Section";
 import SegmentSwitch from "../SegmentSwitch";
 import TickMenu from "../TickMenu";
+import Toggle from "../Toggle";
 
 import { INFINITE_ROUND, type LearnAction, type LearnState, tagSummary } from "@/game/learnScreen";
 import { useI18n } from "@/i18n/I18n";
@@ -16,6 +17,7 @@ interface RoundSettingsProps {
   rowCount: number;
   rowOptions: number[];
   onRowCountChange: (rows: number) => void;
+  onMatchAllTagsChange: (on: boolean) => void;
   /** Too few pairs to play: only the tags can change that. */
   isShort: boolean;
   /** The tags are still loading, and there are some: their row keeps its place. */
@@ -31,13 +33,17 @@ function RoundSettings({
   rowCount,
   rowOptions,
   onRowCountChange,
+  onMatchAllTagsChange,
   isShort,
   expectsTags,
   isChoosingTags,
   onChoosingTagsChange,
 }: RoundSettingsProps) {
   const { t } = useI18n();
-  const { tags, untickedTags, roundLength } = state;
+  const { tags, untickedTags, matchAllTags, roundLength } = state;
+  // With every tag ticked the whole library plays, whatever is chosen here. Then it shows off, as "Faster refills" does
+  // without endless mode, and the choice comes back with the next tag that's unticked.
+  const canMatchAll = untickedTags.length > 0;
 
   return (
     <SectionCard>
@@ -48,7 +54,7 @@ function RoundSettings({
             trigger={
               <>
                 <span>{t("Tags")}</span>
-                <span className={styles.value}>{tagSummary(tags, untickedTags)}</span>
+                <span className={styles.value}>{tagSummary(tags, untickedTags, matchAllTags)}</span>
               </>
             }
             items={tags.map((tag) => ({ id: tag.id, name: tag.name, isOn: !untickedTags.includes(tag.id) }))}
@@ -57,6 +63,16 @@ function RoundSettings({
             onOpenChange={onChoosingTagsChange}
             onToggle={(id) => dispatch({ type: "toggleTag", id })}
             all={{ name: t("All tags"), onToggle: (ticked) => dispatch({ type: "allTags", ticked }) }}
+            footer={
+              <div className={styles.matchAll} data-off={!canMatchAll || undefined}>
+                <Toggle
+                  labelText={t("Only pairs with all selected tags")}
+                  checked={canMatchAll && matchAllTags}
+                  disabled={!canMatchAll}
+                  onChange={() => onMatchAllTagsChange(!matchAllTags)}
+                />
+              </div>
+            }
           />
         </SectionRow>
       )}

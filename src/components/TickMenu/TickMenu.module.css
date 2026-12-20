@@ -66,12 +66,9 @@
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
-  padding: 0.5rem 0;
   width: 16.25rem;
   max-width: 100%;
-  max-height: 19rem;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   background-color: color-mix(in srgb, color-mix(in srgb, var(--color-text) 6%, var(--color-card)) 88%, transparent);
   backdrop-filter: blur(24px) saturate(1.6);
   border: 1px solid var(--color-divider);
@@ -81,6 +78,28 @@
   transform-origin: top right;
   animation: open 150ms ease-out;
   z-index: var(--z-raised);
+}
+
+.items {
+  padding: 0.5rem 0;
+  max-height: calc(19rem - 2px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Half a row shows at the end of a long list, so it's clear that it goes on behind the footer. */
+.items[data-above-footer] {
+  max-height: 15.625rem;
+}
+
+/* Room for a switch's words beside it. */
+.list:has(.footer) {
+  width: 18.5rem;
+}
+
+.footer {
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--color-divider);
 }
 
 .list[inert] {
@@ -128,12 +147,12 @@
   transition: left 320ms cubic-bezier(0.25, 1, 0.4, 1);
 }
 
-.list:not(:has(input:checked)) .name {
+.items:not(:has(input:checked)) .name {
   left: -28px;
 }
 
 /* Less far than the names, so the first tick starts inside its row. */
-.list:not(:has(input:checked)) .row svg {
+.items:not(:has(input:checked)) .row svg {
   left: -12px;
 }
 

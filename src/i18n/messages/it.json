@@ -213,6 +213,15 @@
     "one": "Solo {count} coppia con questi tag",
     "other": "Solo {count} coppie con questi tag"
   },
+  "Only pairs with all selected tags": "Solo coppie con tutti i tag scelti",
+  "{ticked} of {total} combined": "{ticked} di {total} combinati",
+  "No pairs with all these tags": "Nessuna coppia con tutti questi tag",
+  "Only {count} pairs with all these tags": {
+    "one": "Solo {count} coppia con tutti questi tag",
+    "other": "Solo {count} coppie con tutti questi tag"
+  },
+  "Turn off “Only pairs with all selected tags”, choose fewer tags or add words to reach {count}.": "Disattiva “Solo coppie con tutti i tag scelti”, scegli meno tag o aggiungi parole fino ad arrivare a {count}.",
+  "Turn off": "Disattiva",
   "Choose more tags or add words to reach {count}.": "Scegli altri tag o aggiungi parole fino ad arrivare a {count}.",
   "Word pairs and tags": "Coppie di parole e tag",
   "Email address": "Indirizzo email",
@@ -298,7 +307,7 @@
   "Can I import my own vocabulary list?": "Posso importare il mio elenco di vocaboli?",
   "Yes. Choose a CSV or Excel file with two columns, the word and its translation. You can import up to {count} pairs at once, or add them one by one.": "Sì. Scegli un file CSV o Excel con due colonne: la parola e la sua traduzione. Puoi importare fino a {count} coppie in una volta o aggiungerle una alla volta.",
   "What are tags for?": "A cosa servono i tag?",
-  "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick.": "Ordinano le tue coppie di parole come preferisci. Crea i tuoi tag, come “Cibo”, “Verbi” o “Spagnolo”, aggiungili alle coppie e poi esercitati solo sui tag che scegli.",
+  "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick. You can also combine tags to practice only the pairs that have all of them, such as Spanish verbs.": "Ordinano le tue coppie di parole come preferisci. Crea i tuoi tag, come “Cibo”, “Verbi” o “Spagnolo”, aggiungili alle coppie e poi esercitati solo sui tag che scegli. Puoi anche combinare i tag ed esercitarti solo sulle coppie che li hanno tutti, per esempio i verbi spagnoli.",
   "How is it different from flashcards?": "In cosa è diverso dalle flashcard?",
   "Flashcards show one word at a time, and you decide whether you knew it. Here you find the right match among several words, and see at once whether it’s correct.": "Le flashcard mostrano una parola alla volta e sei tu a decidere se la sapevi. Qui trovi l’abbinamento giusto tra varie parole e vedi subito se è corretto.",
   "Is it like the matching games in other language apps?": "È come i giochi di abbinamento di altre app per le lingue?",

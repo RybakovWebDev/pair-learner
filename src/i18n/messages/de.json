@@ -213,6 +213,15 @@
     "one": "Nur {count} Paar mit diesen Tags",
     "other": "Nur {count} Paare mit diesen Tags"
   },
+  "Only pairs with all selected tags": "Nur Paare mit allen ausgewählten Tags",
+  "{ticked} of {total} combined": "{ticked} von {total} kombiniert",
+  "No pairs with all these tags": "Keine Paare mit allen diesen Tags",
+  "Only {count} pairs with all these tags": {
+    "one": "Nur {count} Paar mit allen diesen Tags",
+    "other": "Nur {count} Paare mit allen diesen Tags"
+  },
+  "Turn off “Only pairs with all selected tags”, choose fewer tags or add words to reach {count}.": "Schalte „Nur Paare mit allen ausgewählten Tags“ aus, wähle weniger Tags oder füge Wörter hinzu, bis es {count} sind.",
+  "Turn off": "Ausschalten",
   "Choose more tags or add words to reach {count}.": "Wähle mehr Tags oder füge Wörter hinzu, bis es {count} sind.",
   "Word pairs and tags": "Wortpaare und Tags",
   "Email address": "E-Mail-Adresse",
@@ -310,7 +319,7 @@
     "other": "Ja. Wähle eine CSV- oder Excel-Datei mit zwei Spalten, dem Wort und seiner Übersetzung. Du kannst bis zu {count} Paare auf einmal importieren oder sie einzeln hinzufügen."
   },
   "What are tags for?": "Wofür sind Tags da?",
-  "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick.": "Sie ordnen deine Wortpaare so, wie du es möchtest. Erstelle eigene Tags wie „Essen“, „Verben“ oder „Spanisch“, füge sie deinen Paaren hinzu und übe dann nur die Tags, die du auswählst.",
+  "They sort your word pairs the way you want. Create custom tags, such as “Food”, “Verbs” or “Spanish”, add them to your pairs, and then practice only the tags you pick. You can also combine tags to practice only the pairs that have all of them, such as Spanish verbs.": "Sie ordnen deine Wortpaare so, wie du es möchtest. Erstelle eigene Tags wie „Essen“, „Verben“ oder „Spanisch“, füge sie deinen Paaren hinzu und übe dann nur die Tags, die du auswählst. Du kannst Tags auch kombinieren und nur die Paare üben, die alle davon haben, zum Beispiel spanische Verben.",
   "How is it different from flashcards?": "Was ist anders als bei Karteikarten?",
   "Flashcards show one word at a time, and you decide whether you knew it. Here you find the right match among several words, and see at once whether it’s correct.": "Karteikarten zeigen ein Wort nach dem anderen, und du entscheidest selbst, ob du es wusstest. Hier findest du unter mehreren Wörtern das passende und siehst sofort, ob es stimmt.",
   "Is it like the matching games in other language apps?": "Ist es wie die Zuordnungsspiele in anderen Sprach-Apps?",

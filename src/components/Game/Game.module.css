@@ -128,6 +128,19 @@
   outline-offset: 3px;
 }
 
+/* The switch under the tags. Dimmed while it has no effect, like "Faster refills" in Settings. */
+.matchAll {
+  transition: opacity 200ms ease-out;
+}
+
+.matchAll[data-off] {
+  opacity: 0.5;
+}
+
+.matchAll[data-off] label {
+  cursor: default;
+}
+
 .value {
   margin-left: auto;
   min-width: 0;

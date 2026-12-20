@@ -20,7 +20,7 @@ Pair Learner is an interactive web application designed to help users learn and 
 
 - **Flexible Tag System**
 
-  Categorize and filter words by language, topic, or any other custom tags.
+  Categorize and filter words by language, topic, or any other custom tags, or play only the pairs that have all the tags you pick.
 
 - **Interactive Learning**
 

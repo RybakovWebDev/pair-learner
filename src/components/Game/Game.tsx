@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { useRouter } from "@/i18n/navigation";
-import { BookOpen, ChevronRight, Download, Plus, RefreshCw, Tag as TagIcon, X } from "react-feather";
+import { BookOpen, ChevronRight, Download, Plus, RefreshCw, Tag as TagIcon, ToggleLeft, X } from "react-feather";
 
 import styles from "./Game.module.css";
 
@@ -45,15 +45,20 @@ function Game() {
   const { t } = useI18n();
   const { library, mode, loading: userLoading } = useLibrary();
   const router = useRouter();
-  const [state, dispatch] = useReducer(learnReducer, null, () => initialLearnState(readPersisted("pl-row-count", 5)));
+  const [state, dispatch] = useReducer(learnReducer, null, () =>
+    initialLearnState(readPersisted("pl-row-count", 5), readPersisted("pl-match-all-tags", false)),
+  );
   const { showSparkles, endlessMode, fasterRefills, mixColumns, showMistakes, fastAnimations } = useGameOptions();
   const [loadFailed, setLoadFailed] = useState(false);
   const [isChoosingTags, setIsChoosingTags] = useState(false);
   /** Starter packs or Import a list, opened from the first steps. */
   const [destination, setDestination] = useState<StarterDestination | null>(null);
-  const { pairs, tags, untickedTags, isGameRunning, roundLength, lastRound } = state;
+  const { pairs, tags, untickedTags, matchAllTags, isGameRunning, roundLength, lastRound } = state;
 
-  const playable = useMemo(() => playablePairs(pairs, tags, untickedTags), [pairs, tags, untickedTags]);
+  const playable = useMemo(
+    () => playablePairs(pairs, tags, untickedTags, matchAllTags),
+    [pairs, tags, untickedTags, matchAllTags],
+  );
   const { options: rowOptions, count: rowCount } = rows(state.rowCount, playable.length, endlessMode);
   const isWaiting = userLoading || state.isLoading;
   const hydrated = useHydrated();
@@ -65,7 +70,7 @@ function Game() {
     ? pairsBefore !== undefined && pairsBefore < MINIMUM_PAIRS
       ? shortage(new Array<Pair>(pairsBefore), [], [], [])
       : null
-    : shortage(pairs, playable, tags, untickedTags);
+    : shortage(pairs, playable, tags, untickedTags, matchAllTags);
 
   const load = useCallback(async () => {
     if (!library) return;
@@ -215,6 +220,11 @@ function Game() {
     );
   }
 
+  const setMatchAllTags = (on: boolean) => {
+    dispatch({ type: "matchAllTags", on });
+    writePersisted("pl-match-all-tags", on);
+  };
+
   // While the words are loading, the page is there already: the round can be set up, and the board has placeholders.
   // On a wide screen the second card takes the board's place.
   const settings = (
@@ -228,6 +238,7 @@ function Game() {
           dispatch({ type: "rowCount", rows: count });
           writePersisted("pl-row-count", count);
         }}
+        onMatchAllTagsChange={setMatchAllTags}
         isShort={short !== null}
         expectsTags={isWaiting && hydrated && readPersisted("pl-has-tags", false)}
         isChoosingTags={isChoosingTags}
@@ -346,6 +357,15 @@ function Game() {
             <p className={styles.resultTitle}>{short.title}</p>
             {!short.firstSteps && <SectionNote>{short.hint}</SectionNote>}
           </div>
+          {short.matchAllHelps && (
+            <ActionButton
+              icon={<ToggleLeft size={20} />}
+              aria-label={`${t("Turn off")}: ${t("Only pairs with all selected tags")}`}
+              onClick={() => setMatchAllTags(false)}
+            >
+              {t("Turn off")}
+            </ActionButton>
+          )}
           {short.tagsHelp && (
             <ActionButton icon={<TagIcon size={20} />} onClick={() => setIsChoosingTags(true)}>
               {t("Choose tags")}
