@@ -122,6 +122,9 @@ test("on a tablet the page, its messages and the tour stay clear of the bar", as
   expect(box.y + box.height).toBeLessThanOrEqual((await measure(page)).bar.top);
   await page.keyboard.press("Escape");
   await expect(card).toHaveCount(0);
+  // It leads back to where it was started; another address meanwhile would be interrupted by that.
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole("button", { name: "Replay the tour" })).toBeVisible();
 
   for (const path of ["/settings", "/account", "/edit"]) {
     await page.goto(path);
