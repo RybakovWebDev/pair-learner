@@ -8,7 +8,7 @@ export const dynamic = "force-static"; // made once, when the site is built
 /** The pages that can be found in a search, in every language, each naming its versions in the others. The other pages
  * need an account. */
 export default function sitemap(): MetadataRoute.Sitemap {
-  return ["/", "/match-madness-alternative", "/everyday-words", "/support", "/privacy"].flatMap((path) => {
+  return ["/", "/match-madness-alternative", "/everyday-words", "/vocabulary-list-game", "/ai-vocabulary-list", "/support", "/privacy"].flatMap((path) => {
     const languages = Object.fromEntries(LANGUAGES.map(({ code }) => [code, url(pathIn(code, path))]));
     return LANGUAGES.map(({ code }) => ({ url: url(pathIn(code, path)), alternates: { languages } }));
   });

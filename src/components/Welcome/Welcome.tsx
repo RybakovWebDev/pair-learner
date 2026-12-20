@@ -159,6 +159,12 @@ function Welcome() {
             <Link href='/everyday-words'>{t("Everyday German: 200 words in a game and a list")}</Link>
           </li>
           <li>
+            <Link href='/vocabulary-list-game'>{t("Play your own vocabulary list as a game")}</Link>
+          </li>
+          <li>
+            <Link href='/ai-vocabulary-list'>{t("Get a vocabulary list from an AI assistant")}</Link>
+          </li>
+          <li>
             <Link href='/match-madness-alternative'>{t("A Match Madness alternative with your own words")}</Link>
           </li>
         </ul>

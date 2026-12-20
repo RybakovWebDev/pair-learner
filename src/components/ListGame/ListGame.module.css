@@ -1,0 +1,60 @@
+/* The list in a card, above the board that plays it. */
+.card {
+  padding: 20px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  background-color: var(--color-card);
+  border-radius: 26px;
+}
+
+.label {
+  font-weight: 600;
+}
+
+.note,
+.error {
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.note {
+  opacity: 0.8;
+}
+
+.error {
+  color: var(--color-text-danger);
+}
+
+/* As the field in Import a list. */
+.list {
+  padding: 0.625rem 0.75rem;
+  min-height: 5.5rem;
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--color-text);
+  background-color: var(--color-background);
+  border: 1px solid var(--color-background-secondary);
+  border-radius: 12px;
+  resize: vertical;
+}
+
+.list:focus-visible {
+  outline: 2px solid var(--color-control);
+  outline-offset: -1px;
+}
+
+.buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+@media (min-width: 680px) {
+  .buttons {
+    flex-direction: row;
+  }
+}

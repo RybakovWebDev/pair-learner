@@ -1,0 +1,17 @@
+/* The board's card, as the home page's demo has on a phone. Here it's a card at every width: the page is one column. */
+.card {
+  padding: 20px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  background-color: var(--color-card);
+  border-radius: 26px;
+  scroll-margin: calc(var(--header-height) + 0.5rem) 0 1rem 0;
+}
+
+/* From edge to edge under the board, like a row in Settings. */
+.endless {
+  padding: 0.75rem 0 0 0;
+  border-top: 1px solid var(--color-divider);
+}

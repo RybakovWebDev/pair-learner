@@ -77,6 +77,10 @@ const COLUMNS = [
       ),
       link: "/privacy",
     },
+    {
+      question: msg("Is there AI in Pair Learner?"),
+      answer: msg("No. Pair Learner has no AI in it and doesn’t send your words to any assistant."),
+    },
   ],
 ];
 

@@ -1,0 +1,26 @@
+/* The prompt in a card of its own, with its button. */
+.card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  background-color: var(--color-card);
+  border-radius: 26px;
+}
+
+.prompt {
+  padding: 0 0 0 1rem;
+  line-height: 1.5;
+  border-left: 3px solid var(--color-background-highlight);
+}
+
+.example {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* The gaps are the section's own here. */
+.example > :is(h2, p) {
+  margin: 0;
+}

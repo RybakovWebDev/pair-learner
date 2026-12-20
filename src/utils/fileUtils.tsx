@@ -20,7 +20,7 @@ export const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2 MB
 export const MAX_PAIRS = 5000;
 /** The most pairs importing can bring a library to. (The database's own limit is 25,000.) */
 export const MAX_LIBRARY = 20_000;
-const MAX_WORD_LENGTH = 35;
+export const MAX_WORD_LENGTH = 35;
 /** Pairs saved per request: the API returns at most 2,000 rows, and smaller groups show progress. */
 const INSERT_BATCH_SIZE = 500;
 
@@ -142,7 +142,7 @@ export function creationTimes(count: number, library: Pair[]) {
 export type ImportPlan = { ok: true; picked: Picked; existing: Pair[] } | { ok: false; error?: string };
 
 /** Reads a CSV or Excel file and picks the pairs an import would add to the library as it is now. Nothing is saved. */
-export async function planImport(file: File, library: Library): Promise<ImportPlan> {
+export async function planImport(file: File, library: Pick<Library, "fetchAllPairs">): Promise<ImportPlan> {
   if (!file) {
     return { ok: false };
   }

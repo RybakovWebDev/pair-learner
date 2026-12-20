@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-
 import type { Lang } from "@/i18n/languages";
 import { pageMetadata } from "@/site/SiteLayout";
 import dynamic from "next/dynamic";
@@ -9,9 +6,9 @@ import article from "./privacy.module.css";
 
 import EverydayWords from "@/components/EverydayWords";
 
-import { entriesOf, parseTable, STARTER_LANGUAGES } from "@/data/starter";
 import { getI18n } from "@/i18n/server";
 import { msg } from "@/i18n/translate";
+import { starterWords } from "@/site/starterWords";
 
 const Footer = dynamic(() => import("@/components/Footer"));
 
@@ -24,20 +21,10 @@ export const everydayWordsMetadata = (lang: Lang) =>
       msg("200 everyday German words in ten topics: play them in a free word matching game and read the full list. No account needed."),
   });
 
-/** The starter pack's table, the app's own file, read when the site is built. */
-const table = () => parseTable(readFileSync(path.join(process.cwd(), "public/starter/Everyday.tsv"), "utf8"));
-
 /** For people who search for a list of basic words in a language: the starter pack's 200 words on a board to play, and as a
  * table to read (in the page as built, for the language it starts with). It also says what the site is. */
 export default function EverydayWordsPage({ lang }: { lang: Lang }) {
   const { t } = getI18n(lang);
-  // The page's language is the one the visitor knows.
-  const learning = lang === "en" ? "de" : "en";
-  const names = new Intl.DisplayNames([lang], { type: "language" });
-  const nameOf = (code: string) => {
-    const name = names.of(code) ?? code;
-    return name.charAt(0).toLocaleUpperCase(lang) + name.slice(1);
-  };
   return (
     <main className={article.main}>
       <article className={article.article}>
@@ -48,12 +35,7 @@ export default function EverydayWordsPage({ lang }: { lang: Lang }) {
         <p>
           {t("Play on the board below, or read the whole list under it. Normally you play with your own custom word pairs; these 200 are a set to start with. There are no ads, and you don’t need an account.")}
         </p>
-        <EverydayWords
-          known={lang}
-          startsWith={learning}
-          entries={entriesOf(table(), { known: lang, learning })}
-          languages={STARTER_LANGUAGES.map((code) => ({ code, name: nameOf(code) }))}
-        />
+        <EverydayWords words={starterWords(lang)} />
       </article>
       <Footer />
     </main>

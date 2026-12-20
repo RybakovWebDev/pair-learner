@@ -1,0 +1,70 @@
+/* The language to learn: its label on the left and the menu on the right, as in Starter packs. */
+.picker {
+  min-height: 2.75rem;
+  display: flex;
+  flex-wrap: wrap; /* on a small phone a long label ("Estoy aprendiendo") has the menu under it */
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  font-weight: 600;
+}
+
+.picker > span:first-child {
+  white-space: nowrap;
+}
+
+.select {
+  position: relative;
+  margin: 0 0 0 auto;
+  flex: 1 1 7.5rem;
+  min-width: 0;
+  max-width: 12.5rem;
+  display: flex;
+  align-items: center;
+}
+
+.select select {
+  padding: 0 2.25rem 0 0.875rem;
+  height: 2.75rem;
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--color-text);
+  background-color: var(--color-background);
+  border: 1px solid var(--color-background-secondary);
+  border-radius: 22px;
+  appearance: none;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    box-shadow 150ms ease-out;
+}
+
+.select svg {
+  position: absolute;
+  right: 0.75rem;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.select select:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .select select:hover {
+    background-color: var(--color-hover);
+    border-color: var(--color-hover-border);
+    box-shadow: inset 0 0 0 1px var(--color-hover-border);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .select select {
+    transition: none;
+  }
+}

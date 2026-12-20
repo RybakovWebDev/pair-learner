@@ -9,6 +9,8 @@ for (const [path, title] of [
   ["/", "Pair Learner: word matching game with your own vocabulary"],
   ["/match-madness-alternative", "Match Madness alternative with your own words · Pair Learner"],
   ["/everyday-words", "200 everyday German words in a matching game · Pair Learner"],
+  ["/vocabulary-list-game", "Turn your vocabulary list into a matching game · Pair Learner"],
+  ["/ai-vocabulary-list", "Make a vocabulary list with AI: prompt to copy · Pair Learner"],
   ["/support", "Support · Pair Learner"],
   ["/privacy", "Privacy policy · Pair Learner"],
 ]) {
@@ -35,7 +37,7 @@ test("pages that need an account stay out of searches", async ({ request }) => {
 test("robots.txt leads to the sitemap, and every page in it exists", async ({ request }) => {
   expect(await (await request.get("/robots.txt")).text()).toContain(`Sitemap: ${SITE}/sitemap.xml`);
   const pages = [...(await (await request.get("/sitemap.xml")).text()).matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
-  expect(pages).toHaveLength(5 * 12); // the five public pages in each language
+  expect(pages).toHaveLength(7 * 12); // the seven public pages in each language
   for (const address of pages) expect((await request.get(new URL(address).pathname)).status(), address).toBe(200);
 });
 
@@ -99,6 +101,7 @@ test("an answer unfolds and folds back smoothly, and turns around when clicked o
 
 test("the home page's answers are closed at first, can be found while closed, and lead to the Match Madness page", async ({ page, request }) => {
   expect(await (await request.get("/")).text()).toContain("CSV or Excel file with two columns");
+  expect(await (await request.get("/")).text()).toContain("Pair Learner has no AI in it");
   await page.goto("/");
   const link = page.getByRole("link", { name: "See how it compares with Match Madness" });
   await expect(link).toBeHidden();
