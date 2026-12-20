@@ -459,3 +459,42 @@
     animation: none;
   }
 }
+
+/* ---- The pages for people who come from a search: small, without a card, after everything else ---- */
+.page .more {
+  padding: 0.25rem 20px 0 20px;
+  width: 100%;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.page .more h2 {
+  margin: 0 0 0.25rem 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.more ul {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2rem;
+  list-style: none;
+}
+
+/* Room for a finger around a line of small text. */
+.more a {
+  padding: 0.625rem 0;
+  display: inline-block;
+  text-decoration: underline;
+  text-decoration-color: var(--color-background-highlight);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+@media (min-width: 1000px) {
+  .page .more {
+    padding: 0 2.5rem;
+  }
+}

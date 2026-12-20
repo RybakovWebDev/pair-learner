@@ -82,3 +82,19 @@ test("the way to keep the words leads to the home page", async ({ page }) => {
   await page.getByRole("link", { name: "Startseite" }).click();
   await expect(page).toHaveURL(/\/de$/);
 });
+
+test("the end of the home page leads here and to the comparison, and the footer doesn't", async ({ page, request }) => {
+  // In the page as built, for search engines, in each language's own addresses.
+  expect(await (await request.get("/")).text()).toContain('href="/everyday-words"');
+  expect(await (await request.get("/de")).text()).toContain('href="/de/everyday-words"');
+  await page.goto("/support");
+  await expect(page.locator("footer").getByRole("link", { name: "Privacy policy" })).toBeVisible();
+  await expect(page.locator('a[href="/everyday-words"]')).toHaveCount(0);
+
+  await page.goto("/");
+  const more = page.getByRole("navigation", { name: "Word lists and comparisons" });
+  await expect(more.getByRole("link")).toHaveCount(2);
+  await more.getByRole("link", { name: "Everyday German: 200 words in a game and a list" }).click();
+  await expect(page).toHaveURL(/\/everyday-words$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Everyday German: 200 words in a game and a list");
+});

@@ -149,6 +149,20 @@ function Welcome() {
       </section>
 
       <Questions />
+
+      {/* The pages for people who come from a search, named by their headings. Here and not in the footer, which is on the
+          game's pages too: who plays already has no need for them. */}
+      <nav className={styles.more} aria-labelledby='more-title'>
+        <h2 id='more-title'>{t("Word lists and comparisons")}</h2>
+        <ul>
+          <li>
+            <Link href='/everyday-words'>{t("Everyday German: 200 words in a game and a list")}</Link>
+          </li>
+          <li>
+            <Link href='/match-madness-alternative'>{t("A Match Madness alternative with your own words")}</Link>
+          </li>
+        </ul>
+      </nav>
     </div>
   );
 }
