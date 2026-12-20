@@ -11,11 +11,27 @@ import { newId } from "@/data/ids";
 import type { Library } from "@/data/library";
 import { isAccountFull } from "@/data/limits";
 import { tr } from "@/i18n/I18n";
+import { msg } from "@/i18n/translate";
 import { creationTimes, identity, libraryFull, MAX_LIBRARY } from "@/utils/fileUtils";
 
 export const STARTER_LANGUAGES = ["en", "de", "es", "fr", "pt-BR", "it", "nl", "pl", "tr", "uk", "ja", "ko"] as const;
 export const STARTER_TOPICS = ["food", "home", "people", "verbs", "adjectives", "travel", "time", "nature", "town", "phrases"] as const;
 export type Topic = (typeof STARTER_TOPICS)[number];
+
+/** The topics as the Starter packs sheet and the Everyday words page name them. (Their tags have shorter names:
+ * `topicTagName`.) */
+export const TOPIC_TITLES: Record<Topic, string> = {
+  food: msg("Food and drinks"),
+  home: msg("Around the house"),
+  people: msg("People and family"),
+  verbs: msg("Common verbs"),
+  adjectives: msg("Adjectives"),
+  travel: msg("Travel"),
+  time: msg("Time and numbers"),
+  nature: msg("Animals and nature"),
+  town: msg("Around town"),
+  phrases: msg("Everyday phrases"),
+};
 
 /** The direction: the words someone knows on the left, the ones they learn on the right. */
 export interface Pack {

@@ -598,5 +598,16 @@
   "starter.tag.travel": "旅行",
   "starter.tag.verbs": "よく使う動詞",
   "Twice in the file": "ファイル内で重複",
-  "Your account couldn't be reached, so nothing was changed. Replacing needs a connection: connect to the internet and try again.": "アカウントに接続できなかったため、何も変更されていません。置き換えには接続が必要です。インターネットに接続して、もう一度お試しください。"
+  "Your account couldn't be reached, so nothing was changed. Replacing needs a connection: connect to the internet and try again.": "アカウントに接続できなかったため、何も変更されていません。置き換えには接続が必要です。インターネットに接続して、もう一度お試しください。",
+  "Everyday German: 200 words in a game and a list": "日常の英語：ゲームとリストで学ぶ200語",
+  "The words could not be loaded. Check your connection and try again.": "単語を読み込めませんでした。接続を確認して、もう一度お試しください。",
+  "Learning another language? Choose it above: the same 200 words are here in twelve languages.": "別の言語を学んでいますか？上で選んでください。同じ200語が12の言語で用意されています。",
+  "Add these to my words": "これらの単語を自分の単語に追加",
+  "To keep these words and play timed rounds, start without an account or sign in on the <link>home page</link>, then open Starter packs. There you can add all ten topics or only the ones you choose. They’re added to your custom word pairs, each with a tag for its topic.": "これらの単語を保存して時間制限つきラウンドで遊ぶには、<link>ホームページ</link>でアカウントなしで始めるかサインインして、スターターパックを開いてください。10のトピックすべてでも、選んだトピックだけでも追加できます。単語は自分の単語ペアに加わり、それぞれにトピックのタグが付きます。",
+  "All 200 words by topic": "トピック別の全200語",
+  "This is a first vocabulary for everyday situations. It isn’t the official word list of any course or exam.": "日常の場面で使う、最初の語彙です。特定のコースや試験の公式単語リストではありません。",
+  "200 everyday German words in a matching game · Pair Learner": "日常の英単語200語：ゲームとリスト · Pair Learner",
+  "200 everyday German words in ten topics: play them in a free word matching game and read the full list. No account needed.": "10のトピックに分かれた日常の英単語200語。無料の単語マッチングゲームで遊んで、リスト全体も読めます。アカウントは不要です。",
+  "Pair Learner is a free game for learning words: you see two columns and match each word with its translation. Here you can play it with 200 everyday words and phrases, in ten topics from food to time.": "Pair Learnerは、単語を覚えるための無料のゲームです。2列に並んだ単語から、それぞれの訳を選んで組み合わせます。このページでは、食べ物から時間まで10のトピックに分かれた日常の単語と表現200語で遊べます。",
+  "Play on the board below, or read the whole list under it. Normally you play with your own custom word pairs; these 200 are a set to start with. There are no ads, and you don’t need an account.": "下のボードで遊ぶか、その下のリスト全体を読んでください。ふだんは自分で追加した単語ペアで遊びます。この200語は最初の一歩のためのセットです。広告はなく、アカウントも必要ありません。"
 }

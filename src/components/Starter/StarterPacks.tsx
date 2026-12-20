@@ -26,6 +26,7 @@ import {
   savedTopics,
   STARTER_LANGUAGES,
   STARTER_TOPICS,
+  TOPIC_TITLES,
   type Entry,
   type Pack,
   type Table,
@@ -35,27 +36,12 @@ import { MINIMUM_PAIRS } from "@/game/learnScreen";
 import { useGameOptions } from "@/hooks/useGameOptions";
 import { readPersisted, writePersisted } from "@/hooks/usePersistentState";
 import { useI18n } from "@/i18n/I18n";
-import { msg } from "@/i18n/translate";
 
 const loadFeatures = () => import("../../features").then((res) => res.default);
 
 /** The direction last chosen, kept apart from the page's language and from any account (the app's keys). */
 const KNOWN_KEY = "pl-starter-known";
 const LEARNING_KEY = "pl-starter-learning";
-
-/** The topics as the sheet names them. (Their tags have shorter names: `topicTagName`.) */
-const TOPIC_TITLES: Record<Topic, string> = {
-  food: msg("Food and drinks"),
-  home: msg("Around the house"),
-  people: msg("People and family"),
-  verbs: msg("Common verbs"),
-  adjectives: msg("Adjectives"),
-  travel: msg("Travel"),
-  time: msg("Time and numbers"),
-  nature: msg("Animals and nature"),
-  town: msg("Around town"),
-  phrases: msg("Everyday phrases"),
-};
 
 const isLanguage = (code: string) => (STARTER_LANGUAGES as readonly string[]).includes(code);
 

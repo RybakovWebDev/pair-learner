@@ -622,5 +622,16 @@
   "starter.tag.travel": "Viaggi",
   "starter.tag.verbs": "Verbi comuni",
   "Twice in the file": "Doppioni nel file",
-  "Your account couldn't be reached, so nothing was changed. Replacing needs a connection: connect to the internet and try again.": "Impossibile raggiungere il tuo account, quindi non è stato modificato nulla. Per sostituire serve una connessione: connettiti a internet e riprova."
+  "Your account couldn't be reached, so nothing was changed. Replacing needs a connection: connect to the internet and try again.": "Impossibile raggiungere il tuo account, quindi non è stato modificato nulla. Per sostituire serve una connessione: connettiti a internet e riprova.",
+  "Everyday German: 200 words in a game and a list": "Inglese di tutti i giorni: 200 parole in un gioco e in un elenco",
+  "The words could not be loaded. Check your connection and try again.": "Impossibile caricare le parole. Controlla la connessione e riprova.",
+  "Learning another language? Choose it above: the same 200 words are here in twelve languages.": "Stai imparando un’altra lingua? Sceglila qui sopra: le stesse 200 parole sono qui in dodici lingue.",
+  "Add these to my words": "Aggiungi queste parole alle mie",
+  "To keep these words and play timed rounds, start without an account or sign in on the <link>home page</link>, then open Starter packs. There you can add all ten topics or only the ones you choose. They’re added to your custom word pairs, each with a tag for its topic.": "Per tenere queste parole e giocare partite contro il tempo, inizia senza account o accedi nella <link>home page</link>, poi apri Pacchetti iniziali. Lì puoi aggiungere tutti e dieci gli argomenti o solo quelli che scegli. Si aggiungono alle tue coppie di parole, ognuna con un tag per il suo argomento.",
+  "All 200 words by topic": "Tutte le 200 parole per argomento",
+  "This is a first vocabulary for everyday situations. It isn’t the official word list of any course or exam.": "È un primo vocabolario per le situazioni di tutti i giorni. Non è l’elenco ufficiale di parole di nessun corso o esame.",
+  "200 everyday German words in a matching game · Pair Learner": "200 parole inglesi di tutti i giorni: gioco ed elenco · Pair Learner",
+  "200 everyday German words in ten topics: play them in a free word matching game and read the full list. No account needed.": "200 parole inglesi di tutti i giorni in dieci argomenti: giocale in un gioco gratuito di abbinamento di parole e leggi l’elenco completo. Senza account.",
+  "Pair Learner is a free game for learning words: you see two columns and match each word with its translation. Here you can play it with 200 everyday words and phrases, in ten topics from food to time.": "Pair Learner è un gioco gratuito per imparare le parole: vedi due colonne e abbini ogni parola alla sua traduzione. Qui puoi giocarci con 200 parole e frasi di tutti i giorni, in dieci argomenti, dal cibo al tempo.",
+  "Play on the board below, or read the whole list under it. Normally you play with your own custom word pairs; these 200 are a set to start with. There are no ads, and you don’t need an account.": "Gioca nel tabellone qui sotto o leggi l’elenco completo più in basso. Di solito giochi con le tue coppie di parole; queste 200 sono un insieme per cominciare. Non c’è pubblicità e non ti serve un account."
 }

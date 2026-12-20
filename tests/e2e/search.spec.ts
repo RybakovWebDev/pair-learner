@@ -8,6 +8,7 @@ const SITE = "https://pairlearner.app";
 for (const [path, title] of [
   ["/", "Pair Learner: word matching game with your own vocabulary"],
   ["/match-madness-alternative", "Match Madness alternative with your own words · Pair Learner"],
+  ["/everyday-words", "200 everyday German words in a matching game · Pair Learner"],
   ["/support", "Support · Pair Learner"],
   ["/privacy", "Privacy policy · Pair Learner"],
 ]) {
@@ -34,7 +35,7 @@ test("pages that need an account stay out of searches", async ({ request }) => {
 test("robots.txt leads to the sitemap, and every page in it exists", async ({ request }) => {
   expect(await (await request.get("/robots.txt")).text()).toContain(`Sitemap: ${SITE}/sitemap.xml`);
   const pages = [...(await (await request.get("/sitemap.xml")).text()).matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
-  expect(pages).toHaveLength(4 * 12); // the four public pages in each language
+  expect(pages).toHaveLength(5 * 12); // the five public pages in each language
   for (const address of pages) expect((await request.get(new URL(address).pathname)).status(), address).toBe(200);
 });
 
