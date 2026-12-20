@@ -12,7 +12,7 @@ Pair Learner is an interactive web application designed to help users learn and 
 
 - **Custom Word Pairs**
 
-  Create, edit, and organize your own personalized word pairs, or import a list: from a CSV or Excel file, or pasted, with a preview before anything is saved.
+  Create, edit, and organize your own personalized word pairs, or import a list: from a CSV or Excel file, or pasted, with a preview before anything is saved. No list yet? There is a ready prompt to copy, so that any AI assistant can write one.
 
 - **Starter Packs**
 
