@@ -162,6 +162,7 @@ const TagCard = memo(function TagCard({ store, tag, number, error, isAskingToDel
       </div>
       <div className={styles.footer}>
         <DeleteControl
+          what={[tag.name]}
           isAsking={isAskingToDelete}
           onAsk={() => store.askToDeleteTag(tag.key)}
           onConfirm={() => store.deleteTag(tag.key)}

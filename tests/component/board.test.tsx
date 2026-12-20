@@ -78,6 +78,15 @@ describe("selecting", () => {
     expect(isSelected(w)).toBe(false);
   });
 
+  it("leaves saying that it's selected to aria-pressed, so that a screen reader says it once", async () => {
+    await renderBoard();
+    const [word] = columns().left;
+    const before = cell(word).getAttribute("aria-label");
+    click(word);
+    expect(isSelected(word)).toBe(true);
+    expect(cell(word).getAttribute("aria-label")).toBe(before);
+  });
+
   it("moves the selection when another word in the same column is clicked", async () => {
     await renderBoard();
     const [a, b] = columns().left;

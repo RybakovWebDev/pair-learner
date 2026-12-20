@@ -164,6 +164,7 @@ function PairCard({
             </span>
           ) : (
             <DeleteControl
+              what={[pair.word1, pair.word2]}
               isAsking={isAskingToDelete}
               onAsk={() => store.askToDeletePair(key)}
               onConfirm={() => store.deletePair(key)}

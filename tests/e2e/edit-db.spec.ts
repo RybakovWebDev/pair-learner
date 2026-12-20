@@ -180,7 +180,7 @@ test.describe("pairs", () => {
     const [pair, other] = await seedPairs([{ word1: uid("del") }, { word1: uid("keep") }]);
     await openEditor(page);
     const row = pairRow(page, pair.id);
-    await row.getByRole("button", { name: "Delete", exact: true }).click();
+    await row.getByRole("button", { name: /^Delete/ }).click();
     await row.getByRole("button", { name: "Confirm delete" }).click();
 
     await expect.poll(() => pairById(pair.id)).toBeNull();
@@ -387,7 +387,7 @@ test.describe("deleting a tag", () => {
 
   async function deleteTagInEditor(page: Page, name: string) {
     await openTags(page);
-    await tagRow(page, name).getByRole("button", { name: "Delete", exact: true }).click();
+    await tagRow(page, name).getByRole("button", { name: /^Delete/ }).click();
     await tagRow(page, name).getByRole("button", { name: "Confirm delete" }).click();
     await expect.poll(() => tagsNamed(name)).toHaveLength(0);
   }
@@ -513,7 +513,7 @@ test.describe("paging", () => {
     const [newest] = await seedOlderPairs(40);
     await openEditor(page);
     const row = pairRow(page, newest.id);
-    await row.getByRole("button", { name: "Delete", exact: true }).click();
+    await row.getByRole("button", { name: /^Delete/ }).click();
     await row.getByRole("button", { name: "Confirm delete" }).click();
     await expect.poll(() => pairById(newest.id)).toBeNull();
     await loadEveryPage(page);
@@ -672,7 +672,7 @@ test.describe("search", () => {
     await expect.poll(async () => (await pairById(edited.id))?.word2).toBe("dos");
 
     const deletedRow = pairRow(page, deleted.id);
-    await deletedRow.getByRole("button", { name: "Delete", exact: true }).click();
+    await deletedRow.getByRole("button", { name: /^Delete/ }).click();
     await deletedRow.getByRole("button", { name: "Confirm delete" }).click();
     await expect.poll(() => pairById(deleted.id)).toBeNull();
 

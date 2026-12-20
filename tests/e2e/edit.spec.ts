@@ -79,7 +79,7 @@ test("adds, edits, tags, finds and deletes a word pair", async ({ page }) => {
   await expect(page.locator('input[id^="word1-"]').nth(1)).toBeVisible();
 
   // Delete the pair
-  await pairRow(page, word).getByRole("button", { name: "Delete", exact: true }).click();
+  await pairRow(page, word).getByRole("button", { name: /^Delete/ }).click();
   await pairRow(page, word).getByRole("button", { name: "Confirm delete" }).click();
   await expect(pairRow(page, word)).toHaveCount(0);
   await openEditor(page);
@@ -88,7 +88,7 @@ test("adds, edits, tags, finds and deletes a word pair", async ({ page }) => {
   // Delete the tag
   await page.getByRole("tab", { name: "Tags" }).click();
   const tagRow = page.locator("main li").filter({ has: page.locator(`input[value="${tagName}"]`) });
-  await tagRow.getByRole("button", { name: "Delete", exact: true }).click();
+  await tagRow.getByRole("button", { name: /^Delete/ }).click();
   await tagRow.getByRole("button", { name: "Confirm delete" }).click();
   await expect(tagRow).toHaveCount(0);
 });

@@ -72,7 +72,7 @@ test("a deleted pair and a deleted tag can be brought back exactly as they were"
   const tags = async () => (await supabase.from("tags").select("*").eq("name", TAG)).data!;
   const before = { pairs: await pairs(), tags: await tags() };
 
-  await card(page, B).getByRole("button", { name: "Delete", exact: true }).click();
+  await card(page, B).getByRole("button", { name: /^Delete/ }).click();
   await card(page, B).getByRole("button", { name: "Confirm delete" }).click();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(card(page, B)).toBeVisible();
@@ -80,7 +80,7 @@ test("a deleted pair and a deleted tag can be brought back exactly as they were"
 
   await page.getByRole("tab", { name: "Tags" }).click();
   await expect(card(page, TAG)).toContainText("Used by 2 pairs");
-  await card(page, TAG).getByRole("button", { name: "Delete", exact: true }).click();
+  await card(page, TAG).getByRole("button", { name: /^Delete/ }).click();
   await card(page, TAG).getByRole("button", { name: "Confirm delete" }).click();
   await expect.poll(async () => (await pairs()).flatMap((pair) => pair.tag_ids)).toEqual([]);
   await page.getByRole("button", { name: "Undo" }).click();

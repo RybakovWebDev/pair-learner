@@ -51,7 +51,9 @@ const rowOf = (word1: string) => word1s().find((input) => input.value === word1)
 const tagInputs = () => screen.queryAllByLabelText("Tag name") as HTMLInputElement[];
 const shownTags = () => tagInputs().map((input) => `${numberOf(input.closest("li")!)} ${input.value}`);
 const tagRow = (name: string) => tagInputs().find((input) => input.value === name)!.closest("li")!;
-const press = (row: HTMLElement, name: string) => fireEvent.click(within(row).getByRole("button", { name }));
+/** A button by its name. Those of Delete go on with the card's words: "Delete, Dog, Perro". */
+const named = (name: string) => (full: string) => full === name || full.startsWith(`${name}, `);
+const press = (row: HTMLElement, name: string) => fireEvent.click(within(row).getByRole("button", { name: named(name) }));
 const button = (name: string | RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
 const type = (input: HTMLInputElement, value: string) => {
   act(() => input.focus());
@@ -513,16 +515,37 @@ describe("a pair's tags", () => {
 });
 
 describe("deleting a pair", () => {
+  // Every card has these buttons, and someone who can't see the card has only their names to tell them apart.
+  it("says which pair or tag to a screen reader", async () => {
+    const names = (row: HTMLElement) =>
+      within(row).getAllByRole("button").map((el) => el.getAttribute("aria-label")).filter((name) => /delete/i.test(name ?? ""));
+    await openEditor();
+    expect(names(rowOf("Dog"))).toEqual(["Delete, Dog, Perro"]);
+    fireEvent.click(button("Delete, Dog, Perro"));
+    expect(names(rowOf("Dog"))).toEqual(["Cancel delete, Dog, Perro", "Confirm delete, Dog, Perro"]);
+    fireEvent.click(button("Cancel delete, Dog, Perro"));
+
+    // As it's typed, and without a comma for a word that isn't there.
+    type(word2Of(rowOf("Dog")), " ");
+    expect(names(rowOf("Dog"))).toEqual(["Delete, Dog"]);
+    fireEvent.click(button("Add word pair"));
+    expect(names(word1s()[0].closest("li")!)).toEqual(["Delete"]);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Tags" }));
+    fireEvent.click(button("Delete, Verbs"));
+    expect(names(tagRow("Verbs"))).toEqual(["Cancel delete, Verbs", "Confirm delete, Verbs"]);
+  });
+
   it("asks first; Cancel takes the place of the Delete button", async () => {
     await openEditor();
     press(rowOf("Dog"), "Delete");
     press(rowOf("Dog"), "Cancel delete");
-    expect(within(rowOf("Dog")).queryByRole("button", { name: "Confirm delete" })).toBeNull();
+    expect(within(rowOf("Dog")).queryByRole("button", { name: named("Confirm delete") })).toBeNull();
     expect(db.requests("delete")).toHaveLength(0);
   });
 
   describe("a press anywhere else is Cancel too", () => {
-    const isAsking = (row: HTMLElement) => within(row).queryByRole("button", { name: "Confirm delete" }) !== null;
+    const isAsking = (row: HTMLElement) => within(row).queryByRole("button", { name: named("Confirm delete") }) !== null;
     const tap = (target: Element, to = { clientX: 10, clientY: 10 }) => {
       fireEvent.pointerDown(target, { clientX: 10, clientY: 10 });
       fireEvent.pointerUp(target, to);
@@ -553,14 +576,14 @@ describe("deleting a pair", () => {
       tap(document.body, { clientX: 10, clientY: 80 });
       await pause(50);
       expect(isAsking(rowOf("Dog"))).toBe(true);
-      tap(within(rowOf("Dog")).getByRole("button", { name: "Confirm delete" }));
+      tap(within(rowOf("Dog")).getByRole("button", { name: named("Confirm delete") }));
       await waitFor(() => expect(saved()).toEqual(["Cat/Gato"]));
     });
 
     it("and the Delete button of another card asks there instead", async () => {
       await openEditor();
       press(rowOf("Dog"), "Delete");
-      tap(within(rowOf("Cat")).getByRole("button", { name: "Delete" }));
+      tap(within(rowOf("Cat")).getByRole("button", { name: named("Delete") }));
       await pause(50);
       expect(isAsking(rowOf("Dog"))).toBe(false);
       expect(isAsking(rowOf("Cat"))).toBe(true);
@@ -571,7 +594,7 @@ describe("deleting a pair", () => {
     await openEditor();
     const release = db.hold("word-pairs", "delete");
     press(rowOf("Dog"), "Delete");
-    const confirm = within(rowOf("Dog")).getByRole("button", { name: "Confirm delete" });
+    const confirm = within(rowOf("Dog")).getByRole("button", { name: named("Confirm delete") });
     fireEvent.click(confirm);
     fireEvent.click(confirm);
     await waitFor(() => expect(shown()).toEqual(["1 Cat/Gato"])); // before the database answers
@@ -1064,7 +1087,7 @@ describe("slow or failing requests", () => {
     fireEvent.click(button("Add word pair"));
     const row = word1s()[0].closest("li")!;
     type(word1Of(row), "Half");
-    fireEvent.pointerDown(within(row).getByRole("button", { name: "Delete" }));
+    fireEvent.pointerDown(within(row).getByRole("button", { name: named("Delete") }));
     leave();
     expect(screen.queryByText("Word 2 cannot be empty")).toBeNull();
     fireEvent.pointerUp(document.body);

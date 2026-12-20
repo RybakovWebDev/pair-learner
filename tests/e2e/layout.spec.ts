@@ -348,7 +348,7 @@ for (const theme of ["dark", "light"]) {
     await standStill(page);
     await answers(wordCells(page).first());
     await page.goto("/edit");
-    await answers(page.getByRole("button", { name: "Delete", exact: true }).first(), "::after");
+    await answers(page.getByRole("button", { name: /^Delete/ }).first(), "::after");
     await answers(page.getByRole("button", { name: "Add word pair" }));
   });
 }
@@ -360,7 +360,7 @@ test("the Delete button pulls apart without a flash, also under the mouse", asyn
   const button = control.locator("[data-shortcut='delete']");
   await button.hover();
   await page.waitForTimeout(300);
-  for (const name of ["Cancel delete", "Delete"]) {
+  for (const name of [/^Cancel delete/, /^Delete/]) {
     // How the button looks in each frame from the click on, once the drops are gone. It has to be the same all the time.
     const looks = control.evaluate(async (el) => {
       const button = el.querySelector("[data-shortcut='delete']")!;
@@ -380,7 +380,7 @@ test("the Delete button pulls apart without a flash, also under the mouse", asyn
     await page.mouse.down();
     await page.mouse.up();
     expect(await looks).toHaveLength(1);
-    await expect(control.getByRole("button", { name, exact: true })).toBeVisible();
+    await expect(control.getByRole("button", { name })).toBeVisible();
   }
   // The mouse answers again once it comes back.
   const resting = await button.evaluate((el) => getComputedStyle(el, "::after").boxShadow);
@@ -726,7 +726,7 @@ test("deleting and tagging a pair animate without layers, which jump in Safari",
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
       return layered(card);
     };
-    expect(await during(card.getByRole("button", { name: "Delete", exact: true }))).toEqual([]);
+    expect(await during(card.getByRole("button", { name: /^Delete/ }))).toEqual([]);
     await page.waitForTimeout(500);
     expect(await during(card.getByRole("button", { name: "Cancel delete" }))).toEqual([]);
 
@@ -751,8 +751,8 @@ test("\"Delete\" travels inside its pill, and shows only once that has come out"
   await expect(card).toBeVisible();
 
   // Where the pill and the word are, and how solid the word is, at every frame from the click on.
-  const watch = (name: string) =>
-    card.getByRole("button", { name, exact: true }).evaluate(async (button: HTMLElement) => {
+  const watch = (name: RegExp) =>
+    card.getByRole("button", { name }).evaluate(async (button: HTMLElement) => {
       const control = button.parentElement!;
       const pill = control.querySelector('[data-layer="outline"] span:last-child')!;
       const word = [...control.querySelectorAll("span")].find((el) => el.textContent === "Delete")!;
@@ -773,7 +773,7 @@ test("\"Delete\" travels inside its pill, and shows only once that has come out"
       return frames;
     });
 
-  const opening = await watch("Delete");
+  const opening = await watch(/^Delete/);
   expect(opening.some(({ word }) => word > 2 && word < 70), "seen on its way").toBe(true);
   for (const { pill, word, alpha } of opening) {
     expect(Math.abs(word - pill)).toBeLessThanOrEqual(1);
@@ -782,12 +782,12 @@ test("\"Delete\" travels inside its pill, and shows only once that has come out"
   expect(opening.at(-1)).toMatchObject({ alpha: 1, isShown: true });
   expect(opening.at(-1)!.word).toBeCloseTo(72, 0);
 
-  const closing = await watch("Cancel delete");
+  const closing = await watch(/^Cancel delete/);
   for (const { pill, word } of closing) expect(Math.abs(word - pill)).toBeLessThanOrEqual(1);
   expect(closing.at(-1)).toMatchObject({ alpha: 0, isShown: false });
 
   await page.emulateMedia({ reducedMotion: "reduce" });
-  for (const { word, alpha } of (await watch("Delete")).slice(1)) expect([word, alpha]).toEqual([72, 1]);
+  for (const { word, alpha } of (await watch(/^Delete/)).slice(1)) expect([word, alpha]).toEqual([72, 1]);
 });
 
 test("names in a list of tags make room for the ticks only while there is one", async ({ page }) => {
@@ -899,7 +899,7 @@ test("the cards below a deleted pair glide up, and down again when it comes back
     const cards = page.locator("main li[data-card]");
     await expect(cards.first().getByLabel("Word 1")).toHaveValue(`${E2E_PREFIX}glide`);
     const below = cards.nth(1);
-    await cards.first().getByRole("button", { name: "Delete", exact: true }).click();
+    await cards.first().getByRole("button", { name: /^Delete/ }).click();
     await page.waitForTimeout(400);
     const up = await placesAfter(cards.first().getByRole("button", { name: "Confirm delete" }), below, "top");
     expect(up.length).toBeGreaterThan(5);

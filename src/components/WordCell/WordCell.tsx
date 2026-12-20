@@ -99,7 +99,7 @@ function WordCell({
         onClick={callback}
         aria-pressed={isSelected}
         aria-disabled={!isGameRunning || isMatched}
-        aria-label={`${typeof children === "string" ? children : t("Loading")} ${isMatched ? t("matched") : ""} ${isSelected ? t("selected") : ""}`}
+        aria-label={`${typeof children === "string" ? children : t("Loading")} ${isMatched ? t("matched") : ""}`}
       >
         {previous !== undefined && (
           <span
