@@ -371,7 +371,7 @@ describe("tag filter", () => {
       fireEvent.click(matchAll());
       expect(matchAll().checked).toBe(true);
       expect(localStorage.getItem(KEY)).toBe("true");
-      expect(tagsRow().textContent).toBe("Tags2 of 3 combined");
+      expect(tagsRow().textContent).toBe("Tags2 of 3, all required");
       // With every tag ticked it shows off, and the choice comes back with the next tag that's unticked.
       tick("Reddish");
       expect(matchAll().checked).toBe(false);

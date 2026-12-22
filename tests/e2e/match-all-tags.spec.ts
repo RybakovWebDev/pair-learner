@@ -83,7 +83,7 @@ test("two languages and two topics: only the German food words play, and all of 
   await expect(tagsRow(page)).toHaveText("Tags2 of 4");
   await flip(page);
   await expect(matchAll(page)).toBeChecked();
-  await expect(tagsRow(page)).toHaveText("Tags2 of 4 combined");
+  await expect(tagsRow(page)).toHaveText("Tags2 of 4, all required");
   await page.keyboard.press("Escape");
   expect((await dealtWords(page, 6)).filter((word) => !isGermanFood(word))).toEqual([]);
 

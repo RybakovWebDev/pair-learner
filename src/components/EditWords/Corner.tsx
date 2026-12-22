@@ -32,7 +32,7 @@ const KEYS: Record<KeyMode, [keys: string[], what: string][]> = {
   ],
   tags: [
     [["↑", "↓"], msg("Move")],
-    [[msg("Space")], msg("Tick")],
+    [[msg("Space")], msg("Select tag")],
     [[msg("Esc")], msg("Done")],
   ],
   deleting: [

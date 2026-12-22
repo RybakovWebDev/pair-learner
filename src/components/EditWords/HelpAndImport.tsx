@@ -74,7 +74,7 @@ function HelpAndImport({ library, isOff, onImported, onPacksChanged, scrollToLis
 
         {showsPacks && (
           <SectionRow onlyIf={hydrated ? undefined : "packs"}>
-            <SectionNote>{t("Play without saving or add words you like.")}</SectionNote>
+            <SectionNote>{t("Try them without saving, or add the words you like.")}</SectionNote>
             <ActionButton
               icon={<BookOpen size={20} />}
               disabled={isOff}
@@ -157,7 +157,7 @@ function HelpTopics() {
         </p>
         <p>
           {t(
-            "Click a pair's tags row to tick or untick its tags. On the Learn page you can then play with the words of the tags you choose.",
+            "Click a pair's tags row to select or deselect its tags. On the Learn page you can then play with the words of the tags you choose.",
           )}
         </p>
       </div>

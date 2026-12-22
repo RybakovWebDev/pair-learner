@@ -351,8 +351,8 @@ function StarterPacks({ isOpen, library, onClose, onChanged }: StarterPacksProps
                     </div>
                     <SectionNote>
                       {table && isCurrent && available.length === 0
-                        ? t("All these pairs are in your words. Play them on Learn.")
-                        : t("Select pairs to try without saving or add to your words. Existing pairs are skipped.")}
+                        ? t("You already have all these pairs. Play them on the Learn page.")
+                        : t("Select pairs to try out or add to your words. Pairs you already have are skipped.")}
                     </SectionNote>
                   </div>
                 </SectionRow>

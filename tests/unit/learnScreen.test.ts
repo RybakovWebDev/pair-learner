@@ -143,7 +143,7 @@ describe("only pairs with all selected tags", () => {
   });
 
   it("shows in the Tags row where it changes something", () => {
-    expect(tagSummary(LIBRARY, ["es", "food"], true)).toBe("2 of 4 combined");
+    expect(tagSummary(LIBRARY, ["es", "food"], true)).toBe("2 of 4, all required");
     expect(tagSummary(LIBRARY, ["es", "food"], false)).toBe("2 of 4");
     expect(tagSummary(LIBRARY, [], true)).toBe("All");
     expect(tagSummary(LIBRARY, ["es", "animals", "food"], true)).toBe("DE");

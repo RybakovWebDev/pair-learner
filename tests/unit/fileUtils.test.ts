@@ -132,7 +132,7 @@ describe("handleFileImport", () => {
     const result = await handleFileImport(csv("cat,\n,perro"), cloudLibrary(user));
     expect(result).toEqual({
       success: false,
-      error: "No valid word pairs found in file. Make sure each row has exactly two words.",
+      error: "No valid word pairs found in file. Make sure each row has a word and its translation.",
     });
     expect(inserts()).toHaveLength(0);
   });
@@ -324,7 +324,7 @@ describe("showing a list first", () => {
   it("gives the same reasons as before when there's nothing to show", async () => {
     expect(await planImport(pastedFile("just one column"), lib)).toEqual({
       ok: false,
-      error: "No valid word pairs found in file. Make sure each row has exactly two words.",
+      error: "No valid word pairs found in file. Make sure each row has a word and its translation.",
     });
     expect(await planImport(pastedFile("a,b,c"), lib)).toMatchObject({ ok: false, error: expect.stringContaining("more than 2 columns") });
   });

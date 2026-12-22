@@ -307,7 +307,7 @@ test.describe("the tour's highlight on a tall target", () => {
       await card.getByRole("button", { name: "Next" }).click();
       await expect(card).toContainText(title);
     }
-    await expect(card).toContainText("No words yet? Start with a starter pack.");
+    await expect(card).toContainText("No words yet? Try a starter pack.");
     await expect(page.locator("[data-shown]")).toBeVisible();
     await page.waitForTimeout(800);
     const target = (await page.locator("[data-tour='learnStart']").boundingBox())!;

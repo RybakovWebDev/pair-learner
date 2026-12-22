@@ -388,7 +388,7 @@ function Game() {
             </SectionRow>
             <SectionRow dense>
               <button type='button' className={styles.step} onClick={() => setDestination("packs")} disabled={isWaiting}>
-                {firstStep(<BookOpen size={20} />, t("Explore starter packs"), t("Play without saving or add words you like."))}
+                {firstStep(<BookOpen size={20} />, t("Explore starter packs"), t("Try them without saving, or add the words you like."))}
               </button>
             </SectionRow>
             <SectionRow dense>

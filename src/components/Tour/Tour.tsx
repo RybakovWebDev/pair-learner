@@ -55,7 +55,7 @@ function wordsTools(): Step {
       targets: [...step.targets],
       title: msg("Starter packs and lists"),
       text: msg(
-        "Try 200 everyday words in 12 languages and add the ones you like, or paste a list or import a CSV or Excel file. “How this page works” also explains Duolingo.",
+        "Try 200 everyday words in 12 languages and add the ones you like, or import your own list. “How this page works” has tips on tags and importing.",
       ),
     };
   }
@@ -73,7 +73,7 @@ function wordsTools(): Step {
       targets: [...step.targets],
       title: msg("Bring a whole list"),
       text: msg(
-        "Import up to {number} pairs from a CSV or Excel file. “How this page works” explains the format, and how to bring your words from Duolingo.",
+        "Import up to {number} pairs from a CSV or Excel file. “How this page works” explains the format.",
       ),
       vars: { number: grouped(MAX_PAIRS) },
     };
@@ -93,7 +93,7 @@ function steps(withDemo: boolean, signedIn: boolean): Step[] {
           path: "/",
           targets: ["homeDemo"],
           title: msg("Welcome to Pair Learner"),
-          text: msg("You learn words or anything you want by matching pairs. This demo lets you try it with emojis after the tour."),
+          text: msg("Learn words, or anything else you like, by matching pairs. After the tour, you can try it with emojis in this demo."),
         },
         {
           path: "/learn",
@@ -108,7 +108,7 @@ function steps(withDemo: boolean, signedIn: boolean): Step[] {
           introducesPage: true,
           title: msg("Welcome to Pair Learner"),
           text: msg(
-            "A quick tour of the four pages. This is the Learn page, where you play: you learn words or anything you want by matching pairs.",
+            "A quick tour of the four pages. This is the Learn page, where you learn words, or anything else you like, by matching pairs.",
           ),
         },
       ];
@@ -118,7 +118,7 @@ function steps(withDemo: boolean, signedIn: boolean): Step[] {
       path: "/learn",
       targets: ["learnStart", "learnBoard"],
       title: msg("Play a round"),
-      text: msg("Once you have five word pairs, press Start and tap a word and its match. No words yet? Start with a starter pack."),
+      text: msg("Once you have five word pairs, press Start and tap a word and its match. No words yet? Try a starter pack."),
     },
     {
       path: "/learn",
@@ -136,14 +136,14 @@ function steps(withDemo: boolean, signedIn: boolean): Step[] {
       path: "/edit",
       targets: ["wordsAdd"],
       title: msg("Add your own pairs"),
-      text: msg("Pair anything you want to connect, in any language. There’s no save button: changes are kept as you go."),
+      text: msg("Pair up anything you like, in any language. There’s no save button: changes are saved as you go."),
     },
     wordsTools(),
     {
       path: "/edit",
       targets: ["wordsSections"],
-      title: msg("Organise with tags"),
-      text: msg("Here, under Tags, you make tags such as Spanish or Food. Then tick them on your pairs under Words."),
+      title: msg("Organize with tags"),
+      text: msg("Create tags such as Spanish or Food under Tags, then add them to your pairs under Words."),
     },
     {
       path: "/account",
@@ -156,13 +156,13 @@ function steps(withDemo: boolean, signedIn: boolean): Step[] {
           path: "/account",
           targets: ["accountMode"],
           title: msg("Your account"),
-          text: msg("Change your email or password here, or sign out. Your words are saved to the cloud, for this website and the apps, across any device."),
+          text: msg("Change your email or password here, or sign out. Your words are saved to the cloud, so you can use them on any device, here or in the apps."),
         }
       : {
           path: "/account",
           targets: ["accountMode"],
           title: msg("With or without an account"),
-          text: msg("Everything works in this browser alone. Sign in if you want your words saved to the cloud, for this website and the apps, across any device."),
+          text: msg("Everything works in this browser alone. Sign in to save your words to the cloud and use them on any device."),
         },
     {
       path: "/settings",

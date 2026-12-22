@@ -257,7 +257,7 @@ function LibraryBackup({ library, deletions = 0, onChanged }: { library: Library
           {!progress && imported && <p className={imported.isError ? styles.errorMessage : undefined}>{imported.text}</p>}
         </div>
         <SectionNote>
-          {t("Restores a file from Export library, here or in the app. It adds what's new and keeps what you have.")}
+          {t("Restores a file you saved with Export library, here or in the app. It adds what's new and keeps what you have.")}
         </SectionNote>
       </SectionRow>
       <ChoiceDialog

@@ -32,7 +32,7 @@ const COLLECTED: [string, boolean, boolean, boolean, boolean][] = [
 /** The public privacy policy for the website and the app (iPhone, iPad and Mac). The app shows the same text offline. */
 export default function Privacy({ lang }: { lang: Lang }) {
   const { t } = getI18n(lang);
-  const updated = new Date("2026-12-18T12:00:00Z");
+  const updated = new Date("2026-12-22T12:00:00Z");
   return (
     <main className={styles.main}>
       <article className={styles.article}>
@@ -43,7 +43,7 @@ export default function Privacy({ lang }: { lang: Lang }) {
               t("Pair Learner for iPhone, iPad and Mac, and the pairlearner.app website. Last updated <date>{date}</date>.", {
                 date: updated.toLocaleDateString(lang === "en" ? "en-GB" : lang, { day: "numeric", month: "long", year: "numeric" }),
               }),
-              { date: (text) => <time dateTime='2026-12-18'>{text}</time> },
+              { date: (text) => <time dateTime='2026-12-22'>{text}</time> },
             )}
           </p>
         </header>
@@ -103,7 +103,7 @@ export default function Privacy({ lang }: { lang: Lang }) {
         <section>
           <h2>{t("If you sign in")}</h2>
           <p>
-            {t("Pair Learner uses Supabase to manage your account and sync your library across devices. Supabase stores your email address, account ID, word pairs and tags. In the app, if your account is empty, your local library can upload automatically when you sign in, and a copy stays on your device so you can practice offline. The website always needs an account.")}
+            {t("Pair Learner uses Supabase to manage your account and sync your library across devices. Supabase stores your email address, account ID, word pairs and tags. In the app, if your account is empty, your local library can upload automatically when you sign in, and a copy stays on your device so you can practice offline. On the website, words you saved without an account are added to your account only if you choose to combine them.")}
           </p>
         </section>
 
@@ -117,7 +117,7 @@ export default function Privacy({ lang }: { lang: Lang }) {
         <section>
           <h2>{t("On the website")}</h2>
           <p>
-            {t("The website is hosted by Vercel. It stores cookies that keep you signed in and remember your colour theme, language and whether you use it without an account, and keeps your game settings in your browser. Without an account, your words and tags are kept in your browser’s own storage on your device. It counts visits with Vercel Web Analytics, which doesn’t use cookies and doesn’t identify you.")}
+            {t("The website is hosted by Vercel. It stores cookies that keep you signed in and remember your color theme, language and whether you use it without an account, and keeps your game settings in your browser. Without an account, your words and tags are kept in your browser’s own storage on your device. It counts visits with Vercel Web Analytics, which doesn’t use cookies and doesn’t identify you.")}
           </p>
         </section>
 

@@ -146,7 +146,7 @@ export function tagSummary(tags: Tag[], untickedTags: string[], matchAllTags = f
   if (ticked.length === 0) return tr("None");
   if (ticked.length === 1) return ticked[0].name;
   const counts = { ticked: ticked.length, total: tags.length };
-  return combinesTags(tags, untickedTags, matchAllTags) ? tr("{ticked} of {total} combined", counts) : tr("{ticked} of {total}", counts);
+  return combinesTags(tags, untickedTags, matchAllTags) ? tr("{ticked} of {total}, all required", counts) : tr("{ticked} of {total}", counts);
 }
 
 export interface Shortage {
@@ -187,7 +187,7 @@ export function shortage(
   if (ticked <= 0) {
     return {
       title: tr("No tags chosen"),
-      hint: tr("Choose tags to play with their words."),
+      hint: tr("Choose at least one tag to play."),
       tagsHelp: true,
       wordsHelp: false,
       matchAllHelps: false,

@@ -198,7 +198,7 @@ export async function planImport(file: File, library: Pick<Library, "fetchAllPai
   if (picked.pairs.length === 0 && picked.duplicates === 0) {
     return {
       ok: false,
-      error: tr("No valid word pairs found in file. Make sure each row has exactly two words."),
+      error: tr("No valid word pairs found in file. Make sure each row has a word and its translation."),
     };
   }
   return { ok: true, picked, existing };

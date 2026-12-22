@@ -189,7 +189,7 @@ function AccountDetailsForm({ user, setUser }: AccountDetailsFormProps) {
         </form>
         {messageFor("password")}
         <SectionNote>
-          {t("At least 6 characters. You can set a password even if you sign in with Apple, Google or a Magic Link; both ways will then work.")}
+          {t("At least 6 characters. You can set a password even if you sign in with Apple, Google or an email link. Both ways will then work.")}
         </SectionNote>
       </SectionRow>
     </>

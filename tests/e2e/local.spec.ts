@@ -435,8 +435,8 @@ test.describe("the tour's highlight", () => {
       await card.getByRole("button", { name }).click();
       await expect(card).toContainText(title);
     };
-    for (const title of ["This is the Learn page", "Play a round", "Shape each round", "This is the Words page", "Add your own pairs", "Starter packs and lists", "Organise with tags", "This is the Account page"]) await press("Next", title);
-    await press("Back", "Organise with tags");
+    for (const title of ["This is the Learn page", "Play a round", "Shape each round", "This is the Words page", "Add your own pairs", "Starter packs and lists", "Organize with tags", "This is the Account page"]) await press("Next", title);
+    await press("Back", "Organize with tags");
     await expect(page.getByRole("heading", { level: 1, name: "Word Editor" })).toBeVisible();
     await expect(page.locator("[data-shown]")).toBeVisible();
     await press("Back", "Starter packs and lists");
@@ -457,7 +457,7 @@ test.describe("the tour's highlight", () => {
           requestAnimationFrame(watch);
         }),
     );
-    await expect(card).toContainText("Organise with tags");
+    await expect(card).toContainText("Organize with tags");
     expect(closed).toBe(0);
   });
 });
