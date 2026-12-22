@@ -248,6 +248,65 @@ test.describe("signing in with words in this browser", () => {
     expect(await page.evaluate(() => document.documentElement.hasAttribute("data-local"))).toBe(false);
   });
 
+  test.describe("an account deleted on another device before the question was answered", () => {
+    const gone = { status: 403, json: { code: 403, error_code: "user_not_found", msg: "User from sub claim in JWT does not exist" } };
+
+    /** Signed in with the question open, and then the account is gone. What is written to it from then on is kept. */
+    async function deletedMeanwhile(page: Page) {
+      await startLocal(page);
+      await importList(page, words(3));
+      await page.goto("/learn");
+      await signIn(page);
+      const question = page.getByRole("alertdialog", { name: "You have words in two places" });
+      await expect(question).toBeVisible();
+      await expect(question.getByRole("button", { name: "Combine them" })).toBeEnabled();
+
+      // Its login still opens the tables for up to an hour: they're empty, and would take new words.
+      const written: string[] = [];
+      await page.route("**/auth/v1/logout**", (route) => route.fulfill(gone));
+      await page.route("**/rest/v1/**", (route) => {
+        const method = route.request().method();
+        if (!["GET", "HEAD", "OPTIONS"].includes(method)) written.push(`${method} ${route.request().url()}`);
+        const headers = { "content-range": "*/0", "access-control-expose-headers": "content-range" };
+        return route.fulfill({ status: method === "POST" ? 201 : 200, headers, json: [] });
+      });
+      // The answer about the account comes last, as it may.
+      await page.route("**/auth/v1/user", async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.fulfill(gone);
+      });
+      return { question, written };
+    }
+
+    async function expectWordsKept(page: Page, written: string[]) {
+      await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+      await expect(page.getByRole("alertdialog")).toHaveCount(0);
+      expect(written).toEqual([]);
+      await page.goto("/account");
+      expect((await exportLibrary(page)).pairs).toHaveLength(3);
+    }
+
+    // It looks like a new, empty account, which takes the browser's words without a question. They were lost with it.
+    test("doesn't get the browser's words on a reload", async ({ page }) => {
+      const { written } = await deletedMeanwhile(page);
+      await page.reload();
+      await expectWordsKept(page, written);
+    });
+
+    test("doesn't get them by \"Combine them\" either", async ({ page }) => {
+      const { question, written } = await deletedMeanwhile(page);
+      await question.getByRole("button", { name: "Combine them" }).click();
+      await expectWordsKept(page, written);
+    });
+
+    test("doesn't cost them by \"Use my account's words\"", async ({ page }) => {
+      const { question, written } = await deletedMeanwhile(page);
+      await question.getByRole("button", { name: "Use my account's words" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
+      await expectWordsKept(page, written);
+    });
+  });
+
   test("using the account's words deletes the browser's, after asking once more", async ({ page }) => {
     const { supabase } = await testAccountClient();
     await startLocal(page);

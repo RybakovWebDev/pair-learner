@@ -3,6 +3,7 @@
 // skipped, a tag with the same name becomes the account's tag) or "Use my account's words" (the browser's are deleted).
 // Signing out offers to keep a copy of the account's words in the browser.
 import type { Pair, Tag } from "@/constants";
+import { askForAccount } from "@/data/account";
 import { isStoredAlready, newId, pairKey } from "@/data/ids";
 import { cloudLibrary } from "@/data/library";
 import { clearLocalLibrary, localLibrary, replaceLocalLibrary } from "@/data/localLibrary";
@@ -40,6 +41,8 @@ export function planCombine(local: { pairs: Pair[]; tags: Tag[] }, account: { pa
 
 /** Puts the browser's words into the account, then empties the browser. Nothing is deleted before everything is in. */
 export async function combineIntoAccount(userId: string) {
+  // An account deleted on another device takes words for up to an hour more, and they'd be lost.
+  if ((await askForAccount()) === "gone") return { error: new Error("The account was deleted.") };
   const local = localLibrary();
   const account = cloudLibrary(userId);
   const [lp, lt, ap, at] = await Promise.all([local.fetchAllPairs(), local.fetchTags(), account.fetchAllPairs(), account.fetchTags()]);
@@ -58,6 +61,12 @@ export async function combineIntoAccount(userId: string) {
   }
   const cleared = await clearLocalLibrary();
   return { error: cleared.error, added: plan.newPairs.length, skipped: plan.skipped };
+}
+
+/** Empties the browser, to go on with the account's words only. Not when the account was deleted on another device. */
+export async function dropBrowserWords() {
+  if ((await askForAccount()) === "gone") return { error: new Error("The account was deleted.") };
+  return clearLocalLibrary();
 }
 
 /** Keeps a copy of the account's words in this browser, in place of anything there (signing out). */

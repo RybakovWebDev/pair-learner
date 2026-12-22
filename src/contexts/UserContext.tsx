@@ -2,6 +2,7 @@
 import { createContext, useState, useEffect, useContext, ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 
+import { askForAccount } from "@/data/account";
 import { supabase } from "@/utils/supabase/client";
 
 interface UserContextType {
@@ -17,6 +18,9 @@ const defaultValue: UserContextType = {
   setUser: () => {},
 };
 
+/** Coming back to the tab again and again asks the server only this often (ms). */
+const ASK_EVERY = 10_000;
+
 const UserContext = createContext<UserContextType>(defaultValue);
 
 /** The copy of the account kept with the session can be behind, such as after the email was changed on another device. */
@@ -29,21 +33,38 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let isMounted = true;
+    let askedAt = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    // The account as it is now: its email may have been changed on another device. If it was deleted there, this signs out,
+    // which the listener below hears.
+    const ask = async () => {
+      askedAt = Date.now();
+      const account = await askForAccount();
+      if (!isMounted || !account || account === "gone") return;
+      setUser((current) => (current?.id !== account.id || account.updated_at === current.updated_at ? current : newer(current, account)));
+    };
+
+    // A tab can stay open for days, so it asks again when it comes back to the front.
+    const askOnReturn = () => {
+      clearTimeout(timer);
+      if (document.visibilityState !== "visible") return;
+      timer = setTimeout(ask, Math.max(0, askedAt + ASK_EVERY - Date.now()));
+    };
+    document.addEventListener("visibilitychange", askOnReturn);
 
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!isMounted) return;
       setUser((current) => (session?.user ? newer(current, session.user) : null));
       setLoading(false);
-      // Then the account as it is now. Later, because Supabase waits for this function before it answers anything else.
-      if (event !== "INITIAL_SESSION" || !session) return;
-      setTimeout(async () => {
-        const { data } = await supabase.auth.getUser();
-        if (isMounted && data.user) setUser((current) => current && (data.user.updated_at === current.updated_at ? current : newer(current, data.user)));
-      });
+      // Later, because Supabase waits for this function before it answers anything else.
+      if (event === "INITIAL_SESSION" && session) setTimeout(ask);
     });
 
     return () => {
       isMounted = false;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", askOnReturn);
       authListener.subscription.unsubscribe();
     };
   }, []);

@@ -4,10 +4,10 @@ import Cookies from "js-cookie";
 
 import { useUserContext } from "./UserContext";
 import { cloudLibrary, type Library } from "@/data/library";
-import { askToKeepStorage, clearLocalLibrary, localCounts, localLibrary } from "@/data/localLibrary";
+import { askToKeepStorage, localCounts, localLibrary } from "@/data/localLibrary";
 import { LOCAL_COOKIE } from "@/data/localMode";
 import { withReceipts } from "@/data/starter";
-import { combineIntoAccount } from "@/data/transfer";
+import { combineIntoAccount, dropBrowserWords } from "@/data/transfer";
 import { supabase } from "@/utils/supabase/client";
 
 // Which library the pages work on: the account's when someone is signed in, this browser's in "Local only" mode, or none
@@ -143,6 +143,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     })();
     return () => {
       isCurrent = false;
+      // Signed out without an answer (the account was deleted on another device, or another tab signed out): nothing to ask.
+      setQuestion(null);
     };
   }, [userId, settledFor, isLocal]);
 
@@ -158,7 +160,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         setUser(null);
         return;
       }
-      const { error } = choice === "combine" ? await combineIntoAccount(userId) : await clearLocalLibrary();
+      const { error } = choice === "combine" ? await combineIntoAccount(userId) : await dropBrowserWords();
       if (error) {
         console.error("Settling the browser's words:", error);
         return setQuestion((q) => q && { ...q, busy: false, error: "failed" });
