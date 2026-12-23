@@ -29,10 +29,10 @@ const COLLECTED: [string, boolean, boolean, boolean, boolean][] = [
   [msg("Extra data collected by Google, see below"), false, false, false, true],
 ];
 
-/** The public privacy policy for the website and the app (iPhone, iPad and Mac). The app shows the same text offline. */
+/** The public privacy policy for the website and the app (iPhone, iPad, Mac and Android). The apps show their own version of it offline. */
 export default function Privacy({ lang }: { lang: Lang }) {
   const { t } = getI18n(lang);
-  const updated = new Date("2026-12-22T12:00:00Z");
+  const updated = new Date("2026-12-23T12:00:00Z");
   return (
     <main className={styles.main}>
       <article className={styles.article}>
@@ -40,16 +40,16 @@ export default function Privacy({ lang }: { lang: Lang }) {
           <h1>{t("Privacy policy")}</h1>
           <p className={styles.updated}>
             {rich(
-              t("Pair Learner for iPhone, iPad and Mac, and the pairlearner.app website. Last updated <date>{date}</date>.", {
+              t("Pair Learner for iPhone, iPad, Mac and Android, and the pairlearner.app website. Last updated <date>{date}</date>.", {
                 date: updated.toLocaleDateString(lang === "en" ? "en-GB" : lang, { day: "numeric", month: "long", year: "numeric" }),
               }),
-              { date: (text) => <time dateTime='2026-12-22'>{text}</time> },
+              { date: (text) => <time dateTime='2026-12-23'>{text}</time> },
             )}
           </p>
         </header>
 
         <p>
-          {t("You can use the Pair Learner app and website without an account. In Local only mode, your words and tags stay on your device, and on the website in that browser. They aren’t sent to me or to a server.")}
+          {t("You can use the Pair Learner app and website without an account. In Local only mode, your words and tags stay on your device, and on the website in that browser. They aren’t sent to me or to a server. Android’s own backup can keep a copy of them in your Google Account, unless you turn that off.")}
         </p>
 
         <section>
@@ -86,7 +86,10 @@ export default function Privacy({ lang }: { lang: Lang }) {
         <section>
           <h2>{t("If you use Google sign-in")}</h2>
           <p>
-            {t("In the app, Google sign-in uses Google’s own software, which is part of the app. It contacts Google only when you choose to sign in with Google. Google says this software may then collect your phone number, approximate location, a device ID and usage data, for sign-in and analytics. Pair Learner doesn’t ask for any of this and doesn’t receive it. It’s the reason these appear in the app’s App Store privacy details. To avoid it, use the app without an account, or sign in with Apple or by email.")}
+            {t("In the iPhone, iPad and Mac app, Google sign-in uses Google’s own software, which is part of the app. It contacts Google only when you choose to sign in with Google. Google says this software may then collect your phone number, approximate location, a device ID and usage data, for sign-in and analytics. Pair Learner doesn’t ask for any of this and doesn’t receive it. It’s the reason these appear in the app’s App Store privacy details. To avoid it, use the app without an account, or sign in with Apple or by email.")}
+          </p>
+          <p>
+            {t("On Android, Google sign-in uses Google’s own software on your phone. Pair Learner starts it only when you choose to sign in with Google. Google’s privacy policy covers what Google does with it. Pair Learner receives only what is described in this policy.")}
           </p>
           <p>
             {t("The website’s sign-in page loads its Google button from Google. Google can then see connection details such as your IP address, and may use cookies, even if you sign in another way.")}
@@ -97,6 +100,13 @@ export default function Privacy({ lang }: { lang: Lang }) {
           <h2>{t("On your device")}</h2>
           <p>
             {t("The app saves your library and settings on your device. Your device backups may include them. If you import a spreadsheet, the app reads it on your device and never uploads the file itself.")}
+          </p>
+        </section>
+
+        <section>
+          <h2>{t("Android’s backup")}</h2>
+          <p>
+            {t("If backup is on in your phone’s settings, Android saves your app settings and the words you use without an account in your Google Account. This copy goes to Google. I don’t receive it and can’t see it. On Android 9 and later, it is encrypted with your screen lock, if you have one. To leave your words out, turn off “Back up my words” in Settings. The next backup then replaces the earlier one. When you move to a new phone, Android can also copy your words directly from the old one, even if this is off. Your sign-in and the words in a Pair Learner account are never part of the backup.")}
           </p>
         </section>
 
@@ -131,10 +141,19 @@ export default function Privacy({ lang }: { lang: Lang }) {
         <section>
           <h2>{t("Delete your account")}</h2>
           <p>
-            {t("In the app, while signed in, open Account and tap “Delete my account”. Choose “Delete account and all words” to remove your account and synced library, including the copy on your device. To keep a local copy, choose “Delete account, keep words on this iPhone” (or iPad, or Mac) instead. If you linked Apple, you can confirm with Apple to disconnect it or follow the steps to disconnect it yourself.")}
+            {t("In the app, while signed in, open Account and tap “Delete my account”. Choose “Delete account and all words” to remove your account and synced library, including the copy on your device. To keep a local copy, choose “Delete account, keep words on this iPhone” (or iPad, or Mac) instead. If you linked Apple, in the iPhone, iPad and Mac app you can confirm with Apple to disconnect it or follow the steps to disconnect it yourself.")}
+          </p>
+          <p>
+            {t("On Android, the option to keep a local copy is called “Delete account, keep words on this phone”. If you linked Apple, the app shows how to disconnect it yourself.")}
           </p>
           <p>
             {t("On the website, open Account and choose “Delete my account”. This removes your account with all its words and tags. If you linked Apple, the page shows how to disconnect it yourself.")}
+          </p>
+          <p>
+            {rich(
+              t("The page <link>Delete your Pair Learner account</link> shows every way to delete the account, including by email if you can’t sign in."),
+              { link: (text) => <Link href='/delete-account'>{text}</Link> },
+            )}
           </p>
         </section>
 

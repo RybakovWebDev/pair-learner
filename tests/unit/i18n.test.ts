@@ -54,6 +54,17 @@ describe.each(others)("%s", (lang: Lang) => {
     }
   });
 
+  // Someone reading how to delete their account looks for exactly these words on the Account page.
+  it("names the Account page's buttons as they are on it, on the page about deleting an account", () => {
+    const quoted = {
+      "Open Account and tap “Delete my account”. You can choose to keep your words on your device.": ["Account", "Delete my account"],
+      "Sign in, open <link>Account</link> and choose “Delete my account”.": ["Account", "Delete my account"],
+      "Open Account and choose “Delete all word pairs” or “Delete all tags”. Your account stays.": ["Account", "Delete all word pairs", "Delete all tags"],
+      "The page <link>Delete your Pair Learner account</link> shows every way to delete the account, including by email if you can’t sign in.": ["Delete your Pair Learner account"],
+    };
+    for (const [text, names] of Object.entries(quoted)) for (const name of names) expect(messages[text], text).toContain(messages[name]);
+  });
+
   // A form for each category the counts on the site can need (0 to 5,000). French, Spanish, Italian and Portuguese also have
   // "many", for a million and more: without it, "other" is used, as in the app.
   const needed = [...new Set(Array.from({ length: 5001 }, (_, n) => new Intl.PluralRules(lang).select(n)))].sort();

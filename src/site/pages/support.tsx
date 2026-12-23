@@ -60,6 +60,12 @@ export default function Support({ lang }: { lang: Lang }) {
               { link: (text) => <Link href='/privacy'>{text}</Link> },
             )}
           </p>
+          <p>
+            {rich(
+              t("The page <link>Delete your Pair Learner account</link> shows every way to delete the account, including by email if you can’t sign in."),
+              { link: (text) => <Link href='/delete-account'>{text}</Link> },
+            )}
+          </p>
         </section>
       </article>
       <Footer />

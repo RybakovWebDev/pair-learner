@@ -114,7 +114,7 @@ test("an address with a language never moves, and English-only pages stay", asyn
 
 test("the sitemap lists every public page in every language", async ({ request }) => {
   const xml = await (await request.get("/sitemap.xml")).text();
-  expect(xml.match(/<url>/g)).toHaveLength(7 * 12);
+  expect(xml.match(/<url>/g)).toHaveLength(8 * 12);
   expect(xml).toContain("<loc>https://pairlearner.app</loc>");
   expect(xml).toContain("<loc>https://pairlearner.app/ja/match-madness-alternative</loc>");
   expect(xml).toContain("<loc>https://pairlearner.app/uk/everyday-words</loc>");

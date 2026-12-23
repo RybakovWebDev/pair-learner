@@ -13,6 +13,7 @@ for (const [path, title] of [
   ["/ai-vocabulary-list", "Make a vocabulary list with AI: prompt to copy · Pair Learner"],
   ["/support", "Support · Pair Learner"],
   ["/privacy", "Privacy policy · Pair Learner"],
+  ["/delete-account", "Delete your account · Pair Learner"],
 ]) {
   test(`${path} has its own title, address and preview`, async ({ page }) => {
     await page.goto(path);
@@ -37,7 +38,7 @@ test("pages that need an account stay out of searches", async ({ request }) => {
 test("robots.txt leads to the sitemap, and every page in it exists", async ({ request }) => {
   expect(await (await request.get("/robots.txt")).text()).toContain(`Sitemap: ${SITE}/sitemap.xml`);
   const pages = [...(await (await request.get("/sitemap.xml")).text()).matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
-  expect(pages).toHaveLength(7 * 12); // the seven public pages in each language
+  expect(pages).toHaveLength(8 * 12); // the eight public pages in each language
   for (const address of pages) expect((await request.get(new URL(address).pathname)).status(), address).toBe(200);
 });
 
