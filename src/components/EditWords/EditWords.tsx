@@ -61,16 +61,16 @@ function Editor({ store, library }: { store: WordEditorStore; library: Library |
   useEffect(() => {
     if (!userId) return;
     void store.load();
-    const saveWhenHidden = () => document.visibilityState === "hidden" && store.saveComplete();
+    const saveOrRefresh = () => (document.visibilityState === "hidden" ? store.saveComplete() : store.refresh());
     // The browser asks before it closes a page that's still saving, which also gives the save its time.
     const askBeforeClosing = (e: BeforeUnloadEvent) => {
       store.saveComplete();
       if (store.hasUnsaved) e.preventDefault();
     };
-    document.addEventListener("visibilitychange", saveWhenHidden);
+    document.addEventListener("visibilitychange", saveOrRefresh);
     window.addEventListener("beforeunload", askBeforeClosing);
     return () => {
-      document.removeEventListener("visibilitychange", saveWhenHidden);
+      document.removeEventListener("visibilitychange", saveOrRefresh);
       window.removeEventListener("beforeunload", askBeforeClosing);
       store.dispose();
     };

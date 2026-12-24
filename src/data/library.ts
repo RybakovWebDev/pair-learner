@@ -24,6 +24,7 @@ export interface Library {
   searchPairs(query: string, tagIds: string[], isWanted?: () => boolean): Result<Pair[]>;
   insertPair(pair: Pair): Result<Pair[]>;
   insertPairs(newPairs: (Omit<Pair, "id"> & { id?: string })[]): Result<Pair[]>;
+  fetchTagsOfPair(id: string): Result<Pick<Pair, "id" | "tag_ids">[]>;
   updatePair(id: string, fields: Partial<Omit<Pair, "id">>): Done;
   deletePair(id: string): Result<Pair[]>;
   deletePairs(ids: string[]): PromiseLike<{ error: PostgrestError | null; deletedIds: string[]; rows: Pair[] }>;
@@ -54,6 +55,7 @@ export function cloudLibrary(userId: string): Library {
     searchPairs: (query, tagIds, isWanted) => pairs.searchPairs(userId, query, tagIds, isWanted),
     insertPair: (pair) => pairs.insertPair(pair),
     insertPairs: (newPairs) => pairs.insertPairs(newPairs),
+    fetchTagsOfPair: (id) => pairs.fetchTagsOfPair(id),
     updatePair: (id, fields) => pairs.updatePair(id, fields),
     deletePair: (id) => pairs.deletePair(id),
     deletePairs: (ids) => pairs.deletePairs(ids),

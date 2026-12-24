@@ -125,6 +125,10 @@ const loadedTag = (tag: Tag): EditorTag => ({
 
 const sameWords = (a: Words | null, b: Words | null) => a?.word1 === b?.word1 && a?.word2 === b?.word2;
 const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => id === b[i]);
+/** The change from `from` to `to`, made to the tags as they are `now`: what another device ticked or unticked stays. */
+const changedTags = (now: string[], from: string[], to: string[]) => [
+  ...new Set([...now.filter((id) => to.includes(id) || !from.includes(id)), ...to.filter((id) => !from.includes(id))]),
+];
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const without = <T>(record: Record<string, T>, ...keys: string[]) =>
   Object.fromEntries(Object.entries(record).filter(([key]) => !keys.includes(key)));
@@ -170,6 +174,11 @@ export class WordEditorStore {
   /** Tag clean-ups that are running, and the pairs whose tags were ticked meanwhile: those are written once more after. */
   private cleanups = 0;
   private retag = new Set<string>();
+  /** Tags deleted here. The database can have them on a pair a little longer. */
+  private goneTags = new Set<string>();
+  /** The page came back to the front: what's shown is read again, as soon as nothing is in the way. */
+  private refreshPending = false;
+  private isRefreshing = false;
   private isLoading = false;
   /** How to undo what's in `undos`, by its id. `addPairs` is for a deleted tag: pairs brought back before it. */
   private undoing = new Map<number, { restore: () => Promise<PostgrestError | null>; tagId?: string; addPairs?: (ids: string[]) => void }>();
@@ -251,6 +260,89 @@ export class WordEditorStore {
       errors: Object.fromEntries(Object.entries(this.state.errors).filter(([key]) => open.some((pair) => pair.key === key))),
       selected: this.state.selected.filter((key) => browse.includes(key)),
     });
+  }
+
+  /** The tab came back to the front, maybe after days: other devices may have changed the words since. */
+  refresh = () => {
+    if (this.state.status !== "ready") return;
+    this.refreshPending = true;
+    void this.refreshIfPending();
+  };
+
+  /** Reads what's shown again without starting over: as many pairs as were loaded, the open search too, and every card that's
+   * still there stays itself. Cards with unsaved changes stay as they are. It waits like `reloadIfPending`; without a
+   * connection the page stays as it is. */
+  private async refreshIfPending() {
+    const isBlocked = () =>
+      this.focused !== null || this.saving.size > 0 || this.deleting.size > 0 || this.cleanups > 0 ||
+      this.state.isSearching || this.state.isLoadingMore || this.reloadPending || this.state.undos.some((undo) => undo.status === "busy");
+    if (this.isRefreshing) return;
+    while (this.refreshPending && !isBlocked()) {
+      this.isRefreshing = true;
+      const { changes, listVersion, state: before } = this;
+      const answer = await this.readAgain(before);
+      this.isRefreshing = false;
+      if (!answer) {
+        this.refreshPending = false;
+        return;
+      }
+      const { browse, results, query, tags } = this.state;
+      const isOutdated =
+        changes !== this.changes || listVersion !== this.listVersion || browse !== before.browse || results !== before.results || query !== before.query || tags !== before.tags;
+      if (isOutdated || isBlocked()) continue;
+      this.refreshPending = false;
+      this.showAgain(answer);
+    }
+  }
+
+  /** Everything `showAgain` needs, or null if something couldn't be read. */
+  private async readAgain({ browse, query, totalCount }: EditorState) {
+    const count = await this.library.countPairs();
+    // Room for what's new, so that the last cards don't drop off the end. The database gives at most 2,000 rows at a time.
+    const wanted = Math.min(2000, Math.max(PAGE_SIZE, browse.length + Math.max(0, (count.count ?? 0) - totalCount)));
+    const [page, tags, found] = await Promise.all([
+      this.library.fetchPairsPage(0, wanted - 1),
+      this.library.fetchTagsNewestFirst(),
+      query.trim() ? this.find(query) : null,
+    ]);
+    const error = count.error ?? page.error ?? tags.error ?? found?.error;
+    if (error) {
+      console.error("Error reading the words again:", error);
+      return null;
+    }
+    return { total: count.count ?? 0, rows: page.data as Pair[], tags: tags.data as Tag[], found: found && (found.data as Pair[]) };
+  }
+
+  private showAgain({ total, rows, tags, found }: NonNullable<Awaited<ReturnType<WordEditorStore["readAgain"]>>>) {
+    this.listVersion++;
+    const { state } = this;
+    const open = state.browse.filter((key) => this.isUnsaved(state.pairsByKey[key]));
+    const page = this.add(rows, state.pairsByKey);
+    const results = found && this.add(found, page.pairsByKey);
+    const browse = [...open.filter((key) => !page.keys.includes(key)), ...page.keys];
+    const shown = new Set([...browse, ...(results?.keys ?? [])]);
+    const { pairsByKey } = results ?? page;
+    this.setCursor(rows);
+
+    const tagOfId = new Map(state.tags.map((tag) => [tag.id, tag]));
+    const isTagOpen = (tag: EditorTag) => tag.name !== tag.committed || tag.committed !== tag.saved;
+    this.set({
+      pairsByKey: Object.fromEntries([...shown].map((key) => [key, pairsByKey[key]])),
+      browse,
+      results: results ? results.keys : null,
+      totalCount: total + open.filter((key) => pairsByKey[key].id === null).length,
+      hasMore: rows.length < total,
+      errors: Object.fromEntries(Object.entries(state.errors).filter(([key]) => shown.has(key))),
+      selected: state.selected.filter((key) => shown.has(key)),
+      tags: [
+        ...state.tags.filter((tag) => tag.id === null),
+        ...tags.map((tag) => {
+          const known = tagOfId.get(tag.id);
+          return known && isTagOpen(known) ? known : { ...loadedTag(tag), key: known?.key ?? tag.id };
+        }),
+      ],
+    });
+    if (state.tagUse) void this.loadTagUse();
   }
 
   private setCursor(rows: Pair[]) {
@@ -471,7 +563,8 @@ export class WordEditorStore {
 
   private savePair = (key: string) => this.saveOnce(key, (end) => this.runPairSaves(key, end));
 
-  /** Brings the database up to what was committed. */
+  /** Brings the database up to what was committed. Only what was changed here is sent: the page can be hours old, and another
+   * device may have changed the rest of the pair since. */
   private async runPairSaves(key: string, end: () => void) {
     try {
       for (;;) {
@@ -491,17 +584,33 @@ export class WordEditorStore {
             continue;
           } else if (!mayHaveArrived(error)) this.newIds.delete(key);
         } else {
-          const words = sameWords(committed, saved) ? {} : committed;
+          const words: Partial<Words> = {
+            ...(committed.word1 !== saved!.word1 && { word1: committed.word1 }),
+            ...(committed.word2 !== saved!.word2 && { word2: committed.word2 }),
+          };
+          const hasWords = Object.keys(words).length > 0;
           const isRetag = this.cleanups === 0 && this.retag.delete(key);
-          const tags = sameIds(tag_ids, saved!.tag_ids) && !isRetag ? {} : { tag_ids };
-          const changes = { ...words, ...tags };
+          const isTicked = !sameIds(tag_ids, saved!.tag_ids);
+          let tagsNow = tag_ids;
+          error = null;
+          if (isTicked && !isRetag) {
+            const { data, error: readError } = await this.library.fetchTagsOfPair(id);
+            error = readError;
+            const [row] = data ?? [];
+            if (row) tagsNow = changedTags(row.tag_ids ?? [], saved!.tag_ids, tag_ids).filter((tagId) => !this.goneTags.has(tagId));
+          }
+          const changes = { ...words, ...((isTicked || isRetag) && { tag_ids: tagsNow }) };
           if (Object.keys(changes).length === 0) {
             if (this.state.errors[key]?.isRetrying) this.setError(key, null); // it worked this time
             return;
           }
-          ({ error } = await this.library.updatePair(id, changes));
-          if (!error) this.changePair(key, { saved: { ...committed, tag_ids } });
-          else if ("tag_ids" in changes && !("word1" in changes)) {
+          if (!error) ({ error } = await this.library.updatePair(id, changes));
+          if (!error) {
+            // Tags ticked while that was on its way are still to be saved, on top of what is stored now.
+            const ticked = this.state.pairsByKey[key]?.tag_ids ?? tag_ids;
+            const stored = tagsNow.filter((tagId) => !this.goneTags.has(tagId));
+            this.changePair(key, { saved: { ...committed, tag_ids: stored }, tag_ids: changedTags(stored, tag_ids, ticked) });
+          } else if ("tag_ids" in changes && !hasWords) {
             // A tick that couldn't be saved goes back.
             console.error("Error updating tags:", error);
             this.changePair(key, { tag_ids: saved!.tag_ids });
@@ -714,14 +823,7 @@ export class WordEditorStore {
     this.set({ query, isSearching: true });
     this.searchTimer = setTimeout(async () => {
       const isOutdated = this.watchChanges();
-      const tags = await this.library.findTagIdsByName(query);
-      const found = tags.error
-        ? tags
-        : await this.library.searchPairs(
-            query,
-            tags.data.map((tag) => tag.id),
-            () => version === this.searchVersion,
-          );
+      const found = await this.find(query, () => version === this.searchVersion);
       if (version !== this.searchVersion) return;
       if (found.error) {
         console.error("Error searching:", found.error);
@@ -736,8 +838,16 @@ export class WordEditorStore {
         isSearching: false,
         searchFailed: false,
       });
+      void this.refreshIfPending();
     }, SEARCH_DELAY);
   };
+
+  private async find(query: string, isWanted?: () => boolean) {
+    const tags = await this.library.findTagIdsByName(query);
+    if (tags.error) return tags;
+    const ids = tags.data.map((tag) => tag.id);
+    return this.library.searchPairs(query, ids, isWanted);
+  }
 
   // ---- Import ----
 
@@ -799,6 +909,7 @@ export class WordEditorStore {
       }
       this.showFirstPage(page.data, count.count ?? 0);
     }
+    void this.refreshIfPending();
   }
 
   // ---- Tags ----
@@ -951,6 +1062,7 @@ export class WordEditorStore {
       this.undoNext = false;
       return;
     }
+    this.goneTags.add(id);
     const drop = (ids: string[]) => ids.filter((tagId) => tagId !== id);
     this.set({
       pairsByKey: Object.fromEntries(
@@ -990,6 +1102,7 @@ export class WordEditorStore {
         const ids = [...(await cleanup), ...broughtBack];
         const { error } = await this.library.restoreTag(row);
         if (error && !isStoredAlready(error)) return error;
+        this.goneTags.delete(row.id);
         return this.rewriteTags(async () => {
           const failed = await this.library.addTagToPairs(ids, row.id);
           if (failed) return failed;

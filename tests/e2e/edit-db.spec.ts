@@ -806,6 +806,35 @@ test.describe("import", () => {
 
 // Row-level security, checked without creating other users. If RLS were broken, the writes below would only touch
 // this run's `e2e-` rows or ids that don't exist.
+test.describe("changes made on another device", () => {
+  const comeBack = (page: Page) => page.evaluate(() => void document.dispatchEvent(new Event("visibilitychange")));
+
+  test("stay when the same pair is changed on a page that's behind, and show when it comes back to the front", async ({ page }) => {
+    const [mine, theirs] = [await seedTag(uid("mine")), await seedTag(uid("theirs"))];
+    const [pair] = await seedPairs([{ word1: uid("cat"), word2: "gato", tag_ids: null }]);
+    await openEditor(page);
+    const card = page.locator("li").filter({ has: page.locator(`input[id^="word1-"][value="${pair.word1}"]`) });
+    await expect(card).toBeVisible();
+
+    // The other device: this page doesn't know of it.
+    const word1 = uid("kitty");
+    await supabase.from("word-pairs").update({ word1, tag_ids: [theirs.id] }).eq("id", pair.id);
+    await card.getByRole("button", { name: /^Tags:/ }).click();
+    await card.getByRole("checkbox", { name: mine.name }).click();
+    await expect.poll(async () => (await pairById(pair.id))?.tag_ids).toEqual([theirs.id, mine.id]);
+    await page.keyboard.press("Escape");
+    await card.locator('input[id^="word2-"]').fill("gatito");
+    await card.locator('input[id^="word2-"]').press("Enter");
+    await expect.poll(async () => (await pairById(pair.id))?.word2).toBe("gatito");
+    expect(await pairById(pair.id)).toMatchObject({ word1, word2: "gatito", tag_ids: [theirs.id, mine.id] });
+
+    const [added] = await seedPairs([{ word1: uid("new") }]);
+    await comeBack(page);
+    await expect(page.locator('input[id^="word1-"]').first()).toHaveValue(added.word1);
+    await expect(page.locator('input[id^="word1-"]').nth(1)).toHaveValue(word1);
+  });
+});
+
 test.describe("row-level security", () => {
   const anonClient = () =>
     createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {

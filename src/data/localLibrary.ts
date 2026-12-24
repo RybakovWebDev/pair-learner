@@ -203,6 +203,13 @@ export function localLibrary(): Library {
       ),
     insertPair: (pair) => answer(() => transaction([PAIRS], "readwrite", (tx) => putPairs(tx, [pair]))),
     insertPairs: (rows) => answer(() => transaction([PAIRS], "readwrite", (tx) => putPairs(tx, rows))),
+    fetchTagsOfPair: (id) =>
+      answer(() =>
+        transaction([PAIRS], "readonly", async (tx) => {
+          const pair = await one<Pair>(tx, PAIRS, id);
+          return pair ? [{ id, tag_ids: pair.tag_ids }] : [];
+        }),
+      ),
     updatePair: (id, fields) =>
       done(() =>
         transaction([PAIRS], "readwrite", async (tx) => {

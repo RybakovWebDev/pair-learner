@@ -98,6 +98,9 @@ export const insertPair = (pair: Pair) => pairs().insert(pair).select();
  * for returned rows. */
 export const insertPairs = (newPairs: Omit<Pair, "id">[]) => pairs().insert(newPairs).select();
 
+/** The tags a pair has right now, as a list of one row, or none if the pair is gone. */
+export const fetchTagsOfPair = (id: string) => pairs().select("id, tag_ids").eq("id", id);
+
 /** Saves changed columns of a pair. */
 export const updatePair = (id: string, fields: Partial<Omit<Pair, "id">>) => pairs().update(fields).eq("id", id);
 

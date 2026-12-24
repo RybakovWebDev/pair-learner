@@ -1110,6 +1110,178 @@ describe("slow or failing requests", () => {
 });
 
 // Found by a second review on 2026-12-16. On a phone the answer to a request can get lost although it was carried out.
+describe("changes made on another device", () => {
+  const tagsButton = (row: HTMLElement) => within(row).getByRole("button", { name: /^Tags:/ });
+  const tagsOf = (row: HTMLElement) => tagsButton(row).getAttribute("aria-label");
+  const tick = (row: HTMLElement, name: string) => {
+    if (!within(row).queryByRole("checkbox", { name })) fireEvent.click(tagsButton(row));
+    fireEvent.click(within(row).getByRole("checkbox", { name }));
+  };
+  const stored = (id: string) => db.rows("word-pairs").find((row) => row.id === id)!;
+  /** What another device does to a pair, without this page knowing. */
+  const elsewhere = (id: string, fields: object) => void Object.assign(stored(id), fields);
+  /** The tab comes back to the front. */
+  const comeBack = () => act(() => void fireEvent(document, new Event("visibilitychange")));
+
+  beforeEach(() => {
+    db.reset([{ ...CAT }, { ...DOG }], [tag("t1", "Mine", 1), tag("t2", "Theirs", 2), tag("t3", "Old", 3)]);
+  });
+
+  describe("stay when the page still shows the pair as it was", () => {
+    it("a tag, when another is ticked here", async () => {
+      await openEditor();
+      elsewhere("pair-1", { tag_ids: ["t2"] });
+      tick(rowOf("Cat"), "Mine");
+      await waitFor(() => expect(stored("pair-1").tag_ids).toEqual(["t2", "t1"]));
+      await waitFor(() => expect(tagsOf(rowOf("Cat"))).toMatch(/Mine.*Theirs|Theirs.*Mine/)); // and it shows now
+    });
+
+    it("a tag, when another is unticked here, and one that was taken off stays off", async () => {
+      elsewhere("pair-1", { tag_ids: ["t1", "t3"] });
+      await openEditor();
+      elsewhere("pair-1", { tag_ids: ["t1", "t2"] });
+      tick(rowOf("Cat"), "Mine");
+      await waitFor(() => expect(stored("pair-1").tag_ids).toEqual(["t2"]));
+    });
+
+    it("a tag, on a pair without tags in the database (null)", async () => {
+      elsewhere("pair-1", { tag_ids: null });
+      await openEditor();
+      tick(rowOf("Cat"), "Mine");
+      await waitFor(() => expect(stored("pair-1").tag_ids).toEqual(["t1"]));
+    });
+
+    it("a tag, through several quick ticks while saving is slow", async () => {
+      await openEditor();
+      elsewhere("pair-1", { tag_ids: ["t2"] });
+      const release = db.hold("word-pairs", "update");
+      tick(rowOf("Cat"), "Mine");
+      tick(rowOf("Cat"), "Old");
+      tick(rowOf("Cat"), "Mine");
+      release();
+      await waitFor(() => expect(stored("pair-1").tag_ids).toEqual(["t2", "t3"]));
+    });
+
+    it("a tag, when a tick couldn't be saved and the next one can", async () => {
+      await openEditor();
+      elsewhere("pair-1", { tag_ids: ["t2"] });
+      db.failNext("word-pairs", "update");
+      tick(rowOf("Cat"), "Mine");
+      await waitFor(() => expect(screen.getByText(/Failed to update tags/)).toBeTruthy());
+      expect(tagsOf(rowOf("Cat"))).toBe("Tags: none");
+      tick(rowOf("Cat"), "Old");
+      await waitFor(() => expect(stored("pair-1").tag_ids).toEqual(["t2", "t3"]));
+    });
+
+    it("a word, when the other one is changed here", async () => {
+      await openEditor();
+      elsewhere("pair-1", { word1: "Kitty", tag_ids: ["t2"] });
+      type(word2Of(rowOf("Cat")), "Gatito");
+      leave();
+      await waitFor(() => expect(saved()).toContain("Kitty/Gatito"));
+      expect(stored("pair-1").tag_ids).toEqual(["t2"]);
+      expect(updates()).toEqual([{ word2: "Gatito" }]);
+    });
+
+    it("a pair deleted there stays deleted", async () => {
+      await openEditor();
+      db.rows("word-pairs").splice(0, 1);
+      tick(rowOf("Cat"), "Mine");
+      await pause(50);
+      expect(saved()).toEqual(["Dog/Perro"]);
+    });
+  });
+
+  describe("show when the tab comes back to the front", () => {
+    it("words, tags, new pairs and deleted ones, with the cards that stay as they were", async () => {
+      await openEditor();
+      const card = rowOf("Cat");
+      elsewhere("pair-1", { word2: "Gatito", tag_ids: ["t4"] });
+      db.rows("tags").push(tag("t4", "New", 4));
+      db.rows("word-pairs").splice(1, 1, pair(3, "Sun", "Sol"));
+      comeBack();
+      await waitFor(() => expect(shown()).toEqual(["2 Sun/Sol", "1 Cat/Gatito"]));
+      expect(rowOf("Cat")).toBe(card);
+      expect(tagsOf(card)).toBe("Tags: New");
+    });
+
+    it("in an open search too", async () => {
+      await openEditor();
+      search("gat");
+      await waitFor(() => expect(shown()).toHaveLength(1));
+      elsewhere("pair-1", { tag_ids: ["t2"] });
+      elsewhere("pair-2", { word2: "Gatazo" });
+      comeBack();
+      await waitFor(() => expect(shown()).toHaveLength(2));
+      expect(tagsOf(rowOf("Cat"))).toBe("Tags: Theirs");
+      search("");
+      await waitFor(() => expect(shown()).toEqual(["2 Dog/Gatazo", "1 Cat/Gato"]));
+    });
+
+    it("but only once the cursor has left a card, and what's typed there is saved", async () => {
+      await openEditor();
+      type(word2Of(rowOf("Cat")), "Gatito");
+      elsewhere("pair-1", { word1: "Kitty" });
+      elsewhere("pair-2", { word1: "Hound" });
+      comeBack();
+      await pause(50);
+      expect(shown()).toEqual(["2 Dog/Perro", "1 Cat/Gatito"]);
+      leave();
+      await waitFor(() => expect(shown()).toEqual(["2 Hound/Perro", "1 Kitty/Gatito"]));
+      expect(saved()).toEqual(["Kitty/Gatito", "Hound/Perro"]);
+    });
+
+    it("and an unfinished new pair, a failed save and an unsaved tag stay", async () => {
+      await openEditor();
+      db.failNext("word-pairs", "update");
+      type(word2Of(rowOf("Cat")), "Gatito");
+      leave();
+      await waitFor(() => expect(screen.getByText(/Failed to update pair/)).toBeTruthy());
+      fireEvent.click(button("Add word pair"));
+      type(word1s()[0], "Half");
+      leave();
+      elsewhere("pair-2", { word1: "Hound" });
+      comeBack();
+      await waitFor(() => expect(shown()).toEqual(["3 Half/", "2 Hound/Perro", "1 Cat/Gatito"]));
+      expect(screen.getByText(/Failed to update pair/)).toBeTruthy();
+    });
+
+    it("with as many pairs as were loaded before, and room for the new ones", async () => {
+      db.reset(Array.from({ length: 45 }, (_, i) => pair(i + 1, `w${i + 1}`, "v")), []);
+      await openEditor();
+      expect(shown()).toHaveLength(30);
+      db.rows("word-pairs").push(pair(46, "w46", "v"));
+      comeBack();
+      await waitFor(() => expect(shown()).toHaveLength(31));
+      expect(shown()[0]).toBe("46 w46/v");
+      fireEvent.click(button("Load more pairs"));
+      await waitFor(() => expect(shown()).toHaveLength(46));
+      expect(new Set(shown()).size).toBe(46);
+    });
+
+    it("and without a connection the page stays as it is", async () => {
+      await openEditor();
+      db.failNext("word-pairs", "select");
+      comeBack();
+      await pause(50);
+      expect(shown()).toEqual(["2 Dog/Perro", "1 Cat/Gato"]);
+      expect(screen.queryByRole("button", { name: /Retry/ })).toBeNull();
+    });
+
+    it("but a tick made while the answer is on its way isn't lost", async () => {
+      await openEditor();
+      db.freeze("word-pairs");
+      comeBack();
+      await pause(20);
+      tick(rowOf("Cat"), "Mine");
+      db.thaw();
+      await waitFor(() => expect(stored("pair-1").tag_ids).toEqual(["t1"]));
+      await pause(50);
+      expect(tagsOf(rowOf("Cat"))).toBe("Tags: Mine");
+    });
+  });
+});
+
 describe("when an answer gets lost, or two things go wrong at once", () => {
   it.each(["Try again", "hiding the page"])("a new pair isn't stored twice (%s)", async (how) => {
     await openEditor();
