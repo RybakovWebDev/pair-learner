@@ -26,6 +26,29 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  /* Where there's no room for all of it, the two round buttons get narrower (min-width in each). */
+  min-width: 0;
+}
+
+/* A narrow phone: "Sign in" is a long word in some languages, and the name beside it doesn't wrap. */
+@media (max-width: 359.98px) {
+  .name {
+    font-size: 20px;
+  }
+
+  .end {
+    gap: 0.25rem;
+  }
+}
+
+@media (max-width: 319.98px) {
+  .header {
+    padding: 0 0.75rem;
+  }
+
+  .name {
+    font-size: 16px;
+  }
 }
 
 /* On a phone's tab pages only the tab bar is left of the header; a tablet has room for the rest of it at the top. (Not `display: none`: the bar is inside.) */

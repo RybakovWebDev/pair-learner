@@ -19,10 +19,15 @@
   outline-offset: 2px;
 }
 
-/* In the header: as the theme button. */
+/* In the header: as the theme button, also narrower where a phone has no room for both and "Sign in". */
+.wrapper[data-look="icon"] {
+  width: 3rem;
+  min-width: 2.25rem;
+}
+
 .wrapper[data-look="icon"] .trigger {
   justify-content: center;
-  width: 3rem;
+  width: 100%;
   height: 3rem;
   border-radius: 100px;
   transition:

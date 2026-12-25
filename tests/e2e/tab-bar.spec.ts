@@ -107,6 +107,35 @@ test("with symbols only, screen readers still read the names, and they return wi
   expect((await measure(page)).symbolsOnly).toBe(true);
 });
 
+// The longer "Sign in" of a language ran out of a narrow window: on a 360px phone in French, Polish and Japanese, on a 320px one in
+// every language (found 2026-12-25). Nothing scrolled sideways, so only its place shows it.
+test("on a narrow phone the name and the buttons stay inside the window, clear of each other", async ({ page }) => {
+  test.setTimeout(60_000);
+  for (const lang of LANGS) {
+    await page.goto(`/${lang}`);
+    const header = page.getByRole("banner");
+    await expect(header.locator("[data-opens-sign-in]")).toBeVisible();
+    for (const width of [280, 300, 320, 344, 359, 360, 375, 390]) {
+      await page.setViewportSize({ width, height: 700 });
+      const where = `${lang || "en"} ${width}px`;
+      const { name, buttons } = await header.evaluate((el) => ({
+        name: el.querySelector("a")!.getBoundingClientRect().toJSON() as DOMRect,
+        buttons: [...el.querySelectorAll("button")].map((b) => b.getBoundingClientRect().toJSON() as DOMRect).filter((b) => b.width > 0),
+      }));
+      expect(buttons, where).toHaveLength(3);
+      expect(name.left, where).toBeGreaterThanOrEqual(11.5);
+      expect(buttons[2].right, where).toBeLessThanOrEqual(width - 11.5);
+      expect(buttons[0].left - name.right, where).toBeGreaterThanOrEqual(0);
+      for (const [i, button] of buttons.entries()) {
+        // Room for a finger, and none on top of the next.
+        expect(button.width, where).toBeGreaterThanOrEqual(35.5);
+        expect(button.height, where).toBeGreaterThanOrEqual(39.5);
+        if (i > 0) expect(button.left - buttons[i - 1].right, where).toBeGreaterThanOrEqual(3.5);
+      }
+    }
+  }
+});
+
 test("on a tablet the page, its messages and the tour stay clear of the bar", async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 820, height: 1000 });
   await openLearn(page, "", baseURL!);

@@ -19,7 +19,22 @@
 
 /* In the header: on one line, also beside the tabs on a tablet ("Local only" has both there). */
 .openButton[data-look="small"] {
+  flex-shrink: 0;
   white-space: nowrap;
+}
+
+/* On a narrow phone the name and the round buttons need some of its room. */
+@media (max-width: 359.98px) {
+  .openButton[data-look="small"] {
+    padding: 0.5rem 0.75rem;
+  }
+}
+
+@media (max-width: 319.98px) {
+  .openButton[data-look="small"] {
+    padding: 0.5rem;
+    font-size: 14px;
+  }
 }
 
 .openButton[data-look="wide"] {
